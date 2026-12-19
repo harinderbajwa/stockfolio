@@ -1,0 +1,334 @@
+// Stockfolio chart workstation.
+// Ported from the original single-page prototype (charting/index.html). The logic is
+// kept close to the original; it renders into the markup from chart-app.tsx, looks up
+// elements by data-el, loads prices from /api/prices, and cleans up on unmount.
+/* eslint-disable */
+import * as LC from 'lightweight-charts';
+
+/**
+ * Starts the chart inside `root` and returns a function that tears it down.
+ * @param {HTMLElement} root
+ * @returns {() => void}
+ */
+export function mountChart(root) {
+  let disposed = false;
+  const cleanups = [];
+  const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
+
+  const $ = id => root.querySelector(`[data-el="${id}"]`);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  /* ---------- indicator maths ---------- */
+  const sma = (v, n) => { const o = Array(v.length).fill(null); let s = 0; for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i-n]; if (i >= n-1) o[i] = s/n; } return o; };
+  const ema = (v, n) => { const o = Array(v.length).fill(null), k = 2/(n+1); let e = null, s = 0, c = 0;
+    for (let i = 0; i < v.length; i++) { if (v[i] == null) continue; if (e == null) { s += v[i]; c++; if (c === n) { e = s/n; o[i] = e; } } else { e = v[i]*k + e*(1-k); o[i] = e; } } return o; };
+  const stdev = (v, n, m) => v.map((_, i) => { if (m[i] == null) return null; let s = 0; for (let j = i-n+1; j <= i; j++) s += (v[j]-m[i])**2; return Math.sqrt(s/n); });
+  const rsi = (v, n) => { const o = Array(v.length).fill(null); let g = 0, l = 0;
+    for (let i = 1; i < v.length; i++) { const d = v[i]-v[i-1], up = Math.max(d,0), dn = Math.max(-d,0);
+      if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; o[i] = l === 0 ? 100 : 100 - 100/(1+g/l); } }
+      else { g = (g*(n-1)+up)/n; l = (l*(n-1)+dn)/n; o[i] = l === 0 ? 100 : 100 - 100/(1+g/l); } } return o; };
+  const atr = (d, n) => { const tr = d.map((b, i) => i ? Math.max(b.h-b.l, Math.abs(b.h-d[i-1].c), Math.abs(b.l-d[i-1].c)) : b.h-b.l);
+    const o = Array(d.length).fill(null); let a = null; for (let i = 0; i < d.length; i++) { if (i === n-1) a = tr.slice(0,n).reduce((x,y)=>x+y)/n; else if (i >= n) a = (a*(n-1)+tr[i])/n; o[i] = a; } return o; };
+  const macd = (v, f, s, g) => { const a = ema(v,f), b = ema(v,s), m = v.map((_, i) => a[i]!=null && b[i]!=null ? a[i]-b[i] : null), sg = ema(m, g);
+    return { m, sg, h: m.map((x, i) => x!=null && sg[i]!=null ? x-sg[i] : null) }; };
+  const stoch = (d, n, sm) => { const k = d.map((b, i) => { if (i < n-1) return null; let hh = -Infinity, ll = Infinity; for (let j = i-n+1; j <= i; j++) { hh = Math.max(hh, d[j].h); ll = Math.min(ll, d[j].l); } return hh === ll ? 50 : (b.c-ll)/(hh-ll)*100; });
+    const ks = smaNull(k, sm); return { k: ks, d: smaNull(ks, 3) }; };
+  const smaNull = (v, n) => v.map((_, i) => { if (i < n-1) return null; let s = 0; for (let j = i-n+1; j <= i; j++) { if (v[j] == null) return null; s += v[j]; } return s/n; });
+  const heikin = d => { const o = []; d.forEach((b, i) => { const c = (b.o+b.h+b.l+b.c)/4, op = i ? (o[i-1].o+o[i-1].c)/2 : (b.o+b.c)/2; o.push({ t: b.t, o: op, h: Math.max(b.h, op, c), l: Math.min(b.l, op, c), c }); }); return o; };
+
+  /* ---------- state ---------- */
+  const IND = [
+    { id: 'sma1', name: 'SMA', p: [20], on: true,  col: '#e3a10b' },
+    { id: 'sma2', name: 'SMA', p: [50], on: true,  col: '#2e6f8e' },
+    { id: 'sma3', name: 'SMA', p: [200], on: true, col: '#e3120b' },
+    { id: 'ema1', name: 'EMA', p: [21], on: false, col: '#8a4fbf' },
+    { id: 'bb',   name: 'Bollinger', p: [20, 2], on: false, col: '#7d8a91' },
+    { id: 'vol',  name: 'Volume', p: [], on: true, col: '#7d8a91' },
+    { id: 'rsi',  name: 'RSI', p: [14], on: true, col: '#8a4fbf', pane: 1 },
+    { id: 'macd', name: 'MACD', p: [12, 26, 9], on: true, col: '#2e6f8e', pane: 1 },
+    { id: 'stoch',name: 'Stochastic', p: [14, 3], on: false, col: '#e3a10b', pane: 1 },
+  ];
+  const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 504], ['5Y', 1260], ['All', 0]];
+  const store = { get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
+  const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {} }, store.get('ui', {}));
+  IND.forEach(x => { const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
+  let levels = store.get('levels', {});
+  let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
+
+  const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
+
+  /* ---------- data ---------- */
+  async function load(sym) {
+    if (imported[sym]) return imported[sym];
+    if (cache[sym]) return cache[sym];
+    const r = await fetch('/api/prices/' + encodeURIComponent(sym));
+    if (!r.ok) throw new Error('No data for ' + sym);
+    const rows = await r.json();
+    return cache[sym] = rows.map(a => ({ t: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
+  }
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/).filter(Boolean);
+    const head = lines[0].split(/[,;\t]/).map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
+    const f = (...names) => head.findIndex(h => names.includes(h));
+    const iD = f('date', 'time', 'timestamp', 'datetime'), iC = f('close', 'close/last', 'price', 'adj close');
+    if (iD < 0 || iC < 0) throw new Error('Need Date and Close columns');
+    const iO = f('open'), iH = f('high'), iL = f('low'), iV = f('volume', 'vol');
+    const num = s => +String(s ?? '').replace(/[$"\s]/g, '').replace(/,(?=\d{3})/g, '');
+    const out = [];
+    for (const ln of lines.slice(1)) {
+      const c = ln.split(/[,;\t](?=(?:[^"]*"[^"]*")*[^"]*$)/);
+      const dt = new Date(String(c[iD]).replace(/"/g, '').trim()); if (isNaN(dt)) continue;
+      const t = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+      const cl = num(c[iC]); if (!isFinite(cl)) continue;
+      const o = iO >= 0 ? num(c[iO]) : cl, h = iH >= 0 ? num(c[iH]) : cl, l = iL >= 0 ? num(c[iL]) : cl;
+      out.push({ t, o: isFinite(o) ? o : cl, h: isFinite(h) ? h : cl, l: isFinite(l) ? l : cl, c: cl, v: iV >= 0 ? num(c[iV]) || 0 : 0 });
+    }
+    out.sort((a, b) => a.t < b.t ? -1 : 1);
+    return out.filter((b, i) => !i || b.t !== out[i-1].t);
+  }
+
+  /* ---------- formatting ---------- */
+  const meta = s => index.find(x => x.s === s) || { s, n: s, c: 'USD' };
+  const money = (v, s) => { const c = meta(s).c || 'USD'; try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c, maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v); } catch { return v.toFixed(2); } };
+  const pct = v => (v >= 0 ? '+' : '') + (v*100).toFixed(1) + '%';
+  const num2 = v => v == null ? '–' : Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toFixed(2);
+  const vol = v => v >= 1e9 ? (v/1e9).toFixed(2)+'B' : v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'K' : String(v);
+  const longDate = t => new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+
+  /* ---------- controls ---------- */
+  function buildControls() {
+    const opts = [...index.map(x => [x.s, x.s + ' · ' + x.n]), ...Object.keys(imported).map(k => [k, k + ' · imported'])];
+    $('sym').innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    $('sym').value = S.sym;
+    $('cmp').innerHTML = '<option value="">Compare…</option>' + opts.filter(o => o[0] !== S.sym).map(([v]) => `<option value="${esc(v)}">vs ${esc(v)}</option>`).join('');
+    $('cmp').value = S.cmp;
+    $('ranges').innerHTML = RANGES.map(([r]) => `<button data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
+    $('ctype').value = S.ctype;
+    $('log').setAttribute('aria-pressed', S.log);
+    $('ind').innerHTML = IND.map(x => `<label><input type="checkbox" data-i="${x.id}" ${x.on ? 'checked' : ''}><span class="sw" style="background:${x.col}"></span>${x.name}${x.p.map((p, j) => ` <input type="number" aria-label="${x.name} setting ${j+1}" data-i="${x.id}" data-j="${j}" value="${p}" min="${x.id === 'bb' && j === 1 ? 0.5 : 2}" max="400" step="${x.id === 'bb' && j === 1 ? 0.5 : 1}">`).join('')}</label>`).join('');
+  }
+
+  /* ---------- chart ---------- */
+  function themeOpts() {
+    const dark = isDark();
+    return { dark, bg: dark ? '#10191e' : '#ffffff', ink: dark ? '#c9d3d9' : '#3b464c', grid: dark ? '#1c2a31' : '#eef3f5',
+      up: dark ? '#3cc48f' : '#127a5b', down: dark ? '#ff5a4f' : '#d1100a', rule: dark ? '#27363e' : '#d3dde2' };
+  }
+  const line = (pane, color, extra = {}) => chart.addSeries(LC.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
+  const pts = (d, v) => d.map((b, i) => v[i] == null ? { time: b.t } : { time: b.t, value: v[i] });
+
+  let series = {};
+  async function render(keepRange) {
+    let data;
+    try { data = await load(S.sym); } catch (e) { $('status') && ($('status').textContent = e.message); return; }
+    const cmpData = S.cmp ? await load(S.cmp).catch(() => null) : null;
+    if (disposed) return;
+    const T = themeOpts();
+    const oldRange = keepRange && chart ? chart.timeScale().getVisibleLogicalRange() : null;
+    if (chart) chart.remove();
+    $('chart').innerHTML = '';
+    chart = LC.createChart($('chart'), {
+      autoSize: true,
+      layout: { background: { type: 'solid', color: T.bg }, textColor: T.ink, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
+      grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
+      rightPriceScale: { borderVisible: false, mode: S.cmp ? 2 : S.log ? 1 : 0 },
+      timeScale: { borderVisible: false, rightOffset: 4, minBarSpacing: 0.5 },
+      crosshair: { mode: 0 },
+    });
+    series = {};
+    const c = data.map(b => b.c);
+    const on = id => IND.find(x => x.id === id).on, P = id => IND.find(x => x.id === id).p, col = id => IND.find(x => x.id === id).col;
+
+    // price
+    if (S.ctype === 'line' || S.cmp) {
+      main = line(0, T.dark ? '#e9eef1' : '#121212', { lastValueVisible: true, crosshairMarkerVisible: true, title: S.cmp ? S.sym : '' });
+      main.setData(data.map(b => ({ time: b.t, value: b.c })));
+    } else {
+      main = chart.addSeries(LC.CandlestickSeries, { upColor: T.up, downColor: T.down, wickUpColor: T.up, wickDownColor: T.down, borderVisible: false, priceLineVisible: true }, 0);
+      main.setData((S.ctype === 'ha' ? heikin(data) : data).map(b => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+    }
+    if (cmpData) {
+      series.cmp = line(0, T.dark ? '#6fb3d4' : '#2e6f8e', { lastValueVisible: true, title: S.cmp });
+      const first = data[0].t;
+      series.cmp.setData(cmpData.filter(b => b.t >= first).map(b => ({ time: b.t, value: b.c })));
+    }
+    // overlays
+    const legend = [];
+    if (!S.cmp) {
+      ['sma1', 'sma2', 'sma3', 'ema1'].forEach(id => { if (!on(id)) return; const v = (id === 'ema1' ? ema : sma)(c, P(id)[0]); series[id] = line(0, col(id)); series[id].setData(pts(data, v)); series[id]._v = v; legend.push([id, `${IND.find(x => x.id === id).name} ${P(id)[0]}`, col(id)]); });
+      if (on('bb')) { const [n, k] = P('bb'), m = sma(c, n), sd = stdev(c, n, m);
+        const u = m.map((x, i) => x == null ? null : x + k*sd[i]), l = m.map((x, i) => x == null ? null : x - k*sd[i]);
+        series.bbu = line(0, col('bb'), { lineStyle: 2, lineWidth: 1 }); series.bbu.setData(pts(data, u)); series.bbu._v = u;
+        series.bbl = line(0, col('bb'), { lineStyle: 2, lineWidth: 1 }); series.bbl.setData(pts(data, l)); series.bbl._v = l;
+        series.bbm = line(0, col('bb'), { lineWidth: 1 }); series.bbm.setData(pts(data, m));
+        legend.push(['bbu', `BB ${n},${k} upper`, col('bb')], ['bbl', 'lower', col('bb')]); }
+    }
+    if (on('vol')) {
+      series.vol = chart.addSeries(LC.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false }, 0);
+      series.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      const a = T.dark ? '55' : '44';
+      series.vol.setData(data.map((b, i) => ({ time: b.t, value: b.v, color: (b.c >= (i ? data[i-1].c : b.o) ? T.up : T.down) + a })));
+    }
+    // lower panes
+    let pane = 0;
+    if (on('rsi')) { pane++; const v = rsi(c, P('rsi')[0]); series.rsi = line(pane, col('rsi'), { lastValueVisible: true, priceFormat: { type: 'custom', formatter: x => x.toFixed(0) } }); series.rsi.setData(pts(data, v)); series.rsi._v = v;
+      [70, 30].forEach(p => series.rsi.createPriceLine({ price: p, color: T.ink, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+      series.rsi.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }); }
+    if (on('macd')) { pane++; const [f, s, g] = P('macd'), r = macd(c, f, s, g);
+      series.mh = chart.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: x => x.toFixed(2) } }, pane);
+      series.mh.setData(data.map((b, i) => r.h[i] == null ? { time: b.t } : { time: b.t, value: r.h[i], color: (r.h[i] >= 0 ? T.up : T.down) + '99' }));
+      series.mm = line(pane, col('macd'), { lineWidth: 2 }); series.mm.setData(pts(data, r.m)); series.mm._v = r.m;
+      series.ms = line(pane, '#e3a10b', { lineWidth: 1 }); series.ms.setData(pts(data, r.sg)); series.ms._v = r.sg; }
+    if (on('stoch')) { pane++; const [n, s] = P('stoch'), r = stoch(data, n, s);
+      series.sk = line(pane, col('stoch'), { lastValueVisible: true, priceFormat: { type: 'custom', formatter: x => x.toFixed(0) } }); series.sk.setData(pts(data, r.k)); series.sk._v = r.k;
+      series.sd = line(pane, '#2e6f8e', { lineWidth: 1 }); series.sd.setData(pts(data, r.d));
+      [80, 20].forEach(p => series.sk.createPriceLine({ price: p, color: T.ink, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+      series.sk.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }); }
+    const ps = chart.panes(); ps.forEach((p, i) => p.setStretchFactor(i ? 1 : Math.max(2.4, ps.length)));
+
+    // crossover markers
+    const sig = signals(data);
+    if (!S.cmp && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Golden cross' : 'Death cross' })));
+    // levels
+    if (!S.cmp) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.dark ? '#6fb3d4' : '#2e6f8e', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'level' }));
+
+    // range
+    if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data);
+
+    // legend
+    const showLegend = i => {
+      i = Math.max(0, Math.min(data.length - 1, i ?? data.length - 1));
+      const b = data[i], prev = data[i-1], ch = prev ? b.c / prev.c - 1 : 0;
+      let h = `<i><b>${esc(S.sym)}</b> <span class="k">${esc(longDate(b.t))}</span></i>`;
+      if (!S.cmp) h += `<i><span class="k">O</span> ${num2(b.o)} <span class="k">H</span> ${num2(b.h)} <span class="k">L</span> ${num2(b.l)} <span class="k">C</span> ${num2(b.c)} <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span></i>`;
+      if (b.v) h += `<i><span class="k">Vol</span> ${vol(b.v)}</i>`;
+      h += '<br>' + legend.map(([id, lab, cl]) => `<i style="color:${cl}">${esc(lab)} ${num2(series[id]._v[i])}</i>`).join('');
+      if (series.rsi) h += `<i style="color:${col('rsi')}">RSI ${num2(series.rsi._v[i])}</i>`;
+      if (series.mm) h += `<i style="color:${col('macd')}">MACD ${num2(series.mm._v[i])} / ${num2(series.ms._v[i])}</i>`;
+      if (series.sk) h += `<i style="color:${col('stoch')}">%K ${num2(series.sk._v[i])}</i>`;
+      $('legend').innerHTML = h;
+    };
+    const idx = new Map(data.map((b, i) => [b.t, i]));
+    chart.subscribeCrosshairMove(p => showLegend(p.time ? idx.get(p.time) : undefined));
+    chart.subscribeClick(p => {
+      if (!drawing || !p.point || (p.paneIndex ?? 0) !== 0 || S.cmp) return;
+      const price = main.coordinateToPrice(p.point.y); if (price == null) return;
+      const r = +price.toPrecision(price >= 100 ? 5 : 4);
+      (levels[S.sym] ||= []).push(r); store.set('levels', levels);
+      setDrawing(false); render(true);
+    });
+    showLegend();
+    summary(data, sig);
+  }
+  function applyRange(data) {
+    const n = (RANGES.find(r => r[0] === S.range) || [0, 252])[1];
+    if (!n || n >= data.length) chart.timeScale().fitContent();
+    else chart.timeScale().setVisibleLogicalRange({ from: data.length - n, to: data.length + 3 });
+  }
+
+  /* ---------- signals & summary ---------- */
+  function signals(d) {
+    const c = d.map(b => b.c), s50 = sma(c, 50), s200 = sma(c, 200), r = rsi(c, 14), m = macd(c, 12, 26, 9), a = atr(d, 14);
+    const n = d.length - 1, crosses = [], mx = [];
+    for (let i = 1; i <= n; i++) {
+      if (s50[i-1] != null && s200[i-1] != null) { const was = s50[i-1] > s200[i-1], is = s50[i] > s200[i]; if (was !== is) crosses.push({ t: d[i].t, up: is }); }
+      if (m.h[i-1] != null) { const was = m.h[i-1] > 0, is = m.h[i] > 0; if (was !== is) mx.push({ t: d[i].t, up: is }); }
+    }
+    const m20 = sma(c, 20), sd = stdev(c, 20, m20), bw = m20.map((x, i) => x == null ? null : 4*sd[i]/x);
+    const bwRecent = bw.slice(-126).filter(x => x != null), pctB = m20[n] != null ? (c[n] - (m20[n] - 2*sd[n])) / (4*sd[n]) : null;
+    const yr = d.slice(-252), hi = Math.max(...yr.map(b => b.h)), lo = Math.min(...yr.map(b => b.l));
+    return { c: c[n], prev: c[n-1], s50: s50[n], s200: s200[n], rsi: r[n], macd: m.h[n], atr: a[n], crosses, mx, hi, lo, pctB,
+      squeeze: bwRecent.length > 60 && bw[n] <= Math.min(...bwRecent) * 1.05 };
+  }
+  function summary(d, g) {
+    const s = S.sym, last = d[d.length - 1], ch = g.c / g.prev - 1, name = meta(s).n;
+    const a50 = g.s50 != null && g.c > g.s50, a200 = g.s200 != null && g.c > g.s200;
+    let trend;
+    if (g.s200 == null) trend = a50 ? 'trading above its 50-day average' : 'trading below its 50-day average';
+    else if (a50 && a200) trend = 'in an uptrend, above its 50- and 200-day averages';
+    else if (!a50 && !a200) trend = 'in a downtrend, below its 50- and 200-day averages';
+    else if (a200) trend = 'pulling back inside a longer uptrend';
+    else trend = 'bouncing inside a longer downtrend';
+    $('headline').textContent = `${s} is ${trend}`;
+    $('subline').textContent = `${name} · daily candles through ${longDate(last.t)}`;
+    const figs = [
+      [money(g.c, s), `Close <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span>`],
+      [g.s200 ? pct(g.c / g.s200 - 1) : '–', 'vs 200-day average'],
+      [g.rsi != null ? g.rsi.toFixed(0) : '–', 'RSI (14)'],
+      [g.atr != null ? (g.atr / g.c * 100).toFixed(1) + '%' : '–', 'Daily range (ATR 14)'],
+      [pct(g.c / g.hi - 1), `From 52-week high ${esc(money(g.hi, s))}`],
+    ];
+    $('figs').innerHTML = figs.map(([b, l]) => `<div class="fig"><b>${esc(b)}</b><span>${l}</span></div>`).join('');
+
+    const L = [];
+    const lastX = g.crosses[g.crosses.length - 1];
+    if (lastX) L.push([lastX.up ? 'Golden cross in force' : 'Death cross in force', `50-day crossed ${lastX.up ? 'above' : 'below'} the 200-day on ${longDate(lastX.t)}.`]);
+    else if (g.s200 != null) L.push([g.s50 > g.s200 ? '50-day above 200-day' : '50-day below 200-day', 'No crossover in the loaded history.']);
+    if (g.rsi != null) L.push(g.rsi >= 70 ? ['Overbought', `RSI ${g.rsi.toFixed(0)} is above 70.`] : g.rsi <= 30 ? ['Oversold', `RSI ${g.rsi.toFixed(0)} is below 30.`] : ['Momentum neutral', `RSI ${g.rsi.toFixed(0)}, between 30 and 70.`]);
+    const lastM = g.mx[g.mx.length - 1];
+    if (lastM) { const ago = d.length - 1 - d.findIndex(b => b.t === lastM.t); L.push([`MACD ${lastM.up ? 'bullish' : 'bearish'}`, `Crossed ${lastM.up ? 'above' : 'below'} its signal line ${ago === 0 ? 'today' : ago + ' session' + (ago > 1 ? 's' : '') + ' ago'} (${longDate(lastM.t)}).`]); }
+    if (g.squeeze) L.push(['Bollinger squeeze', 'Band width is at a six-month low; a larger move often follows.']);
+    else if (g.pctB != null && (g.pctB > 1 || g.pctB < 0)) L.push([g.pctB > 1 ? 'Above upper band' : 'Below lower band', 'Price closed outside the 20-day Bollinger Band.']);
+    if (g.c >= g.hi * 0.98) L.push(['Near 52-week high', `Within 2% of ${money(g.hi, s)}.`]);
+    if (g.c <= g.lo * 1.02) L.push(['Near 52-week low', `Within 2% of ${money(g.lo, s)}.`]);
+    $('sig').innerHTML = L.map(([t, x]) => `<li><span class="t">${esc(t)}</span><br><span class="d">${esc(x)}</span></li>`).join('');
+
+    // returns
+    const back = n => d.length > n ? g.c / d[d.length - 1 - n].c - 1 : null;
+    const y0 = d.findLast(b => b.t < last.t.slice(0, 4) + '-01-01');
+    const R = [['1W', back(5)], ['1M', back(21)], ['3M', back(63)], ['YTD', y0 ? g.c / y0.c - 1 : null], ['1Y', back(252)], ['3Y', back(756)]].filter(r => r[1] != null);
+    const mxv = Math.max(...R.map(r => Math.abs(r[1])), 0.01);
+    $('rets').innerHTML = R.map(([k, v]) => { const w = Math.abs(v) / mxv * 50; return `<div class="r"><span>${k}</span><span class="track"><span class="fill" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--up' : '--down'})"></span></span><span class="v ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</span></div>`; }).join('');
+
+    // levels
+    const lv = levels[s] || [];
+    $('levels').innerHTML = lv.length ? lv.map((p, i) => `<li><span>${esc(money(p, s))} <span class="d" style="color:var(--mute);font-size:13px">${pct(p / g.c - 1)} from close</span></span><button data-rm="${i}" aria-label="Remove level">Remove</button></li>`).join('')
+      : '<li><p class="empty">Press “Add level”, then click the price chart to mark support or resistance.</p></li>';
+  }
+
+  /* ---------- events ---------- */
+  function setDrawing(v) { drawing = v; $('draw').setAttribute('aria-pressed', v); $('box').classList.toggle('drawing', v); $('hint').textContent = v ? 'Click the price chart where you want the level. Press Esc to cancel.' : ''; }
+  const go = (keep) => { save(); buildControls(); render(keep); };
+  on($('sym'), 'change', e => { S.sym = e.target.value; if (S.cmp === S.sym) S.cmp = ''; location.hash = S.sym; go(); });
+  on($('cmp'), 'change', e => { S.cmp = e.target.value; go(true); });
+  on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); applyRange(await load(S.sym)); });
+  on($('ctype'), 'change', e => { S.ctype = e.target.value; go(true); });
+  on($('log'), 'click', () => { S.log = !S.log; go(true); });
+  on($('draw'), 'click', () => setDrawing(!drawing));
+  on(window, 'keydown', e => { if (e.key === 'Escape' && drawing) setDrawing(false); });
+  on($('ind'), 'change', e => { const x = IND.find(i => i.id === e.target.dataset.i); if (!x) return;
+    if (e.target.type === 'checkbox') x.on = e.target.checked; else { const v = +e.target.value; if (!(v > 0)) return; x.p[+e.target.dataset.j] = v; }
+    save(); render(true); });
+  on($('levels'), 'click', e => { const i = e.target.dataset.rm; if (i == null) return; levels[S.sym].splice(+i, 1); store.set('levels', levels); render(true); });
+  on($('csv'), 'change', async e => { const f = e.target.files[0]; if (!f) return;
+    try { const rows = parseCSV(await f.text()); if (rows.length < 30) throw new Error('Found only ' + rows.length + ' usable rows');
+      const key = f.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16) || 'IMPORT';
+      imported[key] = rows; S.sym = key; S.cmp = ''; go(); $('hint').textContent = `Imported ${rows.length} rows from ${f.name}.`;
+    } catch (err) { $('hint').textContent = 'Could not read that file: ' + err.message; }
+    e.target.value = ''; });
+  on(window, 'hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)).toUpperCase(); if (h && h !== S.sym && (index.some(x => x.s === h) || imported[h])) { S.sym = h; go(); } });
+  const mo = new MutationObserver(() => chart && render(true)); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  cleanups.push(() => mo.disconnect());
+  on(matchMedia('(prefers-color-scheme: dark)'), 'change', () => chart && render(true));
+
+  /* ---------- boot ---------- */
+  (async () => {
+    if (disposed) return;
+    try { const r = await fetch('/api/prices/index'); if (!r.ok) throw new Error(); index = await r.json(); } catch { $('status').textContent = 'Could not load the ticker list.'; return; }
+    const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
+    if (h && index.some(x => x.s === h)) S.sym = h;
+    if (!index.some(x => x.s === S.sym)) S.sym = index[0].s;
+    if (S.cmp && !index.some(x => x.s === S.cmp)) S.cmp = '';
+    if (disposed) return;
+    buildControls(); render();
+  })();
+
+  return () => {
+    disposed = true;
+    cleanups.forEach(fn => fn());
+    if (chart) { chart.remove(); chart = null; }
+  };
+}

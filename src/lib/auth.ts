@@ -1,0 +1,45 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type Role = "user" | "admin";
+
+export type CurrentUser = {
+  id: string;
+  email: string;
+  fullName: string | null;
+  role: Role;
+};
+
+/** The signed-in user and their profile, or null. Cached for the length of one request. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, role")
+    .eq("id", data.user.id)
+    .maybeSingle();
+
+  return {
+    id: data.user.id,
+    email: data.user.email ?? "",
+    fullName: profile?.full_name ?? (data.user.user_metadata?.full_name as string | undefined) ?? null,
+    role: profile?.role === "admin" ? "admin" : "user",
+  };
+});
+
+export async function requireUser(next = "/charts"): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  return user;
+}
+
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await requireUser("/admin");
+  if (user.role !== "admin") redirect("/charts?denied=admin");
+  return user;
+}

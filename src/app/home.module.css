@@ -1,0 +1,8 @@
+.hero { padding: 56px 0 32px; border-bottom: 1px solid var(--rule); }
+.hero h1 { font-size: clamp(32px, 5vw, 56px); margin: 0 0 16px; max-width: 18ch; }
+.lede { font-size: 19px; color: var(--mute); max-width: 60ch; margin: 0 0 24px; }
+.ctas { display: flex; gap: 10px; flex-wrap: wrap; margin: 0; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; padding: 28px 0; }
+.points h2 { font-size: 21px; margin: 0 0 6px; }
+.points p { margin: 0; color: var(--mute); }
+.fine { color: var(--mute); font-size: 13px; padding-bottom: 32px; }

@@ -1,0 +1,11 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  // Price snapshots live outside /public so only signed-in users can read them.
+  // Make sure they ship with the serverless function that serves them.
+  outputFileTracingIncludes: {
+    "/api/prices/[symbol]": ["./data/prices/**/*"],
+  },
+};
+
+export default nextConfig;
