@@ -1,0 +1,90 @@
+[
+{
+"s": "AAPL",
+"n": "Apple Inc.",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "MSFT",
+"n": "Microsoft Corporation",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "NVDA",
+"n": "NVIDIA Corporation",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "AMZN",
+"n": "Amazon.com, Inc.",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "GOOGL",
+"n": "Alphabet Inc.",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "META",
+"n": "Meta Platforms, Inc.",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "TSLA",
+"n": "Tesla, Inc.",
+"x": "NasdaqGS",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "JPM",
+"n": "JPMorgan Chase & Co.",
+"x": "NYSE",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "SPY",
+"n": "State Street SPDR S&P 500 ETF Trust",
+"x": "NYSEArca",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "QQQ",
+"n": "Invesco QQQ Trust",
+"x": "NasdaqGM",
+"c": "USD",
+"from": "2021-12-20",
+"to": "2026-12-18"
+},
+{
+"s": "BTC-USD",
+"n": "Bitcoin USD",
+"x": "CCC",
+"c": "USD",
+"from": "2021-12-19",
+"to": "2026-12-19"
+}
+]

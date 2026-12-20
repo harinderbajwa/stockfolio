@@ -1,0 +1,49 @@
+/* Chart workstation styles, scoped under .sf-charts. */
+.sf-charts .head { border-bottom: 1px solid var(--rule); padding-top: 16px; }
+.sf-charts .tab { display: inline-block; background: var(--slate); color: var(--bg); font-weight: 600; font-size: 14px; padding: 4px 10px 3px; }
+.sf-charts h1 { font-size: clamp(26px, 4.2vw, 44px); line-height: 1.08; margin: 14px 0 6px; max-width: 30ch; }
+.sf-charts .sub { color: var(--mute); margin: 0 0 16px; font-size: 15px; }
+.sf-charts .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); border-top: 1px solid var(--rule); }
+.sf-charts .fig { padding: 12px 14px 14px 0; }
+.sf-charts .fig b { display: block; font: 600 24px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.sf-charts .fig span { font-size: 13px; color: var(--mute); }
+.sf-charts .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.sf-charts .bar .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.sf-charts .bar .sep { width: 1px; height: 28px; background: var(--rule); margin: 0 4px; }
+.sf-charts button { padding: 0 12px; }
+.sf-charts button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sf-charts select[data-el="sym"] { font-weight: 600; min-width: 150px; }
+.sf-charts .file { position: relative; display: inline-flex; align-items: center; min-height: 40px; border: 1px dashed var(--mute); border-radius: 6px; padding: 0 12px; cursor: pointer; font-size: 15px; }
+.sf-charts .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sf-charts .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; padding: 16px 0 32px; }
+@media (max-width: 980px) { .sf-charts .layout { grid-template-columns: minmax(0, 1fr); } }
+.sf-charts .chartbox { position: relative; height: clamp(460px, 68vh, 760px); }
+.sf-charts .chart { position: absolute; inset: 0; }
+.sf-charts .legend { position: absolute; left: 8px; top: 6px; z-index: 3; font-size: 13px; line-height: 1.5; pointer-events: none; background: color-mix(in srgb, var(--bg) 82%, transparent); padding: 2px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; max-width: calc(100% - 80px); }
+.sf-charts .legend .k { color: var(--mute); }
+.sf-charts .legend i { font-style: normal; margin-right: 10px; white-space: nowrap; }
+.sf-charts .chartbox.drawing { cursor: crosshair; }
+.sf-charts .hint { font-size: 13px; color: var(--mute); margin: 6px 0 0; min-height: 20px; }
+.sf-charts aside h2 { font-size: 20px; margin: 0 0 10px; }
+.sf-charts .card { margin-bottom: 16px; }
+.sf-charts .ind { display: grid; gap: 8px; }
+.sf-charts .ind label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; }
+.sf-charts .ind input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--slate); }
+.sf-charts .ind input[type="number"] { width: 58px; min-height: 32px; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); border-radius: 4px; padding: 0 6px; }
+.sf-charts .sw { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+.sf-charts .sig, .sf-charts .levels { list-style: none; margin: 0; padding: 0; }
+.sf-charts .sig li { padding: 8px 0; border-top: 1px solid var(--rule); font-size: 15px; }
+.sf-charts .sig li:first-child { border-top: 0; }
+.sf-charts .sig .t { font-weight: 600; }
+.sf-charts .sig .d, .sf-charts .levels .d { color: var(--mute); font-size: 13px; }
+.sf-charts .rets .r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 64px; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; }
+.sf-charts .rets .track { position: relative; height: 14px; }
+.sf-charts .rets .track::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--mute); }
+.sf-charts .rets .fill { position: absolute; top: 2px; bottom: 2px; }
+.sf-charts .rets .v { text-align: right; font-variant-numeric: tabular-nums; }
+.sf-charts .levels li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.sf-charts .levels button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.sf-charts .empty { color: var(--mute); font-size: 14px; margin: 0; }
+.sf-charts footer { border-top: 1px solid var(--rule); padding: 16px 0 32px; color: var(--mute); font-size: 13px; }
+.sf-charts footer code { font-size: 12px; }
+.sf-charts .status { padding: 40px 0; color: var(--mute); }
