@@ -1,6 +1,6 @@
 # Stockfolio
 
-Stock charts and technical analysis for members. Visitors must create an account before they can open the charts, and admins manage members from an admin area.
+Stock charts and technical analysis for members. Visitors must create an account before they can open the charts. The site owner manages members and switches features on and off from an admin area that only the owner can see.
 
 - **Next.js 16** (App Router) for the site, deployable to **Vercel**
 - **Supabase** for sign-up, login, email confirmation, password reset and the member database
@@ -16,22 +16,24 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
 | `/account`, `/account/password` | members | Change name or password |
-| `/admin` | admins | Member list, invite by email, make/remove admin, suspend/restore, delete |
+| `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
 
-**The first account created becomes the admin.** Everyone after that is a member. An admin can promote others from `/admin`.
+**The first account created becomes the owner**, and is the only account that can open `/admin`. Everyone after that is a member. The database allows exactly one owner, so nobody can be promoted.
+
+Feature switches in `/admin`: new sign-ups (off = invite-only), compare tickers, CSV import, price levels, signals panel. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
 
 Access rules live in three places, so a mistake in one doesn't open the door:
 
 1. `src/proxy.ts` redirects signed-out visitors away from `/charts`, `/account`, `/admin` and `/api/prices`.
 2. Each page and server action checks again with `requireUser()` / `requireAdmin()` from `src/lib/auth.ts`.
-3. Row level security in Postgres: members can read only their own profile and can't change roles. Role changes go through the admin area, which uses the secret key on the server only.
+3. Row level security in Postgres: members can read only their own profile, can't change roles and can't change feature switches. The admin area uses the secret key on the server only.
 
 ## Set up (one time, about 15 minutes)
 
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a project (the free tier is fine).
-2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261219000000_profiles.sql` and run it.
+2. Open **SQL Editor** and run each file in `supabase/migrations/`, oldest first: `20261219000000_profiles.sql`, then `20261220000000_owner_and_features.sql`.
 3. Open **Project Settings → API Keys** and copy the **Project URL**, the **publishable key** and a **secret key**.
 
 ### 2. Put it on Vercel
@@ -55,7 +57,7 @@ In Supabase **Authentication → URL Configuration**:
 - **Site URL**: your site's address (same as `NEXT_PUBLIC_SITE_URL`)
 - **Redirect URLs**: add `https://YOUR-DOMAIN/**` (and `http://localhost:3000/**` for local work)
 
-Then create your account at `/signup`. Being first, you are the admin.
+Then create your account at `/signup`. Being first, you are the owner.
 
 ### 4. Recommended before you invite real users
 
@@ -69,7 +71,7 @@ Then create your account at `/signup`. Being first, you are the admin.
   | Reset password | `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account/password` |
 
   The default templates also work; this just removes the same-browser requirement.
-- **Close sign-ups** if you want invite-only: **Authentication → Sign In / Providers → Allow new users to sign up** off. Admin invites still work.
+- **Invite-only**: turn off **New sign-ups** in `/admin`. Your invites still work.
 
 ## Run it on your computer
 

@@ -8,9 +8,10 @@ import * as LC from 'lightweight-charts';
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
  * @param {HTMLElement} root
+ * @param {{ compare?: boolean, price_levels?: boolean }} [features] switched off by the owner when false
  * @returns {() => void}
  */
-export function mountChart(root) {
+export function mountChart(root, features = {}) {
   let disposed = false;
   const cleanups = [];
   const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
@@ -53,7 +54,8 @@ export function mountChart(root) {
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
   const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {} }, store.get('ui', {}));
   IND.forEach(x => { const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
-  let levels = store.get('levels', {});
+  let levels = features.price_levels === false ? {} : store.get('levels', {});
+  if (features.compare === false) S.cmp = '';
   let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
 
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };

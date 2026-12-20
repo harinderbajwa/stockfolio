@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
+import { FEATURE_KEYS } from "@/lib/features";
 
 export type AdminState = { error?: string; message?: string } | undefined;
 
@@ -18,12 +19,17 @@ async function target(form: FormData) {
   return id;
 }
 
-export async function setRole(form: FormData) {
-  const id = await target(form);
-  const role = form.get("role") === "admin" ? "admin" : "user";
-  const { error } = await createAdminClient().from("profiles").update({ role }).eq("id", id);
+export async function setFeature(form: FormData) {
+  await requireAdmin();
+  const key = String(form.get("key") ?? "");
+  if (!(FEATURE_KEYS as readonly string[]).includes(key)) throw new Error("Unknown feature.");
+  const enabled = form.get("enabled") === "1";
+  const { error } = await createAdminClient()
+    .from("features")
+    .update({ enabled, updated_at: new Date().toISOString() })
+    .eq("key", key);
   if (error) throw new Error(error.message);
-  revalidatePath("/admin");
+  revalidatePath("/", "layout");
 }
 
 export async function setSuspended(form: FormData) {
@@ -47,13 +53,20 @@ export async function inviteUser(_: AdminState, form: FormData): Promise<AdminSt
   const fullName = String(form.get("full_name") ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
 
-  const { error } = await createAdminClient().auth.admin.inviteUserByEmail(email, {
+  const admin = createAdminClient();
+  // Lets this email through even while new sign-ups are switched off.
+  const { error: listError } = await admin.from("invites").upsert({ email });
+  if (listError) return { error: listError.message };
+  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
     data: fullName ? { full_name: fullName } : undefined,
     // Default email template: the link lands on /auth/accept with the session in the URL fragment.
     // With the token_hash template from the README it goes to /auth/confirm instead.
     redirectTo: `${siteUrl()}/auth/accept`,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    await admin.from("invites").delete().eq("email", email);
+    return { error: error.message };
+  }
   revalidatePath("/admin");
   return { message: `Invite sent to ${email}.` };
 }

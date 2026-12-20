@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { getFeatures } from "@/lib/features";
 import { signOut } from "@/app/(auth)/actions";
 
 export async function SiteHeader() {
   const user = await getCurrentUser();
+  const { signups } = user ? { signups: false } : await getFeatures();
   return (
     <header className="topbar">
       <div className="wrap">
@@ -22,7 +24,7 @@ export async function SiteHeader() {
           ) : (
             <>
               <Link href="/login">Log in</Link>
-              <Link href="/signup" className="btn primary">Create account</Link>
+              {signups && <Link href="/signup" className="btn primary">Create account</Link>}
             </>
           )}
         </nav>

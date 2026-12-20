@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { deleteUser, setRole, setSuspended } from "./actions";
+import { getFeatureRows } from "@/lib/features";
+import { deleteUser, setFeature, setSuspended } from "./actions";
 import { ActionButton, InviteForm } from "./admin-controls";
 import styles from "./admin.module.css";
 
@@ -54,17 +55,19 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
 
 export default async function AdminPage() {
   const me = await requireAdmin();
-  const { rows, joinedThisWeek } = await loadUsers();
+  const [{ rows, joinedThisWeek }, features] = await Promise.all([loadUsers(), getFeatureRows()]);
   const stats = [
     [rows.length, "Members"],
     [joinedThisWeek, "Joined in the last 7 days"],
     [rows.filter((r) => r.status === "Awaiting confirmation").length, "Awaiting email confirmation"],
-    [rows.filter((r) => r.role === "admin").length, "Admins"],
+    [rows.filter((r) => r.status === "Suspended").length, "Suspended"],
   ] as const;
 
   return (
     <main className="wrap">
-      <h1 className={styles.title}>Members</h1>
+      <h1 className={styles.title}>Admin</h1>
+      <p className="muted">Only you, the site owner, can see this page.</p>
+      <h2 className={styles.section}>Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (
           <div key={label}><b>{n}</b><span>{label}</span></div>
@@ -73,7 +76,10 @@ export default async function AdminPage() {
 
       <section className={`card ${styles.invite}`}>
         <h2>Invite someone</h2>
-        <p className="muted">They get an email with a link to set a password. Anyone can also sign up from the home page.</p>
+        <p className="muted">
+          They get an email with a link to set a password.{" "}
+          {features.find((f) => f.key === "signups")?.enabled === false ? "New sign-ups are off, so this is the only way in." : "Anyone can also sign up from the home page."}
+        </p>
         <InviteForm />
       </section>
 
@@ -89,7 +95,7 @@ export default async function AdminPage() {
               return (
                 <tr key={r.id}>
                   <td><b>{r.name || "–"}</b><br /><span className="muted">{r.email}</span></td>
-                  <td>{r.role === "admin" ? "Admin" : "Member"}</td>
+                  <td>{r.role === "admin" ? "Owner" : "Member"}</td>
                   <td className={r.status === "Suspended" ? "neg" : r.status === "Active" ? "" : "muted"}>{r.status}</td>
                   <td>{day(r.created)}</td>
                   <td>{day(r.lastSignIn)}</td>
@@ -99,11 +105,6 @@ export default async function AdminPage() {
                       <span className="muted">You</span>
                     ) : (
                       <>
-                        <form action={setRole}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <input type="hidden" name="role" value={r.role === "admin" ? "user" : "admin"} />
-                          <ActionButton>{r.role === "admin" ? "Remove admin" : "Make admin"}</ActionButton>
-                        </form>
                         <form action={setSuspended}>
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="suspend" value={r.status === "Suspended" ? "0" : "1"} />
@@ -125,6 +126,29 @@ export default async function AdminPage() {
           </tbody>
         </table>
       </div>
+
+      <h2 className={styles.section}>Features</h2>
+      <p className="muted">Switch parts of the app on or off for everyone. Changes apply straight away.</p>
+      {features.length === 0 ? (
+        <p className="notice error">Feature switches aren&apos;t set up yet. Run the second SQL file from the README in Supabase.</p>
+      ) : (
+        <ul className={styles.features}>
+          {features.map((f) => (
+            <li key={f.key}>
+              <div>
+                <b>{f.label}</b> <span className={f.enabled ? "pos" : "muted"}>{f.enabled ? "On" : "Off"}</span>
+                <br />
+                <span className="muted">{f.description}</span>
+              </div>
+              <form action={setFeature}>
+                <input type="hidden" name="key" value={f.key} />
+                <input type="hidden" name="enabled" value={f.enabled ? "0" : "1"} />
+                <ActionButton className={f.enabled ? undefined : "primary"}>{f.enabled ? "Turn off" : "Turn on"}</ActionButton>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }
