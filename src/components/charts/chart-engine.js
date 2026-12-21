@@ -8,6 +8,7 @@ import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { ROLES, roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { mountWatchlists } from './watchlists';
+import { mountAlerts } from './alerts';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -68,6 +69,8 @@ export function mountChart(root) {
 
   const wl = mountWatchlists($('wl'), $('star'), { open: s => openSym(s), esc, money: (v, s) => money(v, s), name: s => meta(s).n, store, on });
   cleanups.push(() => wl.dispose());
+  const alerts = mountAlerts($('alert'), { esc, on, roleName: id => roleById[id]?.name || id });
+  cleanups.push(() => alerts.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
 
   /* ---------- data ---------- */
@@ -136,6 +139,7 @@ export function mountChart(root) {
     if (document.activeElement !== $('cmp')) $('cmp').value = S.cmp;
     $('cmpx').hidden = !S.cmp;
     wl.setCurrent(S.sym, !imported[S.sym]);
+    alerts.setCurrent(S.sym, S.role, !imported[S.sym]);
     $('roles').innerHTML = ROLES.map(r => `<button data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}">${esc(r.name)}</button>`).join('');
     const role = roleById[S.role];
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart">${k[0].toUpperCase() + k.slice(1)} · ${esc(TIMEFRAMES[role[k]].label)}</button>`).join('');
@@ -526,6 +530,8 @@ export function mountChart(root) {
     try { const r = await fetch('/api/prices/index'); if (!r.ok) throw new Error(); index = await r.json(); } catch { $('status').textContent = 'Could not load the ticker list.'; return; }
     const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
     if (h && TICKER.test(h)) S.sym = h;
+    const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
+    if (qr && roleById[qr]) { S.role = qr; save(); }
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
     if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';

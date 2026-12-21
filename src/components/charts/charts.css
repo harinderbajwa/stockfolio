@@ -118,3 +118,12 @@
 .sf-charts .wl .wlfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 14px; }
 .sf-charts .wl .danger { color: var(--down); border-color: var(--down); }
 .sf-charts .wl .wlmsg { color: var(--down); font-size: 13px; margin: 6px 0 0; }
+
+/* email alerts under the trade signal */
+.sf-charts .alertctl { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
+.sf-charts .alertctl:empty { display: none; }
+.sf-charts .alertctl p { margin: 0 0 6px; }
+.sf-charts .alertctl .on button { min-height: 32px; padding: 0 10px; font-size: 13px; margin-left: 4px; }
+.sf-charts .alertctl .d { color: var(--mute); font-size: 13px; }
+.sf-charts .alertctl .chk { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
+.sf-charts .alertctl .wlmsg { color: var(--down); font-size: 13px; }

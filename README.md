@@ -15,7 +15,8 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/` | everyone | Landing page with sign-up and log-in buttons |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
-| `/account`, `/account/password` | members | Change name or password |
+| `/account`, `/account/password` | members | Change name or password; list, pause and delete email alerts |
+| `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | admins | Member list, invite by email, make/remove admin, suspend/restore, delete |
 
 **The first account created becomes the admin.** Everyone after that is a member. An admin can promote others from `/admin`.
@@ -57,7 +58,21 @@ In Supabase **Authentication → URL Configuration**:
 
 Then create your account at `/signup`. Being first, you are the admin.
 
-### 4. Recommended before you invite real users
+### 4. Email alerts (optional)
+
+Members can turn on an email alert for any stock from the **Trade signal** card on `/charts`. It follows the trading role they had selected. The app emails them when that stock's signal turns into **Buy signal** or **Sell signal** (the trigger fired, time to act). They can also tick "Also email me when a setup starts forming" to get a heads-up when price reaches the point of interest. A new alert stays quiet on its first check and only emails on the next change. The same alert is not repeated within a cool-down (30 minutes for day traders, up to 3 days for long term). Every email has a link that stops that alert.
+
+To switch it on:
+
+1. Run `supabase/migrations/20261221190000_alerts.sql` in the Supabase SQL Editor.
+2. Create a [Resend](https://resend.com) account, verify your sending domain, and create an API key. Until a domain is verified, Resend only delivers to your own address.
+3. In Vercel, add `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` (such as `Stockfolio <alerts@your-domain.com>`) and `CRON_SECRET` (any long random string), then redeploy.
+4. `vercel.json` runs the job once a day after the close (16:30 or 17:30 New York time). That works on the free plan and covers long and medium term alerts.
+5. For day and short term alerts, the job must run every few minutes during the trading day. Vercel's free plan can't do that, so Supabase does it: open `supabase/alerts-schedule.sql`, put in your site address and the same `CRON_SECRET`, and run it in the SQL Editor.
+
+To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
+
+### 5. Recommended before you invite real users
 
 - **Email sender**: Supabase's built-in email is rate limited and meant for testing. Add your own SMTP (Resend, Postmark, SendGrid…) under **Authentication → Emails → SMTP Settings**.
 - **Email templates** (optional, makes links work even when opened on another device or browser): under **Authentication → Emails → Templates**, change the link in each template to
@@ -103,6 +118,8 @@ src/app/api/prices/[symbol]/ Daily prices for signed-in users (snapshot, else Ya
 src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
 src/app/api/quotes/          Latest prices for watchlists
+src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
+src/lib/alerts/              When to check, when to email, the email itself
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
 supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
 ```
