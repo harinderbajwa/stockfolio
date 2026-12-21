@@ -1,6 +1,7 @@
-// Stockfolio charting rules library, version 1.
+// Stockfolio charting rules library, version 2.
 //
-// Learned from the first batch of 43 short charting videos (Dec 2026). The source videos
+// Learned from two batches of short charting videos (Dec 2026): 43 in Charting.zip (v01..v43)
+// and 53 in Archive.zip (b01..b53). Version 2 adds the time frame ladder rules used by ladder.js. The source videos
 // are listed in SOURCES at the bottom, and every rule names the videos it came from.
 // The library is plain data so it can be read by the chart engine (engine.js), shown in
 // the app, and later handed to a model as context when news, earnings and analyst
@@ -8,7 +9,7 @@
 //
 // Fields
 //   id          stable key, used by engine.js findings
-//   category    structure | liquidity | momentum | zones | patterns | timeframes | risk | context
+//   category    structure | liquidity | momentum | zones | patterns | timeframes | risk | context | orderflow
 //   summary     the rule in one sentence
 //   detect      how to see it on a chart
 //   read        what it suggests when it is there
@@ -20,7 +21,7 @@
 //   weight      1 to 3: how much evidence it adds when combined with other rules
 //   sources     video ids from SOURCES
 
-export const LIBRARY_VERSION = 1;
+export const LIBRARY_VERSION = 2;
 
 /** Principles every read follows. They come up in almost every lesson. */
 export const PRINCIPLES = [
@@ -77,7 +78,7 @@ export const RULES = [
     read: 'A shift is strong evidence the trend may be turning and tells you where to look. A change of character alone is only a warning.',
     invalidate: 'A close back beyond the swept extreme.',
     caveat: 'Price often comes back into the move before going on, and sometimes the old trend simply resumes.',
-    sources: ['v11', 'v23'],
+    sources: ['v11', 'v23', 'b08'],
   },
 
   /* ---------- liquidity ---------- */
@@ -97,7 +98,7 @@ export const RULES = [
     read: 'A sweep of a clear pool, followed by a change of character or break of structure the other way, is evidence of a turn.',
     invalidate: 'A body close beyond the swept level that holds.',
     caveat: 'A sweep alone does not promise a reversal.',
-    sources: ['v16', 'v27'],
+    sources: ['v16', 'v27', 'b33', 'b34', 'b36'],
   },
   {
     id: 'draw-on-liquidity', name: 'Targets are the next pools', category: 'liquidity', auto: 'yes', weight: 1,
@@ -153,7 +154,7 @@ export const RULES = [
     read: 'Shrinking buying on each up candle, then a green candle with negative delta, often fails.',
     invalidate: 'Not applicable; it is a filter.',
     caveat: 'The daily proxy is rough; real delta needs intraday order flow.',
-    sources: ['v06'],
+    sources: ['v06', 'b19', 'b50'],
   },
 
   /* ---------- zones ---------- */
@@ -164,7 +165,7 @@ export const RULES = [
     read: 'When price returns, look for the same reaction. Holds while candles close inside or above it.',
     invalidate: 'A candle closing below its low (bullish block).',
     caveat: 'Mark the last candle before the move, not the loudest one. Even the right block can fail.',
-    sources: ['v18', 'v20', 'v26', 'v02'],
+    sources: ['v18', 'v20', 'v26', 'v02', 'b37', 'b08'],
   },
   {
     id: 'breaker-block', name: 'Breaker block', category: 'zones', auto: 'yes', weight: 2,
@@ -191,7 +192,7 @@ export const RULES = [
     read: 'Price often comes back into the gap; with an order block under it, it is the entry area.',
     invalidate: 'A close through the far side of the gap.',
     caveat: 'Gaps fill often, but not always.',
-    sources: ['v32', 'v38'],
+    sources: ['v32', 'v38', 'b22', 'b25'],
   },
   {
     id: 'retest', name: 'Retest: held, failed or undecided', category: 'zones', auto: 'yes', weight: 2,
@@ -200,7 +201,7 @@ export const RULES = [
     read: 'A held retest of an old ceiling as a floor confirms the break.',
     invalidate: 'A close back through the level.',
     caveat: 'A level that held once is not a promise for the next test.',
-    sources: ['v39', 'v35', 'v03'],
+    sources: ['v39', 'v35', 'v03', 'b33', 'b34', 'b46'],
   },
   {
     id: 'premium-discount', name: 'Premium and discount', category: 'zones', auto: 'yes', weight: 1,
@@ -256,7 +257,7 @@ export const RULES = [
     read: 'Chasing right after a big up move is usually the expensive choice. Confirm with the retest and the backdrop.',
     invalidate: 'A close back below the old ceiling.',
     caveat: 'One green light is progress, not an all-clear.',
-    sources: ['v03', 'v39'],
+    sources: ['v03', 'v39', 'b34', 'b53'],
   },
 
   /* ---------- timeframes ---------- */
@@ -267,7 +268,7 @@ export const RULES = [
     read: 'A small-chart signal against the bigger trend is a pullback; with it, it carries weight.',
     invalidate: 'A bigger-frame body close beyond its protected level.',
     caveat: 'There is no single right pair of time frames; the bigger one should be several times bigger and checked first.',
-    sources: ['v10', 'v25', 'v37'],
+    sources: ['v10', 'v25', 'v37', 'b30', 'b32', 'b38', 'b09'],
   },
   {
     id: 'power-of-three', name: 'Power of three (accumulate, manipulate, distribute)', category: 'timeframes', auto: 'no', weight: 1,
@@ -276,7 +277,7 @@ export const RULES = [
     read: 'An early drop below the open does not make the day bearish; it can be the low being made.',
     invalidate: 'Not applicable; it is a reading of shape.',
     caveat: 'Not every day prints all three steps, and you only know the shape when the candle closes.',
-    sources: ['v05', 'v07'],
+    sources: ['v05', 'v07', 'b49'],
   },
   {
     id: 'weekly-shape', name: 'Which day makes the low of the week', category: 'timeframes', auto: 'no', weight: 1,
@@ -305,7 +306,7 @@ export const RULES = [
     read: 'Tiny targets with big stops lose money even with a high win rate.',
     invalidate: 'Not applicable.',
     caveat: 'The ratio says nothing about the odds of reaching the target.',
-    sources: ['v40', 'v26', 'v14'],
+    sources: ['v40', 'v26', 'v14', 'b26', 'b28', 'b33', 'b46'],
   },
   {
     id: 'regime-sizing', name: 'Size by fear; ramp up after a correction', category: 'risk', auto: 'partial', weight: 2,
@@ -314,7 +315,7 @@ export const RULES = [
     read: 'In a crash recovery the broad market matters more than single-stock technicals; in calm markets single-stock technicals matter more.',
     invalidate: 'The index closing below its line in the sand.',
     caveat: 'Bottoming is a process; it can take several tests.',
-    sources: ['v12'],
+    sources: ['v12', 'b06'],
   },
   {
     id: 'news-candle', name: 'Wait for the dust after a news candle', category: 'risk', auto: 'partial', weight: 1,
@@ -323,7 +324,7 @@ export const RULES = [
     read: 'Treat the news candle as a range to be retested, not as an entry.',
     invalidate: 'Not applicable.',
     caveat: 'Earnings and news dates are not loaded yet.',
-    sources: ['v15', 'v03'],
+    sources: ['v15', 'v03', 'b35'],
   },
   {
     id: 'alerts-and-repaint', name: 'Set alerts before the level; check indicators live', category: 'risk', auto: 'no', weight: 1,
@@ -332,7 +333,7 @@ export const RULES = [
     read: 'Only use signals that are fixed once a candle closes. Every rule in this library uses closed candles only.',
     invalidate: 'Not applicable.',
     caveat: 'None.',
-    sources: ['v43', 'v34'],
+    sources: ['v43', 'v34', 'b14'],
   },
 
   /* ---------- context for later correlation ---------- */
@@ -353,6 +354,97 @@ export const RULES = [
     invalidate: 'Not applicable.',
     caveat: 'Kept for the news, earnings and macro layer.',
     sources: ['v08'],
+  },
+  /* ---------- added in version 2 (batch b01..b53) ---------- */
+  {
+    id: 'level-strength', name: 'Level strength score', category: 'zones', auto: 'yes', weight: 1,
+    summary: 'A support or resistance level is stronger for each of five things: it was a turning point, it rejected price several times, it acted as both support and resistance, the move away was sharp, and it is recent.',
+    detect: 'Group swing points within half an ATR into one area; score each of the five criteria; weekly levels outrank daily ones.',
+    read: 'The higher the score, the more likely price reacts there; use strong levels as targets and as walls.',
+    invalidate: 'A close through the whole area.',
+    caveat: 'Rejections that weaken each time mean the level is more likely to break.',
+    sources: ['b32', 'b33'],
+  },
+  {
+    id: 'zone-scope', name: 'Internal vs swing zone', category: 'zones', auto: 'yes', weight: 1,
+    summary: 'A zone at the extreme of the swing range (swing) can aim for the next swing; a zone inside it (internal) gives a short reaction.',
+    detect: 'A bullish zone is swing when its low sits at the lowest of the last three swing lows; otherwise internal. Mirror for bearish.',
+    read: 'Trade internal zones on a smaller chart with a tight target; do not aim for the swing low from an internal supply.',
+    invalidate: 'A close through the zone.',
+    caveat: 'Higher time frame zones are more reliable than lower ones.',
+    sources: ['b08'],
+  },
+  {
+    id: 'pullback-needs-poi', name: 'A pullback needs a point of interest', category: 'zones', auto: 'yes', weight: 1,
+    summary: 'Do not buy a pullback just because price came down; enter only when it reaches a zone or open gap.',
+    detect: 'Price inside or within a quarter ATR of a valid order block or open fair value gap on the setup chart.',
+    read: 'Without a point of interest there is no reason for price to turn there.',
+    invalidate: 'Not applicable; it is a filter.',
+    caveat: 'A point of interest can fail too; the trigger chart decides.',
+    sources: ['b22', 'b37'],
+  },
+  {
+    id: 'room-to-next-level', name: 'Room to the next level', category: 'risk', auto: 'yes', weight: 1,
+    summary: 'Before a trade, check how far price is from the next strong level on the bigger chart.',
+    detect: 'Distance from entry to the nearest bias-chart level scoring 3 or more, compared with the risk.',
+    read: 'Less than twice the risk means the trade has no room, however clean the small chart looks.',
+    invalidate: 'Not applicable.',
+    caveat: 'Strong levels can break; room is about odds, not certainty.',
+    sources: ['b32'],
+  },
+  {
+    id: 'structure-clarity', name: 'Choppy means the wrong time frame', category: 'timeframes', auto: 'yes', weight: 1,
+    summary: 'If structure keeps breaking both ways, you are on the wrong time frame; zoom out.',
+    detect: 'Share of breaks of structure that were not closed back through within five candles, per time frame.',
+    read: 'Used to suggest which trading role suits a stock: the role whose setup chart has the cleanest structure.',
+    invalidate: 'Not applicable.',
+    caveat: 'Clarity changes over time; earnings dates are not in the score yet.',
+    sources: ['b32'],
+  },
+  {
+    id: 'range-filter', name: 'No trend signals in a range', category: 'momentum', auto: 'yes', weight: 1,
+    summary: 'When the bias chart is ranging, trend signals are noise; stand aside.',
+    detect: 'Bias chart swings are mixed, or its protected level just broke.',
+    read: 'Wait for the bias chart to trend before taking signals from smaller charts.',
+    invalidate: 'Not applicable; it is a filter.',
+    caveat: 'Breakouts often follow long ranges; the filter keeps you out until one is confirmed.',
+    sources: ['b45', 'b30'],
+  },
+  {
+    id: 'index-timing', name: 'Index above its 21-day EMA', category: 'context', auto: 'yes', weight: 1,
+    summary: 'Two closes of the Nasdaq back above its 21-day EMA give a market timing buy signal; two below take it away.',
+    detect: 'QQQ daily closes against its 21-day exponential average.',
+    read: 'Keep two scenarios open: a lasting rally, or a bounce that stalls at resistance.',
+    invalidate: 'Two closes back below the average.',
+    caveat: '"We don\'t predict, we trade what we see."',
+    sources: ['b06'],
+  },
+  {
+    id: 'absorption', name: 'Absorption', category: 'orderflow', auto: 'no', weight: 2,
+    summary: 'Heavy aggressive selling, yet the candle fails to close lower: passive buyers are absorbing it. The mirror at highs.',
+    detect: 'Needs bid and ask volume at each price inside a candle (a footprint chart).',
+    read: 'A turn is likely in the other direction, especially at a level or after a sweep.',
+    invalidate: 'A close through the absorption area.',
+    caveat: 'Needs tick data; most examples are futures.',
+    sources: ['b03', 'b05', 'b11', 'b13', 'b29', 'b31', 'b49'],
+  },
+  {
+    id: 'stacked-imbalance', name: 'Stacked imbalance', category: 'orderflow', auto: 'no', weight: 2,
+    summary: 'Three or more price levels in a row where ask volume far exceeds the diagonal bid volume (or the mirror).',
+    detect: 'Needs bid and ask volume at each price inside a candle.',
+    read: 'Tends to act as support or resistance when price returns; a breakout with one, then a retest with absorption, is a continuation.',
+    invalidate: 'A close through the stacked levels.',
+    caveat: 'Needs tick data.',
+    sources: ['b42', 'b44', 'b53', 'b24', 'b46'],
+  },
+  {
+    id: 'point-of-control', name: 'Point of control and stacked POC', category: 'orderflow', auto: 'no', weight: 1,
+    summary: 'The price with the most volume inside a candle; two or more side by side pointing one way are an entry trigger.',
+    detect: 'Needs volume by price; an approximation can be built from 1 minute bars.',
+    read: 'A POC at the tip of a rejection wick marks a level to watch.',
+    invalidate: 'A close through it.',
+    caveat: 'Needs intraday volume by price.',
+    sources: ['b26', 'b36', 'b51', 'b52'],
   },
 ];
 
@@ -406,6 +498,61 @@ export const SOURCES = {
   v41: { file: 'AQPjY-JydLGs', title: 'Which day makes the low of the week (S2 lesson 19)' },
   v42: { file: 'AQPjwZQofhE7', title: 'Your trend line is lying to you (episode 4)' },
   v43: { file: 'AQPqdOhoHzbj', title: 'Why your alert fires too late (no narration)' },
+
+  /* batch 2: Archive.zip, b01..b53 in alphabetical file order (Whisper transcripts in project files) */
+  b01: { file: 'AQM-UCPc_6J9a0', title: 'Stacked imbalance plus absorption, 2R trade replay (no narration)' },
+  b02: { file: 'AQM0qA_4rYjIQb', title: 'Absorption setup, 2R trade replay (no narration)' },
+  b03: { file: 'AQMARwYQ-zx5l2', title: 'Order flow basics: selling absorbed, then stacked buy imbalance' },
+  b04: { file: 'AQMEVkR0wO-MqD', title: 'Live NQ scalping off absorption, icebergs and POC' },
+  b05: { file: 'AQMKCOjwktGV8J', title: 'Bullish absorption: heavy bid and ask, price will not fall' },
+  b06: { file: 'AQMbaMAGdS6sLc', title: 'Nasdaq back above its 21-day EMA: market timing' },
+  b07: { file: 'AQMcCFMu8SjSNP', title: 'Footprint trade replay (no narration)' },
+  b08: { file: 'AQMcqsBgvg98yd', title: 'Supply and demand: internal vs swing zones, which one holds' },
+  b09: { file: 'AQMehNlHMvB74y', title: 'Beginner day trading: first hour, 1 hour levels, 1 minute entries' },
+  b10: { file: 'AQMrmIcdEGVssF', title: 'Footprint shows what drove a move' },
+  b11: { file: 'AQMylzXKCdrNO7', title: 'Bearish absorption: three clues' },
+  b12: { file: 'AQMzhcmEwxqxJu', title: 'All-in-one Smart Money Concepts indicator (promo)' },
+  b13: { file: 'AQN8NTLi6u1neR', title: 'Stopped out before the move: seller absorption at the level' },
+  b14: { file: 'AQNCOp_JF2DkWe', title: 'Part-time trading plan: screener, alerts, journal' },
+  b15: { file: 'AQNI8PLTS_vzWt', title: 'Footprint trade replay (no narration)' },
+  b16: { file: 'AQNNiwZrSRbSO4', title: 'Long Short Pro signal indicator with back-test table (promo)' },
+  b17: { file: 'AQNVFCpVnOwyvz', title: 'Big order heatmap and buy imbalance at a retest' },
+  b18: { file: 'AQNWe87CvN7n3g', title: 'Footprint clip (no narration)' },
+  b19: { file: 'AQNXwsE5nOX8JB', title: 'Delta shift warns of a trend change' },
+  b20: { file: 'AQNaLgTOxDzqAF', title: 'Big order heatmap around the 9:30 open' },
+  b21: { file: 'AQNp-jwRRbv6bk', title: 'Footprint short trade replay (no narration)' },
+  b22: { file: 'AQNt09u5aKe-rx', title: 'Do not buy every pullback: wait for a point of interest' },
+  b23: { file: 'AQNvFKdnoqLB4h', title: 'Heatmap zone, then a lower time frame engulfing entry' },
+  b24: { file: 'AQNwk8FdAasweD', title: 'Breakout with stacked imbalance, retest with absorption' },
+  b25: { file: 'AQO2-Bb4mF9Jma', title: 'A fair value gap backed by heavy selling' },
+  b26: { file: 'AQO4jzhnzF-Zwj', title: 'Stacked point of control strategy, 15 minute chart' },
+  b27: { file: 'AQO7qDEQh4_RCO', title: 'Order flow vocabulary list' },
+  b28: { file: 'AQOAq22jDh9L2f', title: 'Trapped sellers, partials and breakeven' },
+  b29: { file: 'AQOB2rOqsrm2Xj', title: 'Absorption at a liquidity sweep of a swing high' },
+  b30: { file: 'AQOBkw35CSXx3H', title: 'Day ladder: 1 hour where, 15 direction, 5 permission, 1 when' },
+  b31: { file: 'AQODd8dGPWo4LK', title: 'Bearish absorption at highs' },
+  b32: { file: 'AQOJ-Dpn2J9MgG', title: 'Top-down analysis: weekly to 5 minutes, five level criteria' },
+  b33: { file: 'AQOOeOegv60Xwt', title: 'Pullback strategies: break and retest, trend line bounce' },
+  b34: { file: 'AQOPS0JFMs76Tt', title: 'Trend line sweep, volume breakout, retest' },
+  b35: { file: 'AQOPm4_rnkt9yG', title: 'Morning routine: lesson, levels, calendar, bias, no-trade rule' },
+  b36: { file: 'AQORzeLtHJ4lA0', title: 'Real liquidity sweeps with footprint confirmation' },
+  b37: { file: 'AQOS7OjQGZp73d', title: 'Four order blocks, only one valid' },
+  b38: { file: 'AQOUmaG2ihkXa4', title: '1 hour says buy, 5 minute says sell' },
+  b39: { file: 'AQO_SWNpJckXEn', title: 'Footprint clip (no narration)' },
+  b40: { file: 'AQO_ndnfF2gW8V', title: 'Heatmap zones feature' },
+  b41: { file: 'AQOcrEMl_tusU2', title: 'Read the buyers and sellers behind candles' },
+  b42: { file: 'AQOjkrIJE8zBBT', title: 'What a stacked imbalance is' },
+  b43: { file: 'AQOy9nb0-Qtsmy', title: 'Aggressive sellers plus imbalance plus heatmap plus bias' },
+  b44: { file: 'AQPLdgdo-Sx2za', title: 'Stacked imbalance auto-highlight' },
+  b45: { file: 'AQPOU6zTnh28oX', title: 'Impulse MACD: range filter, extension and breakout' },
+  b46: { file: 'AQPQISGaV1WU30', title: 'Stacked buy imbalance on a breakout, retest plan' },
+  b47: { file: 'AQPUuKBzOKP8k4', title: 'Scalping off high-volume range-chart candles' },
+  b48: { file: 'AQPY9HEsBP2akJ', title: 'Large order line, retest scalp' },
+  b49: { file: 'AQPalu1aVVJFGB', title: 'AMD as balance, failed auction, distribution' },
+  b50: { file: 'AQPbcF13vf2F-4', title: 'How the footprint tool shows bid, ask and delta' },
+  b51: { file: 'AQPeHvGEm38ywL', title: 'Absorption after the open, stacked POC, short' },
+  b52: { file: 'AQPgMRobxyJ9Zw', title: 'POC at the tip of a rejection wick' },
+  b53: { file: 'AQPvyiO6bur_LN', title: 'Five-level stacked imbalance behind a breakout' },
 };
 
 export const ruleById = Object.fromEntries(RULES.map(r => [r.id, r]));

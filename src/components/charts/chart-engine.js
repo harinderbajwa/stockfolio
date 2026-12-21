@@ -6,6 +6,7 @@
 import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
+import { ROLES, roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -53,10 +54,13 @@ export function mountChart(root) {
   const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 504], ['5Y', 1260], ['All', 0]];
   const store = { get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
-  const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {} }, store.get('ui', {}));
+  const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup', explain: false }, store.get('ui', {}));
+  if (!roleById[S.role]) S.role = 'medium';
+  if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
   IND.forEach(x => { const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
   let levels = store.get('levels', {});
   let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
+  const icache = {}, frameCache = {};
 
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
 
@@ -69,6 +73,24 @@ export function mountChart(root) {
     const rows = await r.json();
     return cache[sym] = rows.map(a => ({ t: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
   }
+  /** Source candles: '1d' from the daily snapshot, '1h' / '15m' / '5m' from the intraday route. */
+  async function loadSrc(sym, src) {
+    if (src === '1d') return load(sym);
+    if (imported[sym]) throw new Error('No intraday data for imported files');
+    const key = sym + ':' + src;
+    if (icache[key]) return icache[key];
+    const r = await fetch('/api/bars/' + encodeURIComponent(sym) + '?tf=' + src);
+    if (!r.ok) throw new Error('No ' + src + ' data for ' + sym);
+    const rows = await r.json();
+    return icache[key] = rows.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
+  }
+  /** Candles for one time frame of the ladder. */
+  async function loadTf(sym, tf) {
+    const bars = barsFor(tf, { [TIMEFRAMES[tf].src]: await loadSrc(sym, TIMEFRAMES[tf].src) });
+    if (!bars || !bars.length) throw new Error('No data');
+    return bars;
+  }
+  const viewTf = () => roleById[S.role][S.view];
   function parseCSV(text) {
     const lines = text.trim().split(/\r?\n/).filter(Boolean);
     const head = lines[0].split(/[,;\t]/).map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
@@ -96,7 +118,8 @@ export function mountChart(root) {
   const pct = v => (v >= 0 ? '+' : '') + (v*100).toFixed(1) + '%';
   const num2 = v => v == null ? '–' : Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toFixed(2);
   const vol = v => v >= 1e9 ? (v/1e9).toFixed(2)+'B' : v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'K' : String(v);
-  const longDate = t => new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const longDate = t => typeof t === 'number' ? new Date(t * 1000).toLocaleString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
+    : new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
@@ -107,6 +130,9 @@ export function mountChart(root) {
     $('sym').value = S.sym;
     $('cmp').innerHTML = '<option value="">Compare…</option>' + opts.filter(o => o[0] !== S.sym).map(([v]) => `<option value="${esc(v)}">vs ${esc(v)}</option>`).join('');
     $('cmp').value = S.cmp;
+    $('roles').innerHTML = ROLES.map(r => `<button data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}">${esc(r.name)}</button>`).join('');
+    const role = roleById[S.role];
+    $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart">${k[0].toUpperCase() + k.slice(1)} · ${esc(TIMEFRAMES[role[k]].label)}</button>`).join('');
     $('ranges').innerHTML = RANGES.map(([r]) => `<button data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
     $('ctype').value = S.ctype;
     $('log').setAttribute('aria-pressed', S.log);
@@ -124,9 +150,11 @@ export function mountChart(root) {
 
   let series = {};
   async function render(keepRange) {
-    let data;
-    try { data = await load(S.sym); } catch (e) { $('status') && ($('status').textContent = e.message); return; }
-    const cmpData = S.cmp ? await load(S.cmp).catch(() => null) : null;
+    let data, daily, tf = viewTf();
+    try { daily = await load(S.sym); } catch (e) { $('status') && ($('status').textContent = e.message); return; }
+    try { data = tf === '1d' ? daily : await loadTf(S.sym, tf); }
+    catch { data = daily; tf = '1d'; if (!drawing) $('hint').textContent = `No ${TIMEFRAMES[viewTf()].label.toLowerCase()} candles for ${S.sym}; showing daily.`; }
+    const cmpData = S.cmp && tf === '1d' ? await load(S.cmp).catch(() => null) : null;
     if (disposed) return;
     const T = themeOpts();
     const oldRange = keepRange && chart ? chart.timeScale().getVisibleLogicalRange() : null;
@@ -136,8 +164,8 @@ export function mountChart(root) {
       autoSize: true,
       layout: { background: { type: 'solid', color: T.bg }, textColor: T.ink, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
       grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
-      rightPriceScale: { borderVisible: false, mode: S.cmp ? 2 : S.log ? 1 : 0 },
-      timeScale: { borderVisible: false, rightOffset: 4, minBarSpacing: 0.5 },
+      rightPriceScale: { borderVisible: false, mode: cmpData ? 2 : S.log ? 1 : 0 },
+      timeScale: { borderVisible: false, rightOffset: 4, minBarSpacing: 0.5, timeVisible: TIMEFRAMES[tf].intraday === true },
       crosshair: { mode: 0 },
     });
     series = {};
@@ -145,8 +173,8 @@ export function mountChart(root) {
     const on = id => IND.find(x => x.id === id).on, P = id => IND.find(x => x.id === id).p, col = id => IND.find(x => x.id === id).col;
 
     // price
-    if (S.ctype === 'line' || S.cmp) {
-      main = line(0, T.dark ? '#e9eef1' : '#121212', { lastValueVisible: true, crosshairMarkerVisible: true, title: S.cmp ? S.sym : '' });
+    if (S.ctype === 'line' || cmpData) {
+      main = line(0, T.dark ? '#e9eef1' : '#121212', { lastValueVisible: true, crosshairMarkerVisible: true, title: cmpData ? S.sym : '' });
       main.setData(data.map(b => ({ time: b.t, value: b.c })));
     } else {
       main = chart.addSeries(LC.CandlestickSeries, { upColor: T.up, downColor: T.down, wickUpColor: T.up, wickDownColor: T.down, borderVisible: false, priceLineVisible: true }, 0);
@@ -159,7 +187,7 @@ export function mountChart(root) {
     }
     // overlays
     const legend = [];
-    if (!S.cmp) {
+    if (!cmpData) {
       ['sma1', 'sma2', 'sma3', 'ema1'].forEach(id => { if (!on(id)) return; const v = (id === 'ema1' ? ema : sma)(c, P(id)[0]); series[id] = line(0, col(id)); series[id].setData(pts(data, v)); series[id]._v = v; legend.push([id, `${IND.find(x => x.id === id).name} ${P(id)[0]}`, col(id)]); });
       if (on('bb')) { const [n, k] = P('bb'), m = sma(c, n), sd = stdev(c, n, m);
         const u = m.map((x, i) => x == null ? null : x + k*sd[i]), l = m.map((x, i) => x == null ? null : x - k*sd[i]);
@@ -193,19 +221,19 @@ export function mountChart(root) {
 
     // crossover markers
     const sig = signals(data);
-    if (!S.cmp && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Golden cross' : 'Death cross' })));
+    if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Golden cross' : 'Death cross' })));
     // levels
-    if (!S.cmp) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.dark ? '#6fb3d4' : '#2e6f8e', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'level' }));
+    if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.dark ? '#6fb3d4' : '#2e6f8e', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'level' }));
 
     // range
-    if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data);
+    if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data, tf);
 
     // legend
     const showLegend = i => {
       i = Math.max(0, Math.min(data.length - 1, i ?? data.length - 1));
       const b = data[i], prev = data[i-1], ch = prev ? b.c / prev.c - 1 : 0;
-      let h = `<i><b>${esc(S.sym)}</b> <span class="k">${esc(longDate(b.t))}</span></i>`;
-      if (!S.cmp) h += `<i><span class="k">O</span> ${num2(b.o)} <span class="k">H</span> ${num2(b.h)} <span class="k">L</span> ${num2(b.l)} <span class="k">C</span> ${num2(b.c)} <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span></i>`;
+      let h = `<i><b>${esc(S.sym)}</b> <span class="k">${esc(TIMEFRAMES[tf].short)} · ${esc(longDate(b.t))}</span></i>`;
+      if (!cmpData) h += `<i><span class="k">O</span> ${num2(b.o)} <span class="k">H</span> ${num2(b.h)} <span class="k">L</span> ${num2(b.l)} <span class="k">C</span> ${num2(b.c)} <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span></i>`;
       if (b.v) h += `<i><span class="k">Vol</span> ${vol(b.v)}</i>`;
       h += '<br>' + legend.map(([id, lab, cl]) => `<i style="color:${cl}">${esc(lab)} ${num2(series[id]._v[i])}</i>`).join('');
       if (series.rsi) h += `<i style="color:${col('rsi')}">RSI ${num2(series.rsi._v[i])}</i>`;
@@ -216,18 +244,21 @@ export function mountChart(root) {
     const idx = new Map(data.map((b, i) => [b.t, i]));
     chart.subscribeCrosshairMove(p => showLegend(p.time ? idx.get(p.time) : undefined));
     chart.subscribeClick(p => {
-      if (!drawing || !p.point || (p.paneIndex ?? 0) !== 0 || S.cmp) return;
+      if (!drawing || !p.point || (p.paneIndex ?? 0) !== 0 || cmpData) return;
       const price = main.coordinateToPrice(p.point.y); if (price == null) return;
       const r = +price.toPrecision(price >= 100 ? 5 : 4);
       (levels[S.sym] ||= []).push(r); store.set('levels', levels);
       setDrawing(false); render(true);
     });
     showLegend();
-    summary(data, sig);
-    chartRead(data, S.sym);
+    summary(daily, tf === '1d' ? sig : signals(daily));
+    chartRead(daily, S.sym);
+    ladderRead(S.sym);
   }
-  function applyRange(data) {
-    const n = (RANGES.find(r => r[0] === S.range) || [0, 252])[1];
+  // ranges are in trading days; other time frames convert them to their own candle counts
+  const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
+  function applyRange(data, tf = viewTf()) {
+    const n = Math.round((RANGES.find(r => r[0] === S.range) || [0, 252])[1] * (PER_DAY[tf] || 1));
     if (!n || n >= data.length) chart.timeScale().fitContent();
     else chart.timeScale().setVisibleLogicalRange({ from: data.length - n, to: data.length + 3 });
   }
@@ -313,12 +344,88 @@ export function mountChart(root) {
       + `<p class="d note">Technical read from ${RULES.length} rules learned from ${videos} charting lessons, on daily closes. Not a buy or sell recommendation; news, earnings and analyst views are not in it yet.</p>`;
   }
 
+  /* ---------- time frame ladder: trade signal, explanation, suggested role ---------- */
+  let planLines = [];
+  const RULE_SRC = id => (ruleById[id]?.sources || []).filter(x => x[0] === 'b').slice(0, 3).join(', ');
+  async function frames(sym) {
+    if (frameCache[sym]) return frameCache[sym];
+    const src = {};
+    await Promise.all(['1d', '1h', '15m', '5m'].map(async k => { try { src[k] = await loadSrc(sym, k); } catch {} }));
+    const fr = {};
+    for (const tf of Object.keys(TIMEFRAMES)) fr[tf] = readFrame(barsFor(tf, src), tf);
+    return frameCache[sym] = { fr, sg: src['1d'] ? suggestRole(fr, src['1d']) : null };
+  }
+  async function ladderRead(sym) {
+    const box = $('ladder'); if (!box) return;
+    if (!frameCache[sym]) box.innerHTML = '<p class="empty">Reading the time frames…</p>';
+    const { fr, sg } = await frames(sym);
+    if (disposed || sym !== S.sym) return;
+    const role = roleById[S.role], f = v => money(v, sym);
+    const L = readLadder({ bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, role, { fmt: f });
+    const cls = L.state === 'signal' ? (L.side > 0 ? 'up' : 'down') : '';
+    const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
+    const rung = k => { const x = fr[role[k]], lab = TIMEFRAMES[role[k]].label;
+      if (!x?.ok) return `<li><span class="k">${k[0].toUpperCase() + k.slice(1)}</span><span>${esc(lab)}</span><span class="d">${esc(x?.reason || 'no data')}</span></li>`;
+      const t = { up: '▲ uptrend', down: '▼ downtrend', range: '• range' }[x.trend];
+      return `<li><span class="k">${k[0].toUpperCase() + k.slice(1)}</span><span>${esc(lab)}</span><span class="${x.trend === 'up' ? 'pos' : x.trend === 'down' ? 'neg' : 'd'}">${t}</span>${x.clarity != null ? `<span class="d">${Math.round(x.clarity * 100)}% of breaks held</span>` : ''}</li>`; };
+    let h = `<p class="stance ${cls}"><b>${esc(L.title)}</b> <span class="d">${esc(role.name)} · ${esc(role.holds)}</span></p>`
+      + `<p class="sum">${esc(L.summary)}</p>`;
+    if (showPlan) {
+      const p = L.plan;
+      h += `<dl class="plan"><div><dt>${L.state === 'signal' ? 'Entry' : 'Price now'}</dt><dd>${esc(f(p.entry))}</dd></div>`
+        + `<div><dt>Invalidation</dt><dd>${esc(f(p.invalidation))} <span class="d">${(p.riskPct * 100).toFixed(1)}%</span></dd></div>`
+        + `<div><dt>Target${p.targets.length > 1 ? 's' : ''}</dt><dd>${p.targets.length ? p.targets.map(x => esc(f(x))).join(', ') : '–'}</dd></div>`
+        + `<div><dt>Reward to risk</dt><dd>${p.rr != null ? p.rr.toFixed(1) + ' to 1' : '–'}</dd></div></dl>`;
+    }
+    h += `<ul class="rungs">${['bias', 'setup', 'trigger'].map(rung).join('')}</ul>`;
+    h += `<button type="button" class="explain" data-explain aria-pressed="${S.explain}">${S.explain ? 'Hide explanation' : 'Explain'}</button>`;
+    if (S.explain) {
+      h += `<ul class="sig rd why">${L.why.map(w => `<li class="${w.ok === true ? 'bull' : w.ok === false ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${w.ok === true ? '✓' : w.ok === false ? '✗' : '•'}</span><span><span class="d">${esc(w.text)}</span><br><span class="rn">${esc(ruleById[w.rule]?.name || w.rule)}${RULE_SRC(w.rule) ? ' · ' + esc(RULE_SRC(w.rule)) : ''}</span></span></li>`).join('')}</ul>`;
+      const lv = fr[role.bias]?.ok ? fr[role.bias].levels.slice(0, 4) : [];
+      if (lv.length) h += `<p class="d"><b>Strongest ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} levels</b> (of 5: turning point, rejections, both roles, sharp move, recent): ${lv.map(l => `${esc(f(l.price))} (${l.score})`).join(', ')}.</p>`;
+    }
+    if (sg?.best) {
+      const b = sg.best;
+      h += `<p class="suggest d">Suits <b>${esc(b.role.name.toLowerCase())}</b> best: ${esc(b.reasons.join(', '))}; moves ${(sg.atrPct * 100).toFixed(1)}% a day.${b.role.id !== S.role ? ` <button type="button" data-role="${b.role.id}">Switch</button>` : ''}</p>`;
+    }
+    h += `<p class="d note">Signals use closed candles only and are technical, not investment advice. Earnings, news and analyst views are not in them yet.</p>`;
+    box.innerHTML = h;
+    // draw the plan on the chart
+    planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
+    planLines = [];
+    if (showPlan && main && !S.cmp) {
+      const T = themeOpts(), p = L.plan;
+      planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'invalidation' }));
+      p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
+    }
+  }
+  async function regimeRead() {
+    const el = $('regime'); if (!el) return;
+    let qqq = null, spy = null;
+    try { if (index.some(x => x.s === 'QQQ')) qqq = await load('QQQ'); } catch {}
+    try { if (index.some(x => x.s === 'SPY')) spy = await load('SPY'); } catch {}
+    if (disposed) return;
+    const r = marketRegime(qqq, spy), parts = [];
+    if (r.timing) parts.push(`Nasdaq (QQQ) ${r.timing.side > 0 ? 'above' : 'below'} its 21-day EMA for ${r.timing.run} close${r.timing.run > 1 ? 's' : ''}: timing ${r.timing.on ? 'buy signal on' : r.timing.off ? 'signal off' : 'undecided'}`);
+    if (r.trend) parts.push(`S&P 500 (SPY) ${r.trend.above ? 'above' : 'below'} its 200-day average`);
+    el.className = 'regime ' + (r.tone > 0 ? 'up' : r.tone < 0 ? 'down' : '');
+    el.textContent = parts.length ? 'Market: ' + parts.join('; ') + '.' : '';
+  }
+
   /* ---------- events ---------- */
   function setDrawing(v) { drawing = v; $('draw').setAttribute('aria-pressed', v); $('box').classList.toggle('drawing', v); $('hint').textContent = v ? 'Click the price chart where you want the level. Press Esc to cancel.' : ''; }
   const go = (keep) => { save(); buildControls(); render(keep); };
   on($('sym'), 'change', e => { S.sym = e.target.value; if (S.cmp === S.sym) S.cmp = ''; location.hash = S.sym; go(); });
   on($('cmp'), 'change', e => { S.cmp = e.target.value; go(true); });
-  on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); applyRange(await load(S.sym)); });
+  const setRole = id => { if (!roleById[id] || id === S.role) return; S.role = id; go(); };
+  on($('roles'), 'click', e => { const r = e.target.closest('button')?.dataset.role; if (r) setRole(r); });
+  on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
+  on($('ladder'), 'click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.role) setRole(b.dataset.role);
+    else if (b.hasAttribute('data-explain')) { S.explain = !S.explain; save(); ladderRead(S.sym); }
+  });
+  on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); render(false); });
   on($('ctype'), 'change', e => { S.ctype = e.target.value; go(true); });
   on($('log'), 'click', () => { S.log = !S.log; go(true); });
   on($('draw'), 'click', () => setDrawing(!drawing));
@@ -347,7 +454,7 @@ export function mountChart(root) {
     if (!index.some(x => x.s === S.sym)) S.sym = index[0].s;
     if (S.cmp && !index.some(x => x.s === S.cmp)) S.cmp = '';
     if (disposed) return;
-    buildControls(); render();
+    buildControls(); render(); regimeRead();
   })();
 
   return () => {
