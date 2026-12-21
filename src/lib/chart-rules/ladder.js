@@ -253,11 +253,11 @@ export function readLadder(R, role, opts = {}) {
   if (rr != null) why.push({ ok: rr >= 2, rule: 'reward-to-risk', text: `Reward to risk ${rr.toFixed(1)} to 1 to the next pool at ${fmt(targets[0])}.${rr < 2 ? ' Below two to one.' : ''}` });
 
   const plan = inval != null ? { side: dir, entry: price, invalidation: inval, targets, rr, riskPct: risk / price } : null;
-  const side = dir > 0 ? 'Buy' : 'Sell';
+  const side = dir > 0 ? 'Buy' : 'Downward';
   let state, title, summary;
   if (fired && plan && rr != null && rr >= 2 && (room == null || room >= 2)) {
     state = 'signal'; title = `${side} signal`;
-    summary = `${side} near ${fmt(price)}. Wrong on a ${names.trigger.toLowerCase()} close ${dir > 0 ? 'below' : 'above'} ${fmt(inval)}; first target ${fmt(targets[0])}.`;
+    summary = `${dir > 0 ? 'Buy' : 'Turning down'} near ${fmt(price)}. Wrong on a ${names.trigger.toLowerCase()} close ${dir > 0 ? 'below' : 'above'} ${fmt(inval)}; first target ${fmt(targets[0])}.`;
   } else if (fired && plan) {
     state = 'poor-rr'; title = `${side} setup, poor reward`;
     summary = rr == null ? 'The trigger fired but there is no clear target in the loaded history.' : `The trigger fired but the target or the next level is too close for the risk. Skip it or wait for a better price.`;

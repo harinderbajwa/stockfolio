@@ -50,7 +50,7 @@ export function AlertsManager() {
     <section id="alerts" style={{ marginTop: 32 }}>
       <h2>Email alerts</h2>
       <p className="muted">
-        You get an email when a stock you chose turns into a buy or sell signal for your trading role. Turn alerts on from the
+        You get an email when a stock you chose turns into a buy signal or a warning for your trading role. Turn alerts on from the
         Trade signal card on <Link href="/charts">Charts</Link>.
       </p>
       {rows === null ? (

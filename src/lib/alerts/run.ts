@@ -1,6 +1,7 @@
 import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
+import { plainVerdict } from "@/lib/chart-rules/plain";
 import { adviseFor, budgetAdvice, gainWords, shareWords } from "@/lib/chart-rules/position";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
@@ -118,7 +119,7 @@ function adviceRows(L: ReturnType<typeof readLadder>, R: Frames, A: NonNullable<
       const change = pos.paid ? `, a ${price >= pos.paid ? "gain" : "loss"} of ${money(Math.abs(price - pos.paid) * pos.shares)}` : "";
       rows.push(["You own", `${shareWords(pos.shares)}, worth ${money(pos.shares * price)}${change}`]);
     }
-    if (A.exit != null) rows.push(["Get out if it drops below", money(A.exit)]);
+    if (A.exit != null) rows.push(["Price to watch", money(A.exit)]);
     if (A.aim != null) rows.push([A.key === "trim" ? "It has turned back near" : "Could rise to", money(A.aim)]);
   } else if (L.plan) {
     if (L.plan.targets.length) rows.push(["Aim for", money(L.plan.targets[0])]);
@@ -202,6 +203,8 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
       const to = emails.get(a.user_id);
       if (!to || !(await isActive(a.user_id))) continue;
       const p = L.plan;
+      // Without an answer about owning it, a downward signal is still a warning, not a call to sell.
+      const warning = !advice && L.side < 0 ? plainVerdict(L) : null;
       const chartUrl = `${site}/charts?role=${a.role}#${encodeURIComponent(sym)}`;
       const unsubscribeUrl = `${site}/alerts/unsubscribe?t=${a.unsubscribe_token}`;
       const mail = renderAlert({
@@ -210,9 +213,10 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
         name: loaded.name,
         roleName: role.name,
         roleHolds: role.holds,
-        title: advice?.title ?? L.title,
+        title: advice?.title ?? warning?.title ?? L.title,
         summary: L.summary,
-        advice: advice && { text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) },
+        advice: advice && { text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) }
+          || warning && { text: warning.text, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] },
         plan: p ? { side: p.side, entry: money(p.entry), invalidation: money(p.invalidation), targets: [...new Set<string>(p.targets.map(money))].slice(0, 2), rr: p.rr } : null,
         chartUrl,
         manageUrl: `${site}/account#alerts`,

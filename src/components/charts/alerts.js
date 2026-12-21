@@ -1,6 +1,6 @@
 // Email alerts for the chart page: the bell under the Trade signal card. A member turns
 // alerts on for the open ticker and their current trading role; a scheduled job emails
-// them when that ladder turns into a Buy or Sell signal (and, if they tick the box, when
+// them when that ladder turns into a Buy signal or a warning (and, if they tick the box, when
 // a setup starts forming). Rows live in public.alerts, limited to their owner by RLS.
 import { createClient } from '@/lib/supabase/client';
 
@@ -55,7 +55,7 @@ export function mountAlerts(box, ctx) {
         + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when it gets close</label>`;
     } else {
       h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> Email me when it is time to act</button></p>`
-        + `<p class="d">You get an email when ${pos?.owns ? `it is time to sell ${esc(sym)}, take some profit or add more` : pos ? `it is a good time to buy ${esc(sym)}` : `${esc(sym)} turns into a buy or sell signal`} (${r}).</p>`;
+        + `<p class="d">You get an email when ${pos?.owns ? `${esc(sym)} gets a warning, or it is time to take some profit or add more` : pos ? `it is a good time to buy ${esc(sym)}` : `${esc(sym)} turns into a buy signal or a warning`} (${r}).</p>`;
     }
     const others = rows.filter(x => x.symbol === sym && x.role !== role && x.enabled).map(x => roleName(x.role));
     if (others.length) h += `<p class="d">Also on for ${esc(sym)} with: ${others.map(esc).join(', ')}.</p>`;

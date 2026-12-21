@@ -2,10 +2,11 @@
 //
 // The chart analysis (readLadder in ladder.js) is the same for everyone. This file turns
 // it into what to do: someone who does not own the stock can buy, wait or avoid; someone
-// who does can hold, add more, take some profit or sell. The chart page and the alert
+// who does can hold, add more or take some profit, and is warned when the trend turns down.
+// The warning is not advice to sell: see WARNING_CAVEAT in plain.js. The chart page and the alert
 // emails both use it, so they always agree. It never changes a signal.
 
-import { plainVerdict } from './plain.js';
+import { plainVerdict, WARNING_CAVEAT } from './plain.js';
 
 /**
  * What a member told us about one stock. Only `owns` is required.
@@ -18,13 +19,13 @@ import { plainVerdict } from './plain.js';
 
 /**
  * @typedef {object} Advice
- * @property {'buy'|'wait'|'avoid'|'add'|'hold'|'trim'|'lean'|'sell'|'none'} key
+ * @property {'buy'|'wait'|'avoid'|'add'|'hold'|'trim'|'lean'|'warn'|'none'} key
  * @property {string} state what the alert job remembers, to notice when the advice changes
  * @property {'up'|'down'|'wait'|'off'} tone
  * @property {string} icon
  * @property {string} title
  * @property {string} text
- * @property {number | null} exit price below which an owner should get out
+ * @property {number | null} exit price an owner should watch: below it the trend has broken
  * @property {number | null} aim next price the rise may reach
  * @property {number | null} gain owner's gain or loss as a share of the price paid
  * @property {string} note why, in one or two plain sentences ('' when there is nothing to add)
@@ -42,6 +43,9 @@ export function exitLevel(B) {
   const lows = B.swings.filter(s => s.type === 'L').slice(-2).map(s => s.p);
   return lows.length ? Math.min(...lows) : null;
 }
+
+/** What an owner can do with a warning that does not predict the next move. */
+const CHECK_WHY = 'Check whether your reasons for owning it still hold, and how much you could accept losing.';
 
 /** An exit price further away than this gets a word of caution. */
 const FAR_EXIT = 0.2;
@@ -87,27 +91,27 @@ function ownerAdvice(L, R, pos, fmt) {
   const gain = pos.paid ? price / pos.paid - 1 : null;
   const level = exitLevel(B);
   const broken = (B.rawTrend === 'up' && B.protBroken) || (level != null && price < level);
-  const sellNote = gain != null && gain < 0 ? ' Selling at a loss is hard, but the price you paid does not change where it goes next.' : '';
+  const sellNote = gain != null && gain < 0 ? ' The price you paid does not change where it goes next.' : '';
   const out = (key, tone, icon, title, text, note, more = {}) =>
     ({ key, state: 'own-' + key, tone, icon, title, text, note: note.trim(), exit: null, aim: null, gain, ...more });
 
   if (L.side < 0) {
-    if (L.state === 'signal') return out('sell', 'down', '▼', 'Sell signal', 'It is going down overall, and another fall is starting.', 'All four sell checks passed.' + sellNote);
+    if (L.state === 'signal') return out('warn', 'down', '▼', 'Warning: falling trend', `It is going down overall, and the price has started to move down again. ${WARNING_CAVEAT}`, CHECK_WHY + sellNote);
     const close = L.state === 'wait-trigger';
-    return out('lean', 'down', '▼', 'Think about selling', close
-      ? 'It is going down overall, and it has bounced to a better price to sell at.'
-      : 'It is going down overall. You could sell now, or wait for a small bounce to get a better price.',
-      'This is not a good time to buy more.' + sellNote, close ? { state: 'own-lean-close' } : {});
+    return out('lean', 'down', '▼', 'Falling overall', close
+      ? 'It is going down overall. It has bounced to a price where it may turn down again.'
+      : 'The big picture is going down.',
+      'The chart gives no reason to buy more yet. ' + CHECK_WHY + sellNote, close ? { state: 'own-lean-close' } : {});
   }
-  if (broken) return out('sell', 'down', '▼', 'Sell signal',
-    level != null && price < level ? `It fell below ${fmt(level)}, the level that was holding it up.` : 'It fell below the level that was holding it up.',
-    'Getting out here keeps a small fall from turning into a big one.' + sellNote);
-  const farNote = level != null && 1 - level / price > FAR_EXIT ? ' It is a long way down, so sell sooner if that is more than you can accept losing.' : '';
+  if (broken) return out('warn', 'down', '▼', level != null && price < level && B.rawTrend !== 'up' ? 'Warning: new low' : 'Warning: the rise has broken',
+    (level != null && price < level ? `It fell below ${fmt(level)}, the level that was holding it up.` : 'It fell below the level that was holding it up.') + ' ' + WARNING_CAVEAT,
+    CHECK_WHY + sellNote);
+  const farNote = level != null && 1 - level / price > FAR_EXIT ? ' It is a long way down, so decide for yourself how much you can accept losing.' : '';
   if (!L.side) return out('hold', 'wait', '◷', 'Hold, do not add', 'The price has no clear direction, so there is no reason to buy more yet.',
-    level != null ? 'The exit price is the bottom of its recent range. Below it, a bigger fall is more likely.' + farNote : '', { exit: level });
+    level != null ? 'The price to watch is the bottom of its recent range.' + farNote : '', { exit: level });
 
   const aim = L.plan?.targets[0] ?? null, more = { exit: level, aim };
-  const exitNote = level != null ? 'The exit price is the last low this rise is built on. Below it, the rise is probably over.' + farNote : '';
+  const exitNote = level != null ? 'The price to watch is the last low this rise is built on. Below it, the upward pattern is broken.' + farNote : '';
   if (L.state === 'signal') return out('add', 'up', '▲', 'Hold, or add more', 'It is going up overall, and the price is starting to move up again.', exitNote, more);
   const top = ceilingNear(R, price);
   if (top != null && (gain == null || gain * pos.paid >= R.setup.atr)) return out('trim', 'wait', '◐', 'Consider taking some profit',
