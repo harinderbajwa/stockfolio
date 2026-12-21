@@ -115,9 +115,13 @@
 .sf-charts .own .seg { width: auto; }
 .sf-charts .own .seg button { min-width: 56px; min-height: 40px; }
 .sf-charts .own p { margin: 6px 0 0; }
-.sf-charts .own form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 8px; }
-.sf-charts .own .paid { display: flex; align-items: center; gap: 6px; }
-.sf-charts .own input { width: 96px; min-height: 40px; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); color: inherit; border-radius: 6px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.sf-charts .own .f { display: flex; align-items: center; justify-content: space-between; gap: 2px 12px; margin-top: 6px; }
+.sf-charts .own .amt { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.sf-charts .own input { width: 104px; min-height: 40px; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); color: inherit; border-radius: 6px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.sf-charts .own .act { display: flex; flex-direction: row-reverse; justify-content: space-between; margin-top: 8px; }
+.sf-charts .own .act .quiet { padding: 0; }
+.sf-charts .ladder .say { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+.sf-charts .ladder .warn { padding-left: 10px; border-left: 3px solid var(--wait); }
 .sf-charts .own .wlmsg { color: var(--down); font-size: 13px; }
 
 /* trade signal */

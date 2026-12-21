@@ -7,7 +7,14 @@
 
 import { plainVerdict } from './plain.js';
 
-/** @typedef {{ owns: boolean, paid: number | null }} Position */
+/**
+ * What a member told us about one stock. Only `owns` is required.
+ * @typedef {object} Position
+ * @property {boolean} owns
+ * @property {number | null} paid price paid per share
+ * @property {number | null} shares how many they own
+ * @property {number | null} budget how much (more) they would put into this stock
+ */
 
 /**
  * @typedef {object} Advice
@@ -112,3 +119,46 @@ function ownerAdvice(L, R, pos, fmt) {
 
 /** "up 12.3%" or "down 4.0%". */
 export const gainWords = g => Math.abs(g) < 0.0005 ? 'level with what you paid' : `${g > 0 ? 'up' : 'down'} ${(Math.abs(g) * 100).toFixed(1)}%`;
+
+/** "1 share", "12.5 shares". */
+export const shareWords = n => `${n.toLocaleString('en-US', { maximumFractionDigits: 4 })} share${n === 1 ? '' : 's'}`;
+
+/**
+ * What the money someone would invest means today, in plain words. It follows the advice:
+ * when the advice is not to buy, it says to keep the money rather than how to spend it.
+ * @param {any} L readLadder result
+ * @param {Advice | null} A
+ * @param {Position | null} pos
+ * @param {(n: number) => string} fmt
+ * @returns {string} '' when there is nothing to say
+ */
+export function budgetAdvice(L, A, pos, fmt) {
+  if (!A || !pos?.budget || L.state === 'no-data') return '';
+  const money = fmt(pos.budget), keep = `Keep your ${money} for now. This is not a good time to buy${pos.owns ? ' more' : ''}.`;
+  if (L.side <= 0 || !['buy', 'wait', 'add', 'hold'].includes(A.key)) return keep;
+  const buys = price => { const n = Math.floor(pos.budget / price); return n ? `buys about ${shareWords(n)}` : 'buys less than one share, which only some brokers allow'; };
+  if (L.state === 'wait-pullback') {
+    if (!L.poi) return keep;
+    const at = Math.min(L.poi.hi, L.plan?.entry ?? L.poi.hi);
+    return `Keep your ${money} for now. If the price comes down to ${fmt(at)}, it ${buys(at)}.`;
+  }
+  if (!L.plan || !['signal', 'wait-trigger'].includes(L.state)) return keep;
+  const { entry, invalidation } = L.plan, n = Math.floor(pos.budget / entry) || pos.budget / entry;
+  return `${L.state === 'signal' ? '' : 'Not yet, but at today\'s price '}${L.state === 'signal' ? 'Your' : 'your'} ${money} ${buys(entry)}. `
+    + `If it goes wrong and you get out at ${fmt(invalidation)}, you would lose about ${fmt(n * (entry - invalidation))}. A sudden drop can cost more.`;
+}
+
+/** Above this share of someone's stocks, one company gets a word of caution. */
+const HEAVY = 0.25;
+
+/**
+ * How much of someone's money sits in one stock, counting only what they entered.
+ * @param {string} sym
+ * @param {{ share: number, fund: boolean } | null} w
+ * @returns {{ heavy: boolean, text: string } | null}
+ */
+export function weightAdvice(sym, w) {
+  if (!w) return null;
+  const heavy = !w.fund && w.share > HEAVY, text = `${sym} is ${Math.round(w.share * 100)}% of the stocks you entered here.`;
+  return { heavy, text: heavy ? `${text} That is a lot in one company. If it falls hard, so do your savings.` : text };
+}

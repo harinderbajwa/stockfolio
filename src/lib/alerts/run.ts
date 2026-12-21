@@ -1,7 +1,7 @@
 import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
-import { adviseFor, gainWords } from "@/lib/chart-rules/position";
+import { adviseFor, budgetAdvice, gainWords, shareWords } from "@/lib/chart-rules/position";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { fetchDaily, fetchIntraday } from "@/lib/yahoo";
@@ -26,7 +26,7 @@ type AlertRow = {
   unsubscribe_token: string;
 };
 
-type Position = { owns: boolean; paid: number | null };
+type Position = { owns: boolean; paid: number | null; shares: number | null; budget: number | null };
 
 type Bar = { t: string | number; o: number; h: number; l: number; c: number; v: number };
 
@@ -76,6 +76,8 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
 }
 
+const num = (v: unknown) => (v == null ? null : Number(v));
+
 type Db = ReturnType<typeof createAdminClient>;
 
 /** Who owns what, keyed `user:symbol`. Empty until the holdings migration has been run. */
@@ -86,18 +88,18 @@ async function readPositions(db: Db, userIds: string[], symbols: string[]): Prom
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
         .from("holdings")
-        .select("user_id, symbol, owns, paid")
+        .select("user_id, symbol, owns, paid, shares, budget")
         .in("user_id", userIds.slice(i, i + 200))
         .in("symbol", symbols)
         .order("user_id")
         .order("symbol")
         .range(from, from + PAGE - 1);
       if (error) {
-        if (error.code === "42P01" || error.code === "PGRST205") return out;
+        if (["42P01", "PGRST205", "42703"].includes(error.code)) return out;
         // Without the answers an owner could get the wrong advice, so stop and try again next pass.
         throw new Error(`Could not read holdings: ${error.message}`);
       }
-      for (const h of data) out.set(`${h.user_id}:${h.symbol}`, { owns: h.owns, paid: h.paid == null ? null : Number(h.paid) });
+      for (const h of data) out.set(`${h.user_id}:${h.symbol}`, { owns: h.owns, paid: num(h.paid), shares: num(h.shares), budget: num(h.budget) });
       if (data.length < PAGE) break;
     }
   }
@@ -108,9 +110,14 @@ type Frames = { bias: unknown; setup: unknown; trigger: unknown };
 
 /** The prices that matter to this member, worded as on the Trade signal card. */
 function adviceRows(L: ReturnType<typeof readLadder>, R: Frames, A: NonNullable<ReturnType<typeof adviseFor>>, pos: Position): [string, string][] {
-  const rows: [string, string][] = [["Price now", money((R.trigger as { close: number }).close)]];
+  const price = (R.trigger as { close: number }).close;
+  const rows: [string, string][] = [["Price now", money(price)]];
   if (pos.owns) {
     if (A.gain != null) rows.push(["You paid", `${money(pos.paid!)} (${gainWords(A.gain)})`]);
+    if (pos.shares) {
+      const change = pos.paid ? `, a ${price >= pos.paid ? "gain" : "loss"} of ${money(Math.abs(price - pos.paid) * pos.shares)}` : "";
+      rows.push(["You own", `${shareWords(pos.shares)}, worth ${money(pos.shares * price)}${change}`]);
+    }
     if (A.exit != null) rows.push(["Get out if it drops below", money(A.exit)]);
     if (A.aim != null) rows.push([A.key === "trim" ? "It has turned back near" : "Could rise to", money(A.aim)]);
   } else if (L.plan) {
@@ -205,7 +212,7 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
         roleHolds: role.holds,
         title: advice?.title ?? L.title,
         summary: L.summary,
-        advice: advice && { text: advice.text, note: advice.note, rows: adviceRows(L, R, advice, pos!) },
+        advice: advice && { text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) },
         plan: p ? { side: p.side, entry: money(p.entry), invalidation: money(p.invalidation), targets: [...new Set<string>(p.targets.map(money))].slice(0, 2), rr: p.rr } : null,
         chartUrl,
         manageUrl: `${site}/account#alerts`,

@@ -1,8 +1,10 @@
 -- Stockfolio: which stocks a member owns.
--- One optional answer per stock: "Do you own this?" and, if so, the price paid per share.
+-- One optional answer per stock: "Do you own this?", with the price paid, the number of
+-- shares, and how much (more) the member would put into it. Everything but the yes or no
+-- can be left empty.
 -- The chart page and the alert emails use it to give advice that fits. No row means the
 -- member has not said, and they get the general signal.
--- Run this once in Supabase > SQL Editor (or with `supabase db push`).
+-- Run this in Supabase > SQL Editor (or with `supabase db push`). It is safe to run again.
 
 create table if not exists public.holdings (
   user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -13,6 +15,11 @@ create table if not exists public.holdings (
   primary key (user_id, symbol),
   check (owns or paid is null)
 );
+
+alter table public.holdings add column if not exists shares numeric
+  check (shares is null or (owns and shares > 0 and shares < 1000000000));
+alter table public.holdings add column if not exists budget numeric
+  check (budget > 0 and budget < 1000000000000);
 
 alter table public.holdings enable row level security;
 
