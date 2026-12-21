@@ -8,6 +8,13 @@
 // It only rewords results. It never changes a signal.
 
 /**
+ * What testing showed about downward signals (Dec 2026: 164 large US stocks, daily prices
+ * 1995 to 2026). Returns after them matched other stocks on the same days, so they are
+ * worded as warnings to look into and never as advice to sell.
+ */
+export const WARNING_CAVEAT = 'In our tests, stocks did about as well after this warning as at other times, so it is not a reason to sell by itself.';
+
+/**
  * The verdict for a ladder result (readLadder in ladder.js).
  * @param {any} L
  * @returns {{ tone: 'up'|'down'|'wait'|'off', icon: string, title: string, text: string }}
@@ -18,20 +25,20 @@ export function plainVerdict(L) {
     case 'signal':
       return buy
         ? { tone: 'up', icon: '▲', title: 'Buy signal', text: 'All four checks passed and the price is starting to move up.' }
-        : { tone: 'down', icon: '▼', title: 'Sell signal', text: 'All four checks passed and the price is starting to move down.' };
+        : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: 'It is going down overall, and the price has started to move down again. ' + WARNING_CAVEAT };
     case 'poor-rr':
       return { tone: 'off', icon: '✕', title: 'Skip this one', text: L.plan?.rr == null
         ? 'The timing looks right, but there is no clear price to aim for.'
         : L.plan.rr >= 2 ? `The timing looks right, but a price where it often stops is in the way${buy ? ' above' : ' below'}.`
         : `The timing looks right, but the possible ${buy ? 'gain' : 'fall'} is too small for the risk.` };
     case 'wait-trigger':
-      return { tone: 'wait', icon: '◷', title: 'Wait, it is close', text: buy
+      return { tone: 'wait', icon: '◷', title: buy ? 'Wait, it is close' : 'Wait, do not buy yet', text: buy
         ? 'The price is in a good area to buy, but it has not started to turn up yet.'
-        : 'The price is in a good area to sell, but it has not started to turn down yet.' };
+        : 'It is going down overall. It has bounced to a price where sellers stepped in before.' };
     case 'wait-pullback':
       return { tone: 'wait', icon: '◷', title: buy ? 'Wait for a lower price' : 'Wait, do not buy yet', text: buy
         ? 'It is going up overall, but this is not a good price to buy at.'
-        : 'It is going down overall. If you want to sell, a small bounce may give you a better price.' };
+        : 'It is going down overall.' };
     case 'stand-aside':
       return { tone: 'off', icon: '–', title: 'Stay out for now', text: 'The price has no clear direction, up or down.' };
     default:

@@ -71,7 +71,7 @@ export function isDue(role: RoleId, lastChecked: Date | null, now: Date, force =
 }
 
 /** Owner advice (position.js) worth acting on. */
-const OWNER_ACT = ["own-sell", "own-trim", "own-add"];
+const OWNER_ACT = ["own-warn", "own-trim", "own-add"];
 /** Owner heads-ups, sent only when the member asked to hear when it gets close. */
 const OWNER_CLOSE = ["own-lean", "own-lean-close", "own-hold-close"];
 
@@ -89,7 +89,7 @@ export type AlertMemory = {
 /**
  * Decide whether a new read deserves an email.
  * - The first read of a new or re-enabled alert only records the state (no email).
- * - "signal": the ladder just turned into a Buy or Sell signal (time to act).
+ * - "signal": the ladder just turned into a buy signal (time to act) or a downward one (a warning).
  * - "forming": only when the member asked for it, the setup just started forming
  *   (price at the point of interest, waiting for the trigger).
  * Members who said they do not own the stock hear about buying only; owners get
@@ -127,13 +127,13 @@ export function decide(
   return kind;
 }
 
-/** For owners: email when the advice becomes sell, take some profit or add more. */
+/** For owners: email when the advice becomes a warning, take some profit or add more. */
 function decideOwner(prev: AlertMemory, state: string, opts: { role: RoleId; notifyForming: boolean; now: Date }): AlertKind | null {
   if (prev.last_state === state) return null;
   const act = OWNER_ACT.includes(state);
   if (!act && !(opts.notifyForming && OWNER_CLOSE.includes(state))) return null;
-  // After "sell", softer versions of the same message are not news.
-  if (state.startsWith("own-lean") && prev.last_state === "own-sell") return null;
+  // After a warning, softer versions of the same message are not news.
+  if (state.startsWith("own-lean") && prev.last_state === "own-warn") return null;
   // A price hovering near a ceiling can flip "take some profit" on and off, so it rests longer.
   const rest = COOLDOWN[opts.role] * (state === "own-trim" ? 5 : 1);
   if (prev.last_sent_state === state && prev.last_sent_at && opts.now.getTime() - Date.parse(prev.last_sent_at) < rest) return null;

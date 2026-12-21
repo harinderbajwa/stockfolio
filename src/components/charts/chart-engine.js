@@ -430,13 +430,13 @@ export function mountChart(root) {
   }
   let ladderPaint = () => {};
   onDepth($('ladder'), 'signal', () => ladderPaint());
-  /** An owner's own numbers: gain or loss so far, the exit price, and the next price it may reach. */
+  /** An owner's own numbers: gain or loss so far, the price to watch, and the next price it may reach. */
   function ownerPrices(A, pos, price, row, f) {
     const cls = v => v >= 0 ? 'aim' : 'stop', per = v => `${f(Math.abs(v))} a share`;
     let h = '';
     if (A.gain != null) h += row(`You paid ${esc(f(pos.paid))}`, A.gain >= 0 ? `Up ${pct(A.gain).slice(1)}` : `Down ${pct(-A.gain).slice(1)}`, per(price - pos.paid), cls(A.gain));
     if (pos.shares) h += row(`Your ${esc(shareWords(pos.shares))}`, f(pos.shares * price), pos.paid ? `${price >= pos.paid ? 'gain' : 'loss'} of ${f(Math.abs(price - pos.paid) * pos.shares)}` : '');
-    if (A.exit != null) h += row('Get out if it drops below', f(A.exit), pct(A.exit / price - 1), 'stop');
+    if (A.exit != null) h += row('Price to watch', f(A.exit), pct(A.exit / price - 1), 'stop');
     if (A.aim != null) h += row(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', f(A.aim), pct(A.aim / price - 1), 'aim');
     return h && `<dl class="prices">${h}</dl>`;
   }
@@ -446,7 +446,7 @@ export function mountChart(root) {
     const passed = checks.filter(c => c.ok).length;
     const row = (label, value, note = '', cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd></div>`;
     const away = v => pct(v / p.entry - 1);
-    const prices = () => '<dl class="prices">' + row(L.state === 'signal' ? (buy ? 'Buy around' : 'Sell around') : 'Price now', f(p.entry))
+    const prices = () => '<dl class="prices">' + row(L.state === 'signal' ? (buy ? 'Buy around' : 'Price now') : 'Price now', f(p.entry))
       + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim') : '')
       + row(buy ? 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
 
@@ -456,16 +456,16 @@ export function mountChart(root) {
     if (A && !owns && !buy) { /* nothing to buy, so no prices to act on */ }
     else if (owns && L.state !== 'wait-pullback' && L.state !== 'wait-trigger') { /* the owner's own prices say it all */ }
     else if (L.state === 'signal' && p) h += prices();
-    else if (L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state)) h += '<dl class="prices">' + row(`Better price to ${buy ? (owns ? 'buy more' : 'buy') : 'sell'}`, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
+    else if (buy && L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state)) h += '<dl class="prices">' + row(`Better price to ${owns ? 'buy more' : 'buy'}`, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
     const buyLine = budgetAdvice(L, A, pos, f), W = owns ? weightAdvice(S.sym, holdings.weight(S.sym)) : null;
     if (buyLine) h += `<p class="say">${esc(buyLine)}</p>`;
     if (W) h += W.heavy ? `<p class="say warn"><b>Check your mix.</b> ${esc(W.text)}</p>` : `<p class="d">${esc(W.text)}</p>`;
-    if (checks.length && (!A || L.side)) h += `<p class="pips"><span class="row" aria-hidden="true">${checks.map(c => `<i class="${state(c.ok)}"></i>`).join('')}</span>${passed} of ${checks.length} ${A && L.side ? (buy ? 'buy ' : 'sell ') : ''}checks passed</p>`;
+    if (checks.length && (!A || L.side)) h += `<p class="pips"><span class="row" aria-hidden="true">${checks.map(c => `<i class="${state(c.ok)}"></i>`).join('')}</span>${passed} of ${checks.length} ${A && L.side ? (buy ? 'buy ' : 'warning ') : ''}checks passed</p>`;
 
     // level 1: the reasons, in everyday words
     if (dp) {
       if (A?.note) h += `<p class="d">${esc(A.note)}</p>`;
-      if (owns && A.gain != null && A.exit != null) h += `<p class="d">If you got out at ${esc(f(A.exit))}, you would be ${gainWords(A.exit / pos.paid - 1)}${Math.abs(A.exit / pos.paid - 1) < 0.0005 ? '' : ' on what you paid'}${pos.shares ? `, a ${A.exit >= pos.paid ? 'gain' : 'loss'} of ${esc(f(Math.abs(A.exit - pos.paid) * pos.shares))}` : ''}.</p>`;
+      if (owns && A.gain != null && A.exit != null) h += `<p class="d">If you sold at ${esc(f(A.exit))}, you would be ${gainWords(A.exit / pos.paid - 1)}${Math.abs(A.exit / pos.paid - 1) < 0.0005 ? '' : ' on what you paid'}${pos.shares ? `, a ${A.exit >= pos.paid ? 'gain' : 'loss'} of ${esc(f(Math.abs(A.exit - pos.paid) * pos.shares))}` : ''}.</p>`;
       if (owns && A.gain != null && A.gain < -0.6) h += '<p class="d">Does that loss look wrong? If the stock split after you bought it, divide the price you paid by the split.</p>';
       if (checks.length) h += `<ul class="checks">${checks.map(c => `<li class="${state(c.ok)}"><span class="mk" aria-hidden="true">${mark(c.ok)}</span><span><b>${c.name}</b><span class="sr-only"> (${c.ok ? 'passed' : c.ok === false ? 'not passed' : 'not checked yet'})</span><br>${esc(c.text)}</span></li>`).join('')}</ul>`;
       if (showPlan && (owns || L.state !== 'signal')) h += `<h3>${owns && buy ? 'If you buy more' : L.state === 'poor-rr' || L.state === 'signal' ? 'The prices behind this' : 'If it goes ahead'}</h3>` + prices();
@@ -516,7 +516,7 @@ export function mountChart(root) {
       const T = themeOpts(), p = showPlan ? L.plan : null;
       const mark = (price, color, title) => planLines.push(main.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
       const exit = pos.owns ? A.exit : L.side > 0 && p ? p.invalidation : null, aim = pos.owns ? A.aim : L.side > 0 && p ? p.targets[0] : null;
-      if (exit != null) mark(exit, T.down, pos.owns ? 'get out below' : 'exit if wrong');
+      if (exit != null) mark(exit, T.down, pos.owns ? 'price to watch' : 'exit if wrong');
       if (aim != null) mark(aim, T.up, 'could rise to');
       if (pos.owns && pos.paid) mark(pos.paid, T.accent, 'you paid');
     } else if (showPlan && main && !S.cmp) {
