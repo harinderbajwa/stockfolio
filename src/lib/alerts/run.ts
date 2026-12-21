@@ -1,6 +1,7 @@
 import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
+import { adviseFor, budgetAdvice, gainWords, shareWords } from "@/lib/chart-rules/position";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { fetchDaily, fetchIntraday } from "@/lib/yahoo";
@@ -24,6 +25,8 @@ type AlertRow = {
   last_sent_at: string | null;
   unsubscribe_token: string;
 };
+
+type Position = { owns: boolean; paid: number | null; shares: number | null; budget: number | null };
 
 type Bar = { t: string | number; o: number; h: number; l: number; c: number; v: number };
 
@@ -73,6 +76,57 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
 }
 
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+type Db = ReturnType<typeof createAdminClient>;
+
+/** Who owns what, keyed `user:symbol`. Empty until the holdings migration has been run. */
+async function readPositions(db: Db, userIds: string[], symbols: string[]): Promise<Map<string, Position>> {
+  const out = new Map<string, Position>();
+  const PAGE = 1000;
+  for (let i = 0; i < userIds.length; i += 200) {
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await db
+        .from("holdings")
+        .select("user_id, symbol, owns, paid, shares, budget")
+        .in("user_id", userIds.slice(i, i + 200))
+        .in("symbol", symbols)
+        .order("user_id")
+        .order("symbol")
+        .range(from, from + PAGE - 1);
+      if (error) {
+        if (["42P01", "PGRST205", "42703"].includes(error.code)) return out;
+        // Without the answers an owner could get the wrong advice, so stop and try again next pass.
+        throw new Error(`Could not read holdings: ${error.message}`);
+      }
+      for (const h of data) out.set(`${h.user_id}:${h.symbol}`, { owns: h.owns, paid: num(h.paid), shares: num(h.shares), budget: num(h.budget) });
+      if (data.length < PAGE) break;
+    }
+  }
+  return out;
+}
+
+type Frames = { bias: unknown; setup: unknown; trigger: unknown };
+
+/** The prices that matter to this member, worded as on the Trade signal card. */
+function adviceRows(L: ReturnType<typeof readLadder>, R: Frames, A: NonNullable<ReturnType<typeof adviseFor>>, pos: Position): [string, string][] {
+  const price = (R.trigger as { close: number }).close;
+  const rows: [string, string][] = [["Price now", money(price)]];
+  if (pos.owns) {
+    if (A.gain != null) rows.push(["You paid", `${money(pos.paid!)} (${gainWords(A.gain)})`]);
+    if (pos.shares) {
+      const change = pos.paid ? `, a ${price >= pos.paid ? "gain" : "loss"} of ${money(Math.abs(price - pos.paid) * pos.shares)}` : "";
+      rows.push(["You own", `${shareWords(pos.shares)}, worth ${money(pos.shares * price)}${change}`]);
+    }
+    if (A.exit != null) rows.push(["Get out if it drops below", money(A.exit)]);
+    if (A.aim != null) rows.push([A.key === "trim" ? "It has turned back near" : "Could rise to", money(A.aim)]);
+  } else if (L.plan) {
+    if (L.plan.targets.length) rows.push(["Aim for", money(L.plan.targets[0])]);
+    rows.push(["Get out if it drops below", money(L.plan.invalidation)]);
+  }
+  return rows;
+}
+
 export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Promise<RunReport> {
   const now = opts.now ?? new Date();
   const db = createAdminClient();
@@ -104,6 +158,7 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
     const { data } = await db.from("profiles").select("id, email").in("id", userIds.slice(i, i + 200));
     for (const p of data ?? []) if (p.email) emails.set(p.id, p.email);
   }
+  const positions = await readPositions(db, userIds, [...bySymbol.keys()]);
   const active = new Map<string, boolean>();
   async function isActive(id: string) {
     if (!active.has(id)) {
@@ -128,9 +183,12 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
 
     for (const a of list) {
       const role = roleById[a.role];
-      const L = readLadder({ bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) }, role, { fmt: money });
-      const next = { state: L.state as string, side: L.side as number };
-      const kind = decide(a, next, { role: a.role, notifyForming: a.notify_forming, now });
+      const R = { bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) };
+      const L = readLadder(R, role, { fmt: money });
+      const pos = positions.get(`${a.user_id}:${sym}`) ?? null;
+      const advice = adviseFor(L, R, pos, money);
+      const next = { state: advice?.state ?? (L.state as string), side: L.side as number };
+      const kind = decide(a, next, { role: a.role, notifyForming: a.notify_forming, now, owns: pos?.owns });
       const checkedAt = now.toISOString();
 
       // Claim the alert: only one overlapping pass may record (and email) this change.
@@ -152,8 +210,9 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
         name: loaded.name,
         roleName: role.name,
         roleHolds: role.holds,
-        title: L.title,
+        title: advice?.title ?? L.title,
         summary: L.summary,
+        advice: advice && { text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) },
         plan: p ? { side: p.side, entry: money(p.entry), invalidation: money(p.invalidation), targets: [...new Set<string>(p.targets.map(money))].slice(0, 2), rr: p.rr } : null,
         chartUrl,
         manageUrl: `${site}/account#alerts`,

@@ -89,7 +89,7 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
   return { name: res.meta.longName || res.meta.shortName || sym, rows };
 }
 
-export type Quote = { s: string; price: number; prev: number | null };
+export type Quote = { s: string; price: number; prev: number | null; /** an ETF, which already spreads money over many companies */ fund: boolean };
 
 /** Latest price and previous close for up to 20 symbols in one request. */
 export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
@@ -99,7 +99,7 @@ export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
   for (const r of body?.spark?.result ?? []) {
     const m = r?.response?.[0]?.meta;
     if (!m || typeof m.regularMarketPrice !== "number") continue;
-    out.push({ s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null });
+    out.push({ s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null, fund: m.instrumentType === "ETF" });
   }
   return out;
 }

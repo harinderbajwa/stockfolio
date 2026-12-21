@@ -101,7 +101,7 @@ export function ChartApp() {
             </div>
           </div>
           <aside>
-            <div className="card signal"><h2>Trade signal</h2><div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div><div className="alertctl" data-el="alert" /></div>
+            <div className="card signal"><h2>Trade signal</h2><div className="own" data-el="own" /><div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div><div className="alertctl" data-el="alert" /></div>
             <div className="card health"><h2>Chart health</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
             <div className="card watch"><h2>Watchlists</h2><div className="wl" data-el="wl"><p className="empty">Loading your watchlists…</p></div></div>
           </aside>
