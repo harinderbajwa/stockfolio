@@ -1,14 +1,7 @@
+@import "./themes.css";
+
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#fff, #10191e);
-  --ink: light-dark(#121212, #e9eef1);
-  --mute: light-dark(#5b6870, #93a3ad);
-  --panel: light-dark(#e3ecf0, #1a272e);
-  --rule: light-dark(#d3dde2, #27363e);
   --red: #e3120b;
-  --slate: light-dark(#2e6f8e, #6fb3d4);
-  --up: light-dark(#127a5b, #3cc48f);
-  --down: light-dark(#d1100a, #ff5a4f);
   --serif: var(--font-serif), "Source Serif 4", Georgia, serif;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -30,6 +23,26 @@ h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.12; }
 .topbar nav a:hover, .topbar nav a[aria-current="page"] { background: var(--panel); }
 .topbar .who { color: var(--mute); font-size: 14px; padding: 0 6px; }
 
+/* color theme picker */
+.themes { position: relative; }
+.themes > button { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
+.themes .dots, .themes .swatch { display: inline-flex; flex: none; }
+.themes .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--slate); }
+.themes .dots i + i { margin-left: -3px; background: var(--up); }
+.themes .dots i + i + i { background: var(--down); }
+.themepanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(340px, calc(100vw - 32px)); max-height: 75vh; overflow: auto; padding: 12px; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .22); }
+.themepanel p { margin: 10px 0 4px; font-size: 13px; color: var(--mute); }
+.themepanel small { display: block; margin-top: 10px; font-size: 12px; color: var(--mute); }
+.themegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.theme { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.theme:hover { background: var(--panel); }
+.theme:has(input:checked) { border-color: var(--ink); font-weight: 600; }
+.theme input { position: absolute; opacity: 0; }
+.theme .swatch { align-items: center; justify-content: center; gap: 3px; width: 44px; height: 26px; border-radius: 5px; background: var(--bg); border: 1px solid var(--rule); }
+.theme .swatch i { width: 8px; height: 8px; border-radius: 50%; background: var(--slate); }
+.theme .swatch i + i { background: var(--up); }
+.theme .swatch i + i + i { background: var(--down); }
+
 /* controls */
 button, select, input { font: inherit; font-size: 15px; color: var(--ink); }
 button, select, .btn { min-height: 40px; border: 1px solid var(--rule); background: var(--bg); border-radius: 6px; padding: 0 14px; cursor: pointer; }
@@ -50,4 +63,5 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .notice.error { border-left: 3px solid var(--down); }
 .notice.ok { border-left: 3px solid var(--up); }
 .card { background: var(--panel); padding: 16px; }
-@media (max-width: 600px) { .topbar .who { display: none; } .topbar nav { margin-left: 0; } }
+@media (max-width: 600px) { .topbar .who { display: none; } .topbar nav { margin-left: 0; } .topbar .wrap { padding-block: 8px; gap: 8px; } }
+@media (max-width: 600px) { .themepanel { position: fixed; left: 16px; right: 16px; top: 64px; width: auto; } }

@@ -52,10 +52,10 @@ export function mountAlerts(box, ctx) {
     let h = '';
     if (a && a.enabled) {
       h += `<p class="on"><span aria-hidden="true">🔔</span> Email alerts on for <b>${esc(sym)}</b> · ${r}. <button type="button" data-a="off" ${dis}>Turn off</button></p>`
-        + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when a setup starts forming</label>`;
+        + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when it gets close</label>`;
     } else {
       h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> Email me when it is time to act</button></p>`
-        + `<p class="d">We email you when ${esc(sym)} turns into a buy or sell signal for the ${r} role.</p>`;
+        + `<p class="d">You get an email when ${esc(sym)} turns into a buy or sell signal (${r}).</p>`;
     }
     const others = rows.filter(x => x.symbol === sym && x.role !== role && x.enabled).map(x => roleName(x.role));
     if (others.length) h += `<p class="d">Also on for ${esc(sym)} with: ${others.map(esc).join(', ')}.</p>`;

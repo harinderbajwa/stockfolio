@@ -27,6 +27,12 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 2. Each page and server action checks again with `requireUser()` / `requireAdmin()` from `src/lib/auth.ts`.
 3. Row level security in Postgres: members can read only their own profile and can't change roles. Role changes go through the admin area, which uses the secret key on the server only.
 
+## Charts page: three levels of detail
+
+`/charts` is written for people new to investing. Each card (Trade signal, Chart health, Key numbers) opens in three steps: the answer, the reasons in everyday words, then the full technical read. The plain wording is in `src/lib/chart-rules/plain.js`; it only rewords what the engine found, so a new rule in `engine.js` needs a sentence there too. Chart settings, compare, indicators and CSV import are behind **Customize**.
+
+The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`.
+
 ## Set up (one time, about 15 minutes)
 
 ### 1. Create the Supabase project

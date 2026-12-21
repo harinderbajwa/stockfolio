@@ -1,0 +1,29 @@
+/* Color themes. Generated values are checked for at least 4.5:1 text contrast on both backgrounds.
+   The list of names lives in src/lib/themes.ts. Without data-theme the page follows the device. */
+:root, [data-theme="auto"] {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #10191e);
+  --ink: light-dark(#121212, #e9eef1);
+  --mute: light-dark(#55626a, #9aaab4);
+  --panel: light-dark(#e9f0f3, #1a272e);
+  --rule: light-dark(#d3dde2, #2b3c45);
+  --slate: light-dark(#2a6785, #6fb3d4);
+  --up: light-dark(#11704f, #3cc48f);
+  --down: light-dark(#c40f0a, #ff776d);
+  --wait: light-dark(#8a5200, #e8b14a);
+}
+[data-theme="daylight"] { color-scheme: light; --bg: #ffffff; --ink: #121212; --mute: #55626a; --panel: #e9f0f3; --rule: #d3dde2; --slate: #2a6785; --up: #11704f; --down: #c40f0a; --wait: #8a5200; }
+[data-theme="paper"] { color-scheme: light; --bg: #fbf6ea; --ink: #2b2418; --mute: #6a5d48; --panel: #f1e8d3; --rule: #dccfb2; --slate: #8a4b14; --up: #3f6b1f; --down: #b02a1c; --wait: #805300; }
+[data-theme="ocean"] { color-scheme: light; --bg: #f4fafc; --ink: #0c2733; --mute: #48636f; --panel: #dfeff5; --rule: #c1dce6; --slate: #04658a; --up: #0a6d5a; --down: #bb2a35; --wait: #7f5400; }
+[data-theme="meadow"] { color-scheme: light; --bg: #f7fbf4; --ink: #17281a; --mute: #51644f; --panel: #e4f0dd; --rule: #cbdec1; --slate: #2c6a34; --up: #1d6b2c; --down: #b3301f; --wait: #7a5600; }
+[data-theme="rose"] { color-scheme: light; --bg: #fff7f8; --ink: #33141d; --mute: #75525d; --panel: #fbe6ea; --rule: #efccd4; --slate: #a42a54; --up: #1f6b4e; --down: #b81d1d; --wait: #855000; }
+[data-theme="lavender"] { color-scheme: light; --bg: #faf8ff; --ink: #211a38; --mute: #5f5777; --panel: #ebe6fa; --rule: #d6cdf0; --slate: #5d41ad; --up: #1a6b55; --down: #b7254a; --wait: #805100; }
+[data-theme="clear-day"] { color-scheme: light; --bg: #ffffff; --ink: #101820; --mute: #535f6b; --panel: #edf1f6; --rule: #d2dae4; --slate: #4c4f9e; --up: #0a5fb0; --down: #a84800; --wait: #6b5a00; }
+[data-theme="midnight"] { color-scheme: dark; --bg: #10191e; --ink: #e9eef1; --mute: #9aaab4; --panel: #1a272e; --rule: #2b3c45; --slate: #6fb3d4; --up: #3cc48f; --down: #ff776d; --wait: #e8b14a; }
+[data-theme="graphite"] { color-scheme: dark; --bg: #17181a; --ink: #ececec; --mute: #a6a8ab; --panel: #222427; --rule: #383b3f; --slate: #b4bccb; --up: #5cc98a; --down: #ff7b72; --wait: #e3b341; }
+[data-theme="deep-sea"] { color-scheme: dark; --bg: #071a2b; --ink: #e3f0fa; --mute: #8fabc0; --panel: #0e2840; --rule: #1f4260; --slate: #4fc3f7; --up: #34d1b2; --down: #ff7f7f; --wait: #ffc857; }
+[data-theme="forest"] { color-scheme: dark; --bg: #0f1a13; --ink: #e6efe6; --mute: #98ad9c; --panel: #19281e; --rule: #2c4233; --slate: #8fd18a; --up: #6fd672; --down: #ff8370; --wait: #e6b84e; }
+[data-theme="plum"] { color-scheme: dark; --bg: #1c1326; --ink: #f1e8f8; --mute: #b09fc2; --panel: #291d37; --rule: #43315a; --slate: #c79bf2; --up: #5fd3a4; --down: #ff7f9c; --wait: #f0b95a; }
+[data-theme="ember"] { color-scheme: dark; --bg: #1d1411; --ink: #f6e9e2; --mute: #b9a196; --panel: #2b1f1a; --rule: #47342c; --slate: #ff9d5c; --up: #8ccf6a; --down: #ff7a66; --wait: #f3c04f; }
+[data-theme="clear-night"] { color-scheme: dark; --bg: #0d1117; --ink: #f0f6fc; --mute: #9aa7b4; --panel: #1a212b; --rule: #333e4b; --slate: #b9b5ff; --up: #58a6ff; --down: #ff9d4d; --wait: #e7d45a; }
+[data-theme="contrast"] { color-scheme: dark; --bg: #000000; --ink: #ffffff; --mute: #d0d0d0; --panel: #141414; --rule: #6e6e6e; --slate: #7cd4ff; --up: #3dff9e; --down: #ff8a80; --wait: #ffe04a; }

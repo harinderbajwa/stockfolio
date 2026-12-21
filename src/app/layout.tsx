@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
+import { AUTO, THEME_COOKIE, validTheme } from "@/lib/themes";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
@@ -11,11 +13,12 @@ export const metadata: Metadata = {
   description: "Stock charts and technical analysis for members.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const theme = validTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en" className={`${inter.variable} ${serif.variable}`}>
+    <html lang="en" className={`${inter.variable} ${serif.variable}`} data-theme={theme}>
       <body>
-        <SiteHeader />
+        <SiteHeader theme={theme ?? AUTO} />
         {children}
       </body>
     </html>
