@@ -7,6 +7,7 @@ import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { ROLES, roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
+import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 
@@ -43,23 +44,33 @@ export function mountChart(root) {
 
   /* ---------- state ---------- */
   const IND = [
-    { id: 'sma1', name: 'SMA', p: [20], on: true,  col: '#e3a10b' },
-    { id: 'sma2', name: 'SMA', p: [50], on: true,  col: '#2e6f8e' },
-    { id: 'sma3', name: 'SMA', p: [200], on: true, col: '#e3120b' },
-    { id: 'ema1', name: 'EMA', p: [21], on: false, col: '#8a4fbf' },
-    { id: 'bb',   name: 'Bollinger', p: [20, 2], on: false, col: '#7d8a91' },
-    { id: 'vol',  name: 'Volume', p: [], on: true, col: '#7d8a91' },
-    { id: 'rsi',  name: 'RSI', p: [14], on: true, col: '#8a4fbf', pane: 1 },
-    { id: 'macd', name: 'MACD', p: [12, 26, 9], on: true, col: '#2e6f8e', pane: 1 },
-    { id: 'stoch',name: 'Stochastic', p: [14, 3], on: false, col: '#e3a10b', pane: 1 },
+    { id: 'sma1', name: 'SMA', plain: 'Short average', p: [20], on: false, col: '#e3a10b' },
+    { id: 'sma2', name: 'SMA', plain: 'Medium average', p: [50], on: true, col: '#2e8fb8' },
+    { id: 'sma3', name: 'SMA', plain: 'Long average', p: [200], on: true, col: '#e5484d' },
+    { id: 'ema1', name: 'EMA', plain: 'Fast average', p: [21], on: false, col: '#9a5fd0' },
+    { id: 'bb',   name: 'Bollinger', plain: 'Usual price band', p: [20, 2], on: false, col: '#7d8a91' },
+    { id: 'vol',  name: 'Volume', plain: 'Shares traded', p: [], on: true, col: '#7d8a91' },
+    { id: 'rsi',  name: 'RSI', plain: 'Momentum', p: [14], on: false, col: '#9a5fd0', pane: 1 },
+    { id: 'macd', name: 'MACD', plain: 'Trend strength', p: [12, 26, 9], on: false, col: '#2e8fb8', pane: 1 },
+    { id: 'stoch',name: 'Stochastic', plain: 'Place in recent range', p: [14, 3], on: false, col: '#e3a10b', pane: 1 },
   ];
+  // How much the chart shows, from least to most.
+  const PRESETS = [['Simple', ['vol']], ['Standard', ['sma2', 'sma3', 'vol']], ['Detailed', ['sma1', 'sma2', 'sma3', 'vol', 'rsi', 'macd']]];
+  const showing = () => IND.filter(x => x.on).map(x => x.id).join();
   const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 504], ['5Y', 1260], ['All', 0]];
   const store = { get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
-  const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup', explain: false }, store.get('ui', {}));
+  const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup' }, store.get('ui', {}));
+  // How deep each card is opened: 0 the answer, 1 the reasons in plain words, 2 the technical detail.
+  const DEPTH_CARDS = ['signal', 'health', 'facts'];
+  S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
+  delete S.explain;
   if (!roleById[S.role]) S.role = 'medium';
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
-  IND.forEach(x => { const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
+  IND.forEach(x => { x.p0 = x.p; const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
+  // Anyone still on the old default set of indicators moves to the simpler one; a chosen set is kept.
+  if (!S.v && showing() === PRESETS[2][1].join() && IND.every(x => !S.ind[x.id] || String(S.ind[x.id].p) === String(x.p0))) IND.forEach(x => { x.on = PRESETS[1][1].includes(x.id); });
+  S.v = 2;
   let levels = store.get('levels', {});
   const names = store.get('names', {});
   const TICKER = /^[A-Z][A-Z0-9.-]{0,15}$/;
@@ -130,30 +141,49 @@ export function mountChart(root) {
   const vol = v => v >= 1e9 ? (v/1e9).toFixed(2)+'B' : v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'K' : String(v);
   const longDate = t => typeof t === 'number' ? new Date(t * 1000).toLocaleString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
     : new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+  /** A theme color as [r, g, b]. The browser resolves light-dark() for us. */
+  const cssColor = name => {
+    const el = document.createElement('i'); el.style.color = `var(${name})`; root.appendChild(el);
+    const c = getComputedStyle(el).color.match(/[\d.]+/g).slice(0, 3).map(Number); el.remove(); return c;
+  };
+  const rgba = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`;
+  const when = t => typeof t === 'number' ? longDate(t) : new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+  /** The control that opens a card one level deeper or closes it again. */
+  const depthBar = (card, more, detail) => { const d = S.depth[card];
+    return '<p class="depth">' + (d === 0 ? `<button type="button" data-depth="1" aria-expanded="false">${more}</button>`
+      : (d === 1 ? `<button type="button" data-depth="2" aria-expanded="false">${detail}</button>` : '')
+        + `<button type="button" class="quiet" data-depth="${d - 1}" aria-expanded="true">${d === 1 ? 'Show less' : 'Hide technical detail'}</button>`) + '</p>'; };
+  const onDepth = (box, card, paint) => on(box, 'click', e => {
+    const b = e.target.closest('button[data-depth]'); if (!b) return;
+    S.depth[card] = +b.dataset.depth; save(); paint();
+    box.querySelector('button[data-depth]')?.focus({ preventScroll: true });
+  });
 
   /* ---------- controls ---------- */
+  const paintPresets = () => { $('presets').innerHTML = PRESETS.map(([n, ids], i) => `<button type="button" data-preset="${i}" aria-pressed="${showing() === ids.join()}">${n}</button>`).join(''); };
   function buildControls() {
     if (document.activeElement !== $('sym')) $('sym').value = S.sym;
     if (document.activeElement !== $('cmp')) $('cmp').value = S.cmp;
     $('cmpx').hidden = !S.cmp;
     wl.setCurrent(S.sym, !imported[S.sym]);
     alerts.setCurrent(S.sym, S.role, !imported[S.sym]);
-    $('roles').innerHTML = ROLES.map(r => `<button data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}">${esc(r.name)}</button>`).join('');
+    $('roles').innerHTML = ROLES.map(r => `<button type="button" data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}"><b>${esc(HOLD[r.id])}</b><small>${esc(r.name)}</small></button>`).join('');
     const role = roleById[S.role];
-    $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart">${k[0].toUpperCase() + k.slice(1)} · ${esc(TIMEFRAMES[role[k]].label)}</button>`).join('');
-    $('ranges').innerHTML = RANGES.map(([r]) => `<button data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
+    $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart, ${esc(TIMEFRAMES[role[k]].label.toLowerCase())} candles"><b>${VIEW_NAMES[k]}</b><small>${esc(TIMEFRAMES[role[k]].label)}</small></button>`).join('');
+    paintPresets();
+    $('tools').textContent = S.cmp ? `Customize · vs ${S.cmp}` : 'Customize';
+    $('ranges').innerHTML = RANGES.map(([r]) => `<button type="button" data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
     $('ctype').value = S.ctype;
     $('log').setAttribute('aria-pressed', S.log);
-    $('ind').innerHTML = IND.map(x => `<label><input type="checkbox" data-i="${x.id}" ${x.on ? 'checked' : ''}><span class="sw" style="background:${x.col}"></span>${x.name}${x.p.map((p, j) => ` <input type="number" aria-label="${x.name} setting ${j+1}" data-i="${x.id}" data-j="${j}" value="${p}" min="${x.id === 'bb' && j === 1 ? 0.5 : 2}" max="400" step="${x.id === 'bb' && j === 1 ? 0.5 : 1}">`).join('')}</label>`).join('');
+    $('ind').innerHTML = IND.map(x => `<label><input type="checkbox" data-i="${x.id}" ${x.on ? 'checked' : ''}><span class="sw" style="background:${x.col}"></span><span class="nm">${x.plain}${x.plain === x.name ? '' : ` <small>${x.name}</small>`}</span>${x.p.map((p, j) => ` <input type="number" aria-label="${x.name} setting ${j+1}" data-i="${x.id}" data-j="${j}" value="${p}" min="${x.id === 'bb' && j === 1 ? 0.5 : 2}" max="400" step="${x.id === 'bb' && j === 1 ? 0.5 : 1}">`).join('')}</label>`).join('');
   }
 
   /* ---------- chart ---------- */
   function themeOpts() {
-    const dark = isDark();
-    return { dark, bg: dark ? '#10191e' : '#ffffff', ink: dark ? '#c9d3d9' : '#3b464c', grid: dark ? '#1c2a31' : '#eef3f5',
-      up: dark ? '#3cc48f' : '#127a5b', down: dark ? '#ff5a4f' : '#d1100a', rule: dark ? '#27363e' : '#d3dde2' };
+    const [bg, ink, mute, rule, up, down, accent] = ['--bg', '--ink', '--mute', '--rule', '--up', '--down', '--slate'].map(cssColor);
+    return { bg: rgba(bg), ink: rgba(ink), mute: rgba(mute), rule: rgba(rule), grid: rgba(rule, 0.45), accent: rgba(accent),
+      up: rgba(up), down: rgba(down), upSoft: rgba(up, 0.3), downSoft: rgba(down, 0.3), upMid: rgba(up, 0.6), downMid: rgba(down, 0.6) };
   }
   const line = (pane, color, extra = {}) => chart.addSeries(LC.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
   const pts = (d, v) => d.map((b, i) => v[i] == null ? { time: b.t } : { time: b.t, value: v[i] });
@@ -172,7 +202,7 @@ export function mountChart(root) {
     $('chart').innerHTML = '';
     chart = LC.createChart($('chart'), {
       autoSize: true,
-      layout: { background: { type: 'solid', color: T.bg }, textColor: T.ink, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
+      layout: { background: { type: 'solid', color: T.bg }, textColor: T.mute, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
       grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
       rightPriceScale: { borderVisible: false, mode: cmpData ? 2 : S.log ? 1 : 0 },
       timeScale: { borderVisible: false, rightOffset: 4, minBarSpacing: 0.5, timeVisible: TIMEFRAMES[tf].intraday === true },
@@ -184,33 +214,32 @@ export function mountChart(root) {
 
     // price
     if (S.ctype === 'line' || cmpData) {
-      main = line(0, T.dark ? '#e9eef1' : '#121212', { lastValueVisible: true, crosshairMarkerVisible: true, title: cmpData ? S.sym : '' });
+      main = line(0, T.ink, { lastValueVisible: true, crosshairMarkerVisible: true, title: cmpData ? S.sym : '' });
       main.setData(data.map(b => ({ time: b.t, value: b.c })));
     } else {
       main = chart.addSeries(LC.CandlestickSeries, { upColor: T.up, downColor: T.down, wickUpColor: T.up, wickDownColor: T.down, borderVisible: false, priceLineVisible: true }, 0);
       main.setData((S.ctype === 'ha' ? heikin(data) : data).map(b => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
     }
     if (cmpData) {
-      series.cmp = line(0, T.dark ? '#6fb3d4' : '#2e6f8e', { lastValueVisible: true, title: S.cmp });
+      series.cmp = line(0, T.accent, { lastValueVisible: true, title: S.cmp });
       const first = data[0].t;
       series.cmp.setData(cmpData.filter(b => b.t >= first).map(b => ({ time: b.t, value: b.c })));
     }
     // overlays
     const legend = [];
     if (!cmpData) {
-      ['sma1', 'sma2', 'sma3', 'ema1'].forEach(id => { if (!on(id)) return; const v = (id === 'ema1' ? ema : sma)(c, P(id)[0]); series[id] = line(0, col(id)); series[id].setData(pts(data, v)); series[id]._v = v; legend.push([id, `${IND.find(x => x.id === id).name} ${P(id)[0]}`, col(id)]); });
+      ['sma1', 'sma2', 'sma3', 'ema1'].forEach(id => { if (!on(id)) return; const v = (id === 'ema1' ? ema : sma)(c, P(id)[0]); series[id] = line(0, col(id)); series[id].setData(pts(data, v)); series[id]._v = v; legend.push([id, `${P(id)[0]}-${TIMEFRAMES[tf].intraday ? 'candle' : { '1d': 'day', '1w': 'week', '1mo': 'month' }[tf]} average`, col(id)]); });
       if (on('bb')) { const [n, k] = P('bb'), m = sma(c, n), sd = stdev(c, n, m);
         const u = m.map((x, i) => x == null ? null : x + k*sd[i]), l = m.map((x, i) => x == null ? null : x - k*sd[i]);
         series.bbu = line(0, col('bb'), { lineStyle: 2, lineWidth: 1 }); series.bbu.setData(pts(data, u)); series.bbu._v = u;
         series.bbl = line(0, col('bb'), { lineStyle: 2, lineWidth: 1 }); series.bbl.setData(pts(data, l)); series.bbl._v = l;
         series.bbm = line(0, col('bb'), { lineWidth: 1 }); series.bbm.setData(pts(data, m));
-        legend.push(['bbu', `BB ${n},${k} upper`, col('bb')], ['bbl', 'lower', col('bb')]); }
+        legend.push(['bbu', 'Usual band, top', col('bb')], ['bbl', 'bottom', col('bb')]); }
     }
     if (on('vol')) {
       series.vol = chart.addSeries(LC.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false }, 0);
       series.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-      const a = T.dark ? '55' : '44';
-      series.vol.setData(data.map((b, i) => ({ time: b.t, value: b.v, color: (b.c >= (i ? data[i-1].c : b.o) ? T.up : T.down) + a })));
+      series.vol.setData(data.map((b, i) => ({ time: b.t, value: b.v, color: (b.c >= (i ? data[i-1].c : b.o) ? T.upSoft : T.downSoft) })));
     }
     // lower panes
     let pane = 0;
@@ -219,7 +248,7 @@ export function mountChart(root) {
       series.rsi.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }); }
     if (on('macd')) { pane++; const [f, s, g] = P('macd'), r = macd(c, f, s, g);
       series.mh = chart.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: x => x.toFixed(2) } }, pane);
-      series.mh.setData(data.map((b, i) => r.h[i] == null ? { time: b.t } : { time: b.t, value: r.h[i], color: (r.h[i] >= 0 ? T.up : T.down) + '99' }));
+      series.mh.setData(data.map((b, i) => r.h[i] == null ? { time: b.t } : { time: b.t, value: r.h[i], color: r.h[i] >= 0 ? T.upMid : T.downMid }));
       series.mm = line(pane, col('macd'), { lineWidth: 2 }); series.mm.setData(pts(data, r.m)); series.mm._v = r.m;
       series.ms = line(pane, '#e3a10b', { lineWidth: 1 }); series.ms.setData(pts(data, r.sg)); series.ms._v = r.sg; }
     if (on('stoch')) { pane++; const [n, s] = P('stoch'), r = stoch(data, n, s);
@@ -231,24 +260,28 @@ export function mountChart(root) {
 
     // crossover markers
     const sig = signals(data);
-    if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Golden cross' : 'Death cross' })));
+    if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
     // levels
-    if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.dark ? '#6fb3d4' : '#2e6f8e', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'level' }));
+    if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
 
     // range
     if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data, tf);
 
     // legend
-    const showLegend = i => {
-      i = Math.max(0, Math.min(data.length - 1, i ?? data.length - 1));
+    // At rest it names the lines; pointing at a candle adds that candle's full figures.
+    const key = (cl, text) => `<i><span class="sw" style="background:${cl}"></span>${text}</i>`;
+    const showLegend = at => {
+      const i = Math.max(0, Math.min(data.length - 1, at ?? data.length - 1));
       const b = data[i], prev = data[i-1], ch = prev ? b.c / prev.c - 1 : 0;
-      let h = `<i><b>${esc(S.sym)}</b> <span class="k">${esc(TIMEFRAMES[tf].short)} · ${esc(longDate(b.t))}</span></i>`;
-      if (!cmpData) h += `<i><span class="k">O</span> ${num2(b.o)} <span class="k">H</span> ${num2(b.h)} <span class="k">L</span> ${num2(b.l)} <span class="k">C</span> ${num2(b.c)} <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span></i>`;
-      if (b.v) h += `<i><span class="k">Vol</span> ${vol(b.v)}</i>`;
-      h += '<br>' + legend.map(([id, lab, cl]) => `<i style="color:${cl}">${esc(lab)} ${num2(series[id]._v[i])}</i>`).join('');
-      if (series.rsi) h += `<i style="color:${col('rsi')}">RSI ${num2(series.rsi._v[i])}</i>`;
-      if (series.mm) h += `<i style="color:${col('macd')}">MACD ${num2(series.mm._v[i])} / ${num2(series.ms._v[i])}</i>`;
-      if (series.sk) h += `<i style="color:${col('stoch')}">%K ${num2(series.sk._v[i])}</i>`;
+      let h = `<i><b>${esc(S.sym)}</b> <span class="k">${esc(TIMEFRAMES[tf].label)} · ${esc(longDate(b.t))}</span></i>`;
+      if (at != null) {
+        if (!cmpData) h += `<i><span class="k">Open</span> ${num2(b.o)} <span class="k">High</span> ${num2(b.h)} <span class="k">Low</span> ${num2(b.l)} <span class="k">Close</span> ${num2(b.c)} <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span></i>`;
+        if (b.v) h += `<i><span class="k">Shares traded</span> ${vol(b.v)}</i>`;
+      }
+      h += '<br>' + legend.map(([id, lab, cl]) => key(cl, `${esc(lab)} ${num2(series[id]._v[i])}`)).join('');
+      if (series.rsi) h += key(col('rsi'), `Momentum (RSI) ${num2(series.rsi._v[i])}`);
+      if (series.mm) h += key(col('macd'), `MACD ${num2(series.mm._v[i])} / ${num2(series.ms._v[i])}`);
+      if (series.sk) h += key(col('stoch'), `Stochastic %K ${num2(series.sk._v[i])}`);
       $('legend').innerHTML = h;
     };
     const idx = new Map(data.map((b, i) => [b.t, i]));
@@ -287,71 +320,95 @@ export function mountChart(root) {
     return { c: c[n], prev: c[n-1], s50: s50[n], s200: s200[n], rsi: r[n], macd: m.h[n], atr: a[n], crosses, mx, hi, lo, pctB,
       squeeze: bwRecent.length > 60 && bw[n] <= Math.min(...bwRecent) * 1.05 };
   }
+  let factsPaint = () => {};
+  onDepth($('facts'), 'facts', () => factsPaint());
   function summary(d, g) {
-    const s = S.sym, last = d[d.length - 1], ch = g.c / g.prev - 1, name = meta(s).n;
-    const a50 = g.s50 != null && g.c > g.s50, a200 = g.s200 != null && g.c > g.s200;
-    let trend;
-    if (g.s200 == null) trend = a50 ? 'trading above its 50-day average' : 'trading below its 50-day average';
-    else if (a50 && a200) trend = 'in an uptrend, above its 50- and 200-day averages';
-    else if (!a50 && !a200) trend = 'in a downtrend, below its 50- and 200-day averages';
-    else if (a200) trend = 'pulling back inside a longer uptrend';
-    else trend = 'bouncing inside a longer downtrend';
-    $('headline').textContent = `${s} is ${trend}`;
-    $('subline').textContent = `${name} · daily candles through ${longDate(last.t)}`;
-    const figs = [
-      [money(g.c, s), `Close <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span>`],
-      [g.s200 ? pct(g.c / g.s200 - 1) : '–', 'vs 200-day average'],
-      [g.rsi != null ? g.rsi.toFixed(0) : '–', 'RSI (14)'],
-      [g.atr != null ? (g.atr / g.c * 100).toFixed(1) + '%' : '–', 'Daily range (ATR 14)'],
-      [pct(g.c / g.hi - 1), `From 52-week high ${esc(money(g.hi, s))}`],
-    ];
-    $('figs').innerHTML = figs.map(([b, l]) => `<div class="fig"><b>${esc(b)}</b><span>${l}</span></div>`).join('');
+    const s = S.sym, last = d[d.length - 1], ch = g.prev ? g.c / g.prev - 1 : 0, name = meta(s).n;
+    $('headline').textContent = `${s} ${plainTrend(g.c, g.s50, g.s200)}`;
+    $('subline').textContent = name === s ? s : `${name} · ${s}`;
+    $('now').innerHTML = `<b>${esc(money(g.c, s))}</b><span class="chg ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span><small>at the close on ${esc(when(last.t))}</small>`;
 
+    // key numbers: [value, plain label, plain reading, technical name]
+    const v200 = g.s200 ? g.c / g.s200 - 1 : null;
+    const figs = [
+      v200 != null && [pct(v200), 'Against its long-term average', v200 >= 0 ? 'above it, a healthy sign' : 'below it, a weak sign', '200-day average'],
+      g.rsi != null && [`${g.rsi.toFixed(0)} <em>of 100</em>`, 'Momentum', momentumWord(g.rsi), 'RSI (14)'],
+      g.atr != null && [(g.atr / g.c * 100).toFixed(1) + '%', 'Typical daily move', 'how much it swings in a day', 'ATR (14) as a share of price'],
+      [pct(g.c / g.hi - 1), 'From its 1-year high', `the high was ${esc(money(g.hi, s))}`, '52-week high'],
+    ].filter(Boolean);
+    // what stands out: [plain sentence, technical name, technical detail]
     const L = [];
     const lastX = g.crosses[g.crosses.length - 1];
-    if (lastX) L.push([lastX.up ? 'Golden cross in force' : 'Death cross in force', `50-day crossed ${lastX.up ? 'above' : 'below'} the 200-day on ${longDate(lastX.t)}.`]);
-    else if (g.s200 != null) L.push([g.s50 > g.s200 ? '50-day above 200-day' : '50-day below 200-day', 'No crossover in the loaded history.']);
-    if (g.rsi != null) L.push(g.rsi >= 70 ? ['Overbought', `RSI ${g.rsi.toFixed(0)} is above 70.`] : g.rsi <= 30 ? ['Oversold', `RSI ${g.rsi.toFixed(0)} is below 30.`] : ['Momentum neutral', `RSI ${g.rsi.toFixed(0)}, between 30 and 70.`]);
+    if (lastX) L.push([`The long-term direction turned ${lastX.up ? 'up' : 'down'} on ${longDate(lastX.t)}.`, lastX.up ? 'Golden cross in force' : 'Death cross in force', `50-day crossed ${lastX.up ? 'above' : 'below'} the 200-day on ${longDate(lastX.t)}.`]);
+    else if (g.s200 != null) L.push([`The long-term direction is ${g.s50 > g.s200 ? 'up' : 'down'}.`, g.s50 > g.s200 ? '50-day above 200-day' : '50-day below 200-day', 'No crossover in the loaded history.']);
+    if (g.rsi != null) L.push(g.rsi >= 70 ? ['It has risen fast and may need a rest.', 'Overbought', `RSI ${g.rsi.toFixed(0)} is above 70.`] : g.rsi <= 30 ? ['It has fallen fast and may bounce.', 'Oversold', `RSI ${g.rsi.toFixed(0)} is below 30.`] : ['It has not moved too far, too fast.', 'Momentum neutral', `RSI ${g.rsi.toFixed(0)}, between 30 and 70.`]);
     const lastM = g.mx[g.mx.length - 1];
-    if (lastM) { const ago = d.length - 1 - d.findIndex(b => b.t === lastM.t); L.push([`MACD ${lastM.up ? 'bullish' : 'bearish'}`, `Crossed ${lastM.up ? 'above' : 'below'} its signal line ${ago === 0 ? 'today' : ago + ' session' + (ago > 1 ? 's' : '') + ' ago'} (${longDate(lastM.t)}).`]); }
-    if (g.squeeze) L.push(['Bollinger squeeze', 'Band width is at a six-month low; a larger move often follows.']);
-    else if (g.pctB != null && (g.pctB > 1 || g.pctB < 0)) L.push([g.pctB > 1 ? 'Above upper band' : 'Below lower band', 'Price closed outside the 20-day Bollinger Band.']);
-    if (g.c >= g.hi * 0.98) L.push(['Near 52-week high', `Within 2% of ${money(g.hi, s)}.`]);
-    if (g.c <= g.lo * 1.02) L.push(['Near 52-week low', `Within 2% of ${money(g.lo, s)}.`]);
-    $('sig').innerHTML = L.map(([t, x]) => `<li><span class="t">${esc(t)}</span><br><span class="d">${esc(x)}</span></li>`).join('');
+    if (lastM) { const ago = d.length - 1 - d.findIndex(b => b.t === lastM.t); L.push([`Short-term momentum turned ${lastM.up ? 'up' : 'down'} on ${longDate(lastM.t)}.`, `MACD ${lastM.up ? 'bullish' : 'bearish'}`, `Crossed ${lastM.up ? 'above' : 'below'} its signal line ${ago === 0 ? 'today' : ago + ' session' + (ago > 1 ? 's' : '') + ' ago'} (${longDate(lastM.t)}).`]); }
+    if (g.squeeze) L.push(['It has been unusually calm, and a bigger move often follows.', 'Bollinger squeeze', 'Band width is at a six-month low; a larger move often follows.']);
+    else if (g.pctB != null && (g.pctB > 1 || g.pctB < 0)) L.push([`It is unusually ${g.pctB > 1 ? 'high' : 'low'} compared with the last month.`, g.pctB > 1 ? 'Above upper band' : 'Below lower band', 'Price closed outside the 20-day Bollinger Band.']);
+    if (g.c >= g.hi * 0.98) L.push(['It is close to its highest price in a year.', 'Near 52-week high', `Within 2% of ${money(g.hi, s)}.`]);
+    if (g.c <= g.lo * 1.02) L.push(['It is close to its lowest price in a year.', 'Near 52-week low', `Within 2% of ${money(g.lo, s)}.`]);
+    factsPaint = () => {
+      const dp = S.depth.facts;
+      $('facts').innerHTML = `<div class="figs">${figs.map(([v, lab, note, tech]) => `<div class="fig"><span>${lab}</span><b>${v}</b><small>${note}${dp === 2 ? `<br>${tech}` : ''}</small></div>`).join('')}</div>`
+        + (dp ? `<ul class="sig">${L.map(([p, t, x]) => `<li>${esc(p)}${dp === 2 ? `<br><span class="d"><b>${esc(t)}.</b> ${esc(x)}</span>` : ''}</li>`).join('')}</ul>` : '')
+        + depthBar('facts', 'What stands out?', 'Show technical detail');
+    };
+    factsPaint();
 
     // returns
     const back = n => d.length > n ? g.c / d[d.length - 1 - n].c - 1 : null;
     const y0 = d.findLast(b => b.t < last.t.slice(0, 4) + '-01-01');
-    const R = [['1W', back(5)], ['1M', back(21)], ['3M', back(63)], ['YTD', y0 ? g.c / y0.c - 1 : null], ['1Y', back(252)], ['3Y', back(756)]].filter(r => r[1] != null);
+    const R = [['1 week', back(5)], ['1 month', back(21)], ['3 months', back(63)], ['This year', y0 ? g.c / y0.c - 1 : null], ['1 year', back(252)], ['3 years', back(756)]].filter(r => r[1] != null);
     const mxv = Math.max(...R.map(r => Math.abs(r[1])), 0.01);
     $('rets').innerHTML = R.map(([k, v]) => { const w = Math.abs(v) / mxv * 50; return `<div class="r"><span>${k}</span><span class="track"><span class="fill" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--up' : '--down'})"></span></span><span class="v ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</span></div>`; }).join('');
 
     // levels
     const lv = levels[s] || [];
-    $('levels').innerHTML = lv.length ? lv.map((p, i) => `<li><span>${esc(money(p, s))} <span class="d" style="color:var(--mute);font-size:13px">${pct(p / g.c - 1)} from close</span></span><button data-rm="${i}" aria-label="Remove level">Remove</button></li>`).join('')
-      : '<li><p class="empty">Press “Add level”, then click the price chart to mark support or resistance.</p></li>';
+    $('levels').innerHTML = lv.length ? lv.map((p, i) => `<li><span>${esc(money(p, s))} <span class="d" style="color:var(--mute);font-size:13px">${pct(p / g.c - 1)} from now</span></span><button type="button" data-rm="${i}" aria-label="Remove the line at ${esc(money(p, s))}">Remove</button></li>`).join('')
+      : '<li><p class="empty">Mark a price you care about, such as what you paid or where you would sell.</p></li>';
   }
 
   /* ---------- chart read (rules library) ---------- */
   async function chartRead(d, s) {
-    const box = $('read'); if (!box) return;
     const MKT = 'SPY';
     let market = null;
     if (s !== MKT && index.some(x => x.s === MKT)) { try { market = await load(MKT); } catch {} }
     if (disposed || s !== S.sym) return;
     const r = readChart(d, { fmt: v => money(v, s), market, marketName: MKT });
     const videos = Object.values(SOURCES).filter(v => !v.duplicateOf).length;
-    if (!r.findings.length) { box.innerHTML = `<p class="empty">${esc(r.stance)}.</p>`; return; }
+    readPaint = () => paintRead(r, videos);
+    readPaint();
+  }
+  let readPaint = () => {};
+  onDepth($('read'), 'health', () => readPaint());
+  function paintRead(r, videos) {
+    const box = $('read'), dp = S.depth.health;
+    if (!r.findings.length) { box.innerHTML = `<p class="empty">Not enough price history to judge yet.</p>`; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
     const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
     const ctx = r.findings.filter(f => !f.dir);
-    const item = f => `<li class="${f.dir > 0 ? 'bull' : f.dir < 0 ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${f.dir > 0 ? '▲' : f.dir < 0 ? '▼' : '•'}</span><span><span class="t">${esc(f.title)}</span><br><span class="d">${esc(f.detail)}</span><br><span class="rn">${esc(ruleById[f.rule]?.name || f.rule)}</span></span></li>`;
-    const bulls = ev.filter(f => f.dir > 0).length, bears = ev.length - bulls;
-    box.innerHTML = `<p class="stance ${r.bias > 0 ? 'up' : r.bias < 0 ? 'down' : ''}"><b>${esc(r.stance)}</b> <span class="d">${bulls} bullish and ${bears} bearish pieces of evidence, weighted score ${r.score > 0 ? '+' : ''}${r.score}</span></p>`
-      + `<ul class="sig rd">${ev.map(item).join('')}</ul>`
-      + (ctx.length ? `<details><summary>Levels and plan (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
-      + `<p class="d note">Technical read from ${RULES.length} rules learned from ${videos} charting lessons, on daily closes. Not a buy or sell recommendation; news, earnings and analyst views are not in it yet.</p>`;
+    const signs = d => [...new Set(ev.filter(f => f.dir * d > 0).map(plainSign))];
+    const good = signs(1), bad = signs(-1), V = plainHealth(r);
+    const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
+    let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p>`;
+    if (good.length + bad.length) h += `<div class="tally" aria-hidden="true">${good.length ? `<span class="g" style="flex:${good.length}"></span>` : ''}${bad.length ? `<span class="b" style="flex:${bad.length}"></span>` : ''}</div>`
+      + `<p class="counts"><span class="pos">${good.length} good sign${good.length === 1 ? '' : 's'}</span><span class="neg">${bad.length} warning sign${bad.length === 1 ? '' : 's'}</span></p>`;
+    if (lead && dp === 0) h += `<p class="lead1">${esc(lead)}</p>`;
+    if (dp) {
+      const group = (title, list, cls, mark) => list.length ? `<h3>${title}</h3><ul class="signs ${cls}">${list.slice(0, 4).map(t => `<li><span class="mk" aria-hidden="true">${mark}</span><span>${esc(t)}</span></li>`).join('')}</ul>${list.length > 4 && dp < 2 ? `<p class="d">and ${list.length - 4} smaller one${list.length > 5 ? 's' : ''} in the technical detail</p>` : ''}` : '';
+      const parts = [group('Good signs', good, 'bull', '▲'), group('Warning signs', bad, 'bear', '▼')];
+      h += (r.bias < 0 ? parts.reverse() : parts).join('');
+    }
+    if (dp === 2) {
+      const item = f => `<li class="${f.dir > 0 ? 'bull' : f.dir < 0 ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${f.dir > 0 ? '▲' : f.dir < 0 ? '▼' : '•'}</span><span><span class="t">${esc(f.title)}</span><br><span class="d">${esc(f.detail)}</span><br><span class="rn">${esc(ruleById[f.rule]?.name || f.rule)}</span></span></li>`;
+      const bulls = ev.filter(f => f.dir > 0).length;
+      h += `<h3>Technical detail</h3><p class="d">${esc(r.stance)}: ${bulls} bullish and ${ev.length - bulls} bearish pieces of evidence, weighted score ${r.score > 0 ? '+' : ''}${r.score}.</p>`
+        + `<ul class="sig rd">${ev.map(item).join('')}</ul>`
+        + (ctx.length ? `<details><summary>Levels and plan (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
+        + `<p class="d">From ${RULES.length} rules learned from ${videos} charting lessons, on daily closes. News, earnings and analyst views are not in it yet.</p>`;
+    }
+    box.innerHTML = h + depthBar('health', 'See the signs', 'Show technical detail');
   }
 
   /* ---------- time frame ladder: trade signal, explanation, suggested role ---------- */
@@ -365,47 +422,72 @@ export function mountChart(root) {
     for (const tf of Object.keys(TIMEFRAMES)) fr[tf] = readFrame(barsFor(tf, src), tf);
     return frameCache[sym] = { fr, sg: src['1d'] ? suggestRole(fr, src['1d']) : null };
   }
+  let ladderPaint = () => {};
+  onDepth($('ladder'), 'signal', () => ladderPaint());
+  function paintLadder(L, role, fr, sg, showPlan, f) {
+    const dp = S.depth.signal, V = plainVerdict(L), checks = plainChecks(L), buy = L.side > 0, p = L.plan;
+    const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '·', state = ok => ok === true ? 'yes' : ok === false ? 'no' : 'na';
+    const passed = checks.filter(c => c.ok).length;
+    const row = (label, value, note = '', cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd></div>`;
+    const away = v => pct(v / p.entry - 1);
+    const prices = () => '<dl class="prices">' + row(L.state === 'signal' ? (buy ? 'Buy around' : 'Sell around') : 'Price now', f(p.entry))
+      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim') : '')
+      + row(buy ? 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
+
+    // level 0: the answer
+    let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}</b></div><p class="sum">${esc(V.text)}</p>`;
+    if (L.state === 'signal' && p) h += prices();
+    else if (L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state)) h += '<dl class="prices">' + row(`Better price to ${buy ? 'buy' : 'sell'}`, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
+    if (checks.length) h += `<p class="pips"><span class="row" aria-hidden="true">${checks.map(c => `<i class="${state(c.ok)}"></i>`).join('')}</span>${passed} of ${checks.length} checks passed</p>`;
+
+    // level 1: the reasons, in everyday words
+    if (dp) {
+      if (checks.length) h += `<ul class="checks">${checks.map(c => `<li class="${state(c.ok)}"><span class="mk" aria-hidden="true">${mark(c.ok)}</span><span><b>${c.name}</b><span class="sr-only"> (${c.ok ? 'passed' : c.ok === false ? 'not passed' : 'not checked yet'})</span><br>${esc(c.text)}</span></li>`).join('')}</ul>`;
+      if (showPlan && L.state !== 'signal') h += `<h3>${L.state === 'poor-rr' ? 'The prices behind this' : 'If it goes ahead'}</h3>` + prices();
+      if (showPlan && p.rr != null) h += `<p class="d">For every $1 at risk, the possible gain is about $${p.rr.toFixed(2)}.</p>`;
+      h += `<h3>Three views of the price</h3><ul class="views">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]];
+        return `<li><span>${VIEW_NAMES[k]} <small>${esc(TIMEFRAMES[role[k]].label.toLowerCase())}</small></span><span class="${x?.ok ? { up: 'pos', down: 'neg', range: 'd' }[x.trend] : 'd'}">${x?.ok ? { up: '▲ ', down: '▼ ', range: '' }[x.trend] + TREND_WORDS[x.trend] : 'not enough data'}</span></li>`; }).join('')}</ul>`;
+      if (sg?.best) { const b = sg.best.role;
+        h += b.id === S.role ? '<p class="d">This holding time has suited this stock best.</p>'
+          : `<p class="d">This stock has been easier to read over <b>${esc(HOLD[b.id].toLowerCase())}</b>. <button type="button" class="quiet" data-role="${b.id}">Switch</button></p>`; }
+    }
+
+    // level 2: the technical read
+    if (dp === 2) {
+      h += `<h3>Technical detail</h3><p class="d"><b>${esc(L.title)}.</b> ${esc(L.summary)}</p>`;
+      if (showPlan) h += `<dl class="plan"><div><dt>${L.state === 'signal' ? 'Entry' : 'Price now'}</dt><dd>${esc(f(p.entry))}</dd></div>`
+        + `<div><dt>Invalidation</dt><dd>${esc(f(p.invalidation))} <span class="d">${(p.riskPct * 100).toFixed(1)}%</span></dd></div>`
+        + `<div><dt>Target${p.targets.length > 1 ? 's' : ''}</dt><dd>${p.targets.length ? p.targets.map(x => esc(f(x))).join(', ') : '–'}</dd></div>`
+        + `<div><dt>Reward to risk</dt><dd>${p.rr != null ? p.rr.toFixed(1) + ' to 1' : '–'}</dd></div></dl>`;
+      h += `<ul class="rungs">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]], name = k[0].toUpperCase() + k.slice(1);
+        const read = !x?.ok ? x?.reason || 'no data' : { up: 'uptrend', down: 'downtrend', range: 'range' }[x.trend] + (x.clarity != null ? `, ${Math.round(x.clarity * 100)}% of breaks held` : '');
+        return `<li><span class="k">${name}</span><span>${esc(TIMEFRAMES[role[k]].label)}</span><span class="d">${esc(read)}</span></li>`; }).join('')}</ul>`;
+      h += `<ul class="sig rd why">${L.why.map(w => `<li class="${w.ok === true ? 'bull' : w.ok === false ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${w.ok === true ? '✓' : w.ok === false ? '✗' : '•'}</span><span><span class="d">${esc(w.text)}</span><br><span class="rn">${esc(ruleById[w.rule]?.name || w.rule)}${RULE_SRC(w.rule) ? ' · ' + esc(RULE_SRC(w.rule)) : ''}</span></span></li>`).join('')}</ul>`;
+      const lv = fr[role.bias]?.ok ? fr[role.bias].levels.slice(0, 4) : [];
+      if (lv.length) h += `<p class="d"><b>Strongest ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} levels</b> (of 5: turning point, rejections, both roles, sharp move, recent): ${lv.map(l => `${esc(f(l.price))} (${l.score})`).join(', ')}.</p>`;
+      if (sg?.best) h += `<p class="d">Suits <b>${esc(sg.best.role.name.toLowerCase())}</b> best: ${esc(sg.best.reasons.join(', '))}; moves ${(sg.atrPct * 100).toFixed(1)}% a day.</p>`;
+      h += '<p class="d">Signals use closed candles only. Earnings, news and analyst views are not in them yet.</p>';
+    }
+    $('ladder').innerHTML = h + depthBar('signal', 'Why?', 'Show technical detail') + '<p class="fine">Based on price patterns only. Not financial advice.</p>';
+  }
   async function ladderRead(sym) {
     const box = $('ladder'); if (!box) return;
-    if (!frameCache[sym]) box.innerHTML = '<p class="empty">Reading the time frames…</p>';
+    if (!frameCache[sym]) { ladderPaint = () => {}; box.innerHTML = '<p class="empty">Checking this stock…</p>'; }
     const { fr, sg } = await frames(sym);
     if (disposed || sym !== S.sym) return;
     const role = roleById[S.role], f = v => money(v, sym);
     const L = readLadder({ bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, role, { fmt: f });
-    const cls = L.state === 'signal' ? (L.side > 0 ? 'up' : 'down') : '';
+    // two charts can give the same target to the cent; show it once
+    if (L.plan) L.plan.targets = L.plan.targets.filter((x, i, a) => a.findIndex(y => f(y) === f(x)) === i);
     const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
-    const rung = k => { const x = fr[role[k]], lab = TIMEFRAMES[role[k]].label;
-      if (!x?.ok) return `<li><span class="k">${k[0].toUpperCase() + k.slice(1)}</span><span>${esc(lab)}</span><span class="d">${esc(x?.reason || 'no data')}</span></li>`;
-      const t = { up: '▲ uptrend', down: '▼ downtrend', range: '• range' }[x.trend];
-      return `<li><span class="k">${k[0].toUpperCase() + k.slice(1)}</span><span>${esc(lab)}</span><span class="${x.trend === 'up' ? 'pos' : x.trend === 'down' ? 'neg' : 'd'}">${t}</span>${x.clarity != null ? `<span class="d">${Math.round(x.clarity * 100)}% of breaks held</span>` : ''}</li>`; };
-    let h = `<p class="stance ${cls}"><b>${esc(L.title)}</b> <span class="d">${esc(role.name)} · ${esc(role.holds)}</span></p>`
-      + `<p class="sum">${esc(L.summary)}</p>`;
-    if (showPlan) {
-      const p = L.plan;
-      h += `<dl class="plan"><div><dt>${L.state === 'signal' ? 'Entry' : 'Price now'}</dt><dd>${esc(f(p.entry))}</dd></div>`
-        + `<div><dt>Invalidation</dt><dd>${esc(f(p.invalidation))} <span class="d">${(p.riskPct * 100).toFixed(1)}%</span></dd></div>`
-        + `<div><dt>Target${p.targets.length > 1 ? 's' : ''}</dt><dd>${p.targets.length ? p.targets.map(x => esc(f(x))).join(', ') : '–'}</dd></div>`
-        + `<div><dt>Reward to risk</dt><dd>${p.rr != null ? p.rr.toFixed(1) + ' to 1' : '–'}</dd></div></dl>`;
-    }
-    h += `<ul class="rungs">${['bias', 'setup', 'trigger'].map(rung).join('')}</ul>`;
-    h += `<button type="button" class="explain" data-explain aria-pressed="${S.explain}">${S.explain ? 'Hide explanation' : 'Explain'}</button>`;
-    if (S.explain) {
-      h += `<ul class="sig rd why">${L.why.map(w => `<li class="${w.ok === true ? 'bull' : w.ok === false ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${w.ok === true ? '✓' : w.ok === false ? '✗' : '•'}</span><span><span class="d">${esc(w.text)}</span><br><span class="rn">${esc(ruleById[w.rule]?.name || w.rule)}${RULE_SRC(w.rule) ? ' · ' + esc(RULE_SRC(w.rule)) : ''}</span></span></li>`).join('')}</ul>`;
-      const lv = fr[role.bias]?.ok ? fr[role.bias].levels.slice(0, 4) : [];
-      if (lv.length) h += `<p class="d"><b>Strongest ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} levels</b> (of 5: turning point, rejections, both roles, sharp move, recent): ${lv.map(l => `${esc(f(l.price))} (${l.score})`).join(', ')}.</p>`;
-    }
-    if (sg?.best) {
-      const b = sg.best;
-      h += `<p class="suggest d">Suits <b>${esc(b.role.name.toLowerCase())}</b> best: ${esc(b.reasons.join(', '))}; moves ${(sg.atrPct * 100).toFixed(1)}% a day.${b.role.id !== S.role ? ` <button type="button" data-role="${b.role.id}">Switch</button>` : ''}</p>`;
-    }
-    h += `<p class="d note">Signals use closed candles only and are technical, not investment advice. Earnings, news and analyst views are not in them yet.</p>`;
-    box.innerHTML = h;
+    ladderPaint = () => paintLadder(L, role, fr, sg, showPlan, f);
+    ladderPaint();
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
     if (showPlan && main && !S.cmp) {
       const T = themeOpts(), p = L.plan;
-      planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'invalidation' }));
+      planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
   }
@@ -415,15 +497,16 @@ export function mountChart(root) {
     try { if (index.some(x => x.s === 'QQQ')) qqq = await load('QQQ'); } catch {}
     try { if (index.some(x => x.s === 'SPY')) spy = await load('SPY'); } catch {}
     if (disposed) return;
-    const r = marketRegime(qqq, spy), parts = [];
+    const r = marketRegime(qqq, spy), parts = [], M = plainMarket(r);
     if (r.timing) parts.push(`Nasdaq (QQQ) ${r.timing.side > 0 ? 'above' : 'below'} its 21-day EMA for ${r.timing.run} close${r.timing.run > 1 ? 's' : ''}: timing ${r.timing.on ? 'buy signal on' : r.timing.off ? 'signal off' : 'undecided'}`);
     if (r.trend) parts.push(`S&P 500 (SPY) ${r.trend.above ? 'above' : 'below'} its 200-day average`);
+    el.hidden = !parts.length;
     el.className = 'regime ' + (r.tone > 0 ? 'up' : r.tone < 0 ? 'down' : '');
-    el.textContent = parts.length ? 'Market: ' + parts.join('; ') + '.' : '';
+    el.innerHTML = `<summary>Overall market: <b>${M.word}</b></summary><p>${esc(M.text)}</p><p class="d">${esc(parts.join('; '))}.</p>`;
   }
 
   /* ---------- events ---------- */
-  function setDrawing(v) { drawing = v; $('draw').setAttribute('aria-pressed', v); $('box').classList.toggle('drawing', v); $('hint').textContent = v ? 'Click the price chart where you want the level. Press Esc to cancel.' : ''; }
+  function setDrawing(v) { drawing = v; $('draw').setAttribute('aria-pressed', v); $('box').classList.toggle('drawing', v); $('hint').textContent = v ? 'Click the chart at the price you want to mark. Press Esc to cancel.' : ''; }
   const go = (keep) => { save(); buildControls(); render(keep); };
   /** Opens a ticker after checking that it has prices; returns false if it has none. */
   async function openSym(sym) {
@@ -502,16 +585,17 @@ export function mountChart(root) {
   on($('ladder'), 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.role) setRole(b.dataset.role);
-    else if (b.hasAttribute('data-explain')) { S.explain = !S.explain; save(); ladderRead(S.sym); }
   });
   on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); render(false); });
   on($('ctype'), 'change', e => { S.ctype = e.target.value; go(true); });
   on($('log'), 'click', () => { S.log = !S.log; go(true); });
-  on($('draw'), 'click', () => setDrawing(!drawing));
+  on($('draw'), 'click', () => { setDrawing(!drawing); if (drawing) $('box').scrollIntoView({ block: 'nearest' }); });
+  on($('tools'), 'click', () => { const open = $('toolbox').hidden; $('toolbox').hidden = !open; $('tools').setAttribute('aria-expanded', String(open)); });
+  on($('presets'), 'click', e => { const p = PRESETS[e.target.closest('button')?.dataset.preset]; if (!p) return; IND.forEach(x => { x.on = p[1].includes(x.id); }); go(true); });
   on(window, 'keydown', e => { if (e.key === 'Escape' && drawing) setDrawing(false); });
   on($('ind'), 'change', e => { const x = IND.find(i => i.id === e.target.dataset.i); if (!x) return;
     if (e.target.type === 'checkbox') x.on = e.target.checked; else { const v = +e.target.value; if (!(v > 0)) return; x.p[+e.target.dataset.j] = v; }
-    save(); render(true); });
+    save(); paintPresets(); render(true); });
   on($('levels'), 'click', e => { const i = e.target.dataset.rm; if (i == null) return; levels[S.sym].splice(+i, 1); store.set('levels', levels); render(true); });
   on($('csv'), 'change', async e => { const f = e.target.files[0]; if (!f) return;
     try { const rows = parseCSV(await f.text()); if (rows.length < 30) throw new Error('Found only ' + rows.length + ' usable rows');
