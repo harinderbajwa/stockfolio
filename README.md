@@ -31,6 +31,8 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 
 `/charts` is written for people new to investing. Each card (Trade signal, Chart health, Key numbers) opens in three steps: the answer, the reasons in everyday words, then the full technical read. The plain wording is in `src/lib/chart-rules/plain.js`; it only rewords what the engine found, so a new rule in `engine.js` needs a sentence there too. Chart settings, compare, indicators and CSV import are behind **Customize**.
 
+**Do you own this stock?** on the Trade signal card is optional. The chart analysis is the same either way; the answer changes the advice (`src/lib/chart-rules/position.js`). People who do not own it see buy, wait or avoid. Owners see hold, add more, take some profit or sell, with a price to get out at and, if they enter what they paid, their gain or loss. Answers are private to each member (table `public.holdings`, migration `20261221230000_holdings.sql`). Until that migration is run, an answer lasts only until the page is closed.
+
 The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`.
 
 ## Set up (one time, about 15 minutes)
@@ -67,6 +69,8 @@ Then create your account at `/signup`. Being first, you are the admin.
 ### 4. Email alerts (optional)
 
 Members can turn on an email alert for any stock from the **Trade signal** card on `/charts`. It follows the trading role they had selected. The app emails them when that stock's signal turns into **Buy signal** or **Sell signal** (the trigger fired, time to act). They can also tick "Also email me when a setup starts forming" to get a heads-up when price reaches the point of interest. A new alert stays quiet on its first check and only emails on the next change. The same alert is not repeated within a cool-down (30 minutes for day traders, up to 3 days for long term). Every email has a link that stops that alert.
+
+If the member answered **Do you own this stock?** on that card, the emails follow the answer: owners hear when it is time to sell, take some profit or add more, and people who do not own it hear only about good times to buy.
 
 To switch it on:
 

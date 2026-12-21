@@ -108,6 +108,18 @@
 .sf-charts .levels li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-variant-numeric: tabular-nums; }
 .sf-charts .levels button { min-height: 32px; padding: 0 10px; font-size: 13px; }
 
+/* "Do you own this stock?" */
+.sf-charts .own { margin: 0 0 14px; font-size: 14px; }
+.sf-charts .own:empty { display: none; }
+.sf-charts .own .q { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-weight: 600; font-size: 15px; }
+.sf-charts .own .seg { width: auto; }
+.sf-charts .own .seg button { min-width: 56px; min-height: 40px; }
+.sf-charts .own p { margin: 6px 0 0; }
+.sf-charts .own form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 8px; }
+.sf-charts .own .paid { display: flex; align-items: center; gap: 6px; }
+.sf-charts .own input { width: 96px; min-height: 40px; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); color: inherit; border-radius: 6px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.sf-charts .own .wlmsg { color: var(--down); font-size: 13px; }
+
 /* trade signal */
 .sf-charts .verdict { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 8px; color: var(--bg); background: var(--mute); }
 .sf-charts .verdict.up { background: var(--up); }

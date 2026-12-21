@@ -12,7 +12,7 @@ export function mountAlerts(box, ctx) {
   const { esc, on, roleName } = ctx;
   const db = createClient();
   let rows = [], loaded = false, broken = false, busy = false, msg = '', disposed = false;
-  let sym = '', role = '', allowed = true;
+  let sym = '', role = '', allowed = true, pos = null;
 
   const mine = () => rows.find(r => r.symbol === sym && r.role === role) || null;
 
@@ -55,7 +55,7 @@ export function mountAlerts(box, ctx) {
         + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when it gets close</label>`;
     } else {
       h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> Email me when it is time to act</button></p>`
-        + `<p class="d">You get an email when ${esc(sym)} turns into a buy or sell signal (${r}).</p>`;
+        + `<p class="d">You get an email when ${pos?.owns ? `it is time to sell ${esc(sym)}, take some profit or add more` : pos ? `it is a good time to buy ${esc(sym)}` : `${esc(sym)} turns into a buy or sell signal`} (${r}).</p>`;
     }
     const others = rows.filter(x => x.symbol === sym && x.role !== role && x.enabled).map(x => roleName(x.role));
     if (others.length) h += `<p class="d">Also on for ${esc(sym)} with: ${others.map(esc).join(', ')}.</p>`;
@@ -83,6 +83,8 @@ export function mountAlerts(box, ctx) {
       if (s === sym && r === role && ok === allowed) return;
       sym = s; role = r; allowed = ok; msg = ''; paint();
     },
+    /** The member's answer to "Do you own this stock?", which the emails follow too. */
+    setPosition(p) { if (p?.owns === pos?.owns) return; pos = p; paint(); },
     dispose() { disposed = true; },
   };
 }

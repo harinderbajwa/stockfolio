@@ -48,6 +48,8 @@ export type AlertMailInput = {
   roleHolds: string;
   title: string;
   summary: string;
+  /** Advice for a member who said whether they own the stock; replaces the general wording. */
+  advice?: { text: string; note: string; rows: [string, string][] } | null;
   plan: { side: number; entry: string; invalidation: string; targets: string[]; rr: number | null } | null;
   chartUrl: string;
   manageUrl: string;
@@ -56,12 +58,16 @@ export type AlertMailInput = {
 
 /** Subject, HTML and plain text for one alert. The explanation stays on the chart, shown on request. */
 export function renderAlert(a: AlertMailInput): { subject: string; html: string; text: string } {
-  const lead =
-    a.kind === "signal"
+  const lead = a.advice
+    ? a.advice.text
+    : a.kind === "signal"
       ? `${a.title} on ${a.symbol}: the trigger has fired, so this is the time to act if you trade it.`
       : `${a.title} on ${a.symbol}: price is at the point of interest. Not time to act yet; you will get another email when the trigger fires.`;
   const subject = `${a.title}: ${a.symbol} (${a.roleName.toLowerCase()})`;
-  const rows: [string, string][] = a.plan
+  const summary = a.advice ? a.advice.note : a.summary;
+  const rows: [string, string][] = a.advice
+    ? a.advice.rows
+    : a.plan
     ? [
         [a.kind === "signal" ? "Entry" : "Price now", a.plan.entry],
         [a.plan.side > 0 ? "Wrong below" : "Wrong above", a.plan.invalidation],
@@ -73,7 +79,7 @@ export function renderAlert(a: AlertMailInput): { subject: string; html: string;
   const text = [
     lead,
     "",
-    a.summary,
+    ...(summary ? [summary] : []),
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
     `Trading role: ${a.roleName}, holding ${a.roleHolds.charAt(0).toLowerCase()}${a.roleHolds.slice(1)}`,
@@ -89,7 +95,7 @@ export function renderAlert(a: AlertMailInput): { subject: string; html: string;
 <p style="margin:0 0 4px;color:#5b6770;font-size:13px">Stockfolio alert · ${esc(a.roleName)}</p>
 <h1 style="margin:0 0 12px;font-size:20px">${esc(a.title)}: ${esc(a.symbol)} <span style="font-weight:400;color:#5b6770">${esc(a.name)}</span></h1>
 <p style="margin:0 0 12px">${esc(lead)}</p>
-<p style="margin:0 0 16px">${esc(a.summary)}</p>
+${summary ? `<p style="margin:0 0 16px">${esc(summary)}</p>` : ""}
 ${rows.length ? `<table style="border-collapse:collapse;margin:0 0 16px">${rows.map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#5b6770">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>` : ""}
 <p style="margin:0 0 20px"><a href="${esc(a.chartUrl)}" style="display:inline-block;background:#121212;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px">Open the chart and see why</a></p>
 <p style="margin:0;color:#5b6770;font-size:12px">Technical signal only, from prices that may be delayed. Not investment advice.<br>
