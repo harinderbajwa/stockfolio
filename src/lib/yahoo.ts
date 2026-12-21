@@ -119,3 +119,35 @@ export async function searchTickers(q: string): Promise<Match[]> {
   }
   return out;
 }
+
+export type IntradayRow = [number, number, number, number, number, number];
+
+/** How far back each intraday interval goes, and its length in seconds. */
+export const INTRADAY: Record<string, { range: string; secs: number }> = {
+  "5m": { range: "60d", secs: 300 },
+  "15m": { range: "60d", secs: 900 },
+  "1h": { range: "2y", secs: 3600 },
+};
+
+/**
+ * Closed intraday candles as [time, open, high, low, close, volume]. Time is seconds since
+ * 1970 shifted to New York local time, so a chart drawn in UTC shows exchange hours.
+ */
+export async function fetchIntraday(sym: string, tf: string): Promise<IntradayRow[]> {
+  const iv = INTRADAY[tf];
+  if (!iv) throw new Error("unknown interval");
+  const res = await fetchChart(sym, iv.range, tf);
+  if (!res.timestamp) throw new Error("no rows");
+  if (!isUsListing(res.meta) && sym !== "BTC-USD") throw new Error("not a US stock or ETF");
+  const q = res.indicators.quote[0];
+  const offset = res.meta.gmtoffset ?? -5 * 3600;
+  const now = Date.now() / 1000;
+  const rows: IntradayRow[] = [];
+  res.timestamp.forEach((ts, i) => {
+    const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+    if ([o, h, l, c].some((x) => x == null || !isFinite(x))) return;
+    if (ts + iv.secs > now) return; // still forming
+    rows.push([ts + offset, +o.toFixed(4), +h.toFixed(4), +l.toFixed(4), +c.toFixed(4), q.volume[i] || 0]);
+  });
+  return rows;
+}

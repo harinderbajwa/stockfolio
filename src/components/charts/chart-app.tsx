@@ -74,7 +74,7 @@ export function ChartApp() {
           </div>
           <aside>
             <div className="card"><h2>Watchlists</h2><div className="wl" data-el="wl"><p className="empty">Loading your watchlists…</p></div></div>
-            <div className="card"><h2>Trade signal</h2><div className="ladder" data-el="ladder"><p className="empty">Reading the time frames…</p></div></div>
+            <div className="card"><h2>Trade signal</h2><div className="ladder" data-el="ladder"><p className="empty">Reading the time frames…</p></div><div className="alertctl" data-el="alert" /></div>
             <div className="card"><h2>Chart read (daily)</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
             <div className="card"><h2>Indicators</h2><div className="ind" data-el="ind" /></div>
             <div className="card"><h2>Signals</h2><ul className="sig" data-el="sig" /></div>

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { fetchChart, isUsListing, TICKER_RE, TtlCache } from "@/lib/yahoo";
+import { fetchIntraday, TICKER_RE, TtlCache, type IntradayRow } from "@/lib/yahoo";
 
 // Intraday candles for the time frame ladder (day and short-term roles need 5 minute,
 // 15 minute and 1 hour charts). Fetched from Yahoo Finance's chart API on the server and
@@ -11,14 +11,10 @@ import { fetchChart, isUsListing, TICKER_RE, TtlCache } from "@/lib/yahoo";
 // New York local time, so a chart drawn in UTC shows exchange hours. Only closed candles
 // are returned.
 
-const INTERVALS: Record<string, { range: string; secs: number; ttl: number }> = {
-  "5m": { range: "60d", secs: 300, ttl: 5 * 60_000 },
-  "15m": { range: "60d", secs: 900, ttl: 10 * 60_000 },
-  "1h": { range: "2y", secs: 3600, ttl: 30 * 60_000 },
-};
+const TTL: Record<string, number> = { "5m": 5 * 60_000, "15m": 10 * 60_000, "1h": 30 * 60_000 };
 
-type Row = [number, number, number, number, number, number];
-const caches = Object.fromEntries(Object.entries(INTERVALS).map(([k, v]) => [k, new TtlCache<Row[]>(v.ttl, 300)]));
+type Row = IntradayRow;
+const caches = Object.fromEntries(Object.entries(TTL).map(([k, ttl]) => [k, new TtlCache<Row[]>(ttl, 300)]));
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol]">) {
   const supabase = await createClient();
@@ -30,8 +26,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol
   const { symbol } = await ctx.params;
   const sym = symbol.toUpperCase();
   const tf = req.nextUrl.searchParams.get("tf") || "1h";
-  const iv = INTERVALS[tf];
-  if (!iv) return NextResponse.json({ error: "Unknown time frame." }, { status: 400 });
+  if (!TTL[tf]) return NextResponse.json({ error: "Unknown time frame." }, { status: 400 });
   if (!TICKER_RE.test(sym)) return NextResponse.json({ error: `No data for ${sym}.` }, { status: 404 });
 
   const cache = caches[tf];
@@ -39,19 +34,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol
   if (hit) return json(hit);
 
   try {
-    const res = await fetchChart(sym, iv.range, tf);
-    if (!res.timestamp) throw new Error("no rows");
-    if (!isUsListing(res.meta) && sym !== "BTC-USD") throw new Error("not a US stock or ETF");
-    const q = res.indicators.quote[0];
-    const offset: number = res.meta?.gmtoffset ?? -5 * 3600;
-    const now = Date.now() / 1000;
-    const rows: Row[] = [];
-    res.timestamp.forEach((ts: number, i: number) => {
-      const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
-      if ([o, h, l, c].some((x) => x == null || !isFinite(x))) return;
-      if (ts + iv.secs > now) return; // still forming
-      rows.push([ts + offset, +o.toFixed(4), +h.toFixed(4), +l.toFixed(4), +c.toFixed(4), q.volume[i] || 0]);
-    });
+    const rows = await fetchIntraday(sym, tf);
     cache.set(sym, rows);
     return json(rows);
   } catch {
