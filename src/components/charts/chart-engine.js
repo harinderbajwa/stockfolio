@@ -4,6 +4,8 @@
 // elements by data-el, loads prices from /api/prices, and cleans up on unmount.
 /* eslint-disable */
 import * as LC from 'lightweight-charts';
+import { readChart } from '@/lib/chart-rules/engine';
+import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -222,6 +224,7 @@ export function mountChart(root) {
     });
     showLegend();
     summary(data, sig);
+    chartRead(data, S.sym);
   }
   function applyRange(data) {
     const n = (RANGES.find(r => r[0] === S.range) || [0, 252])[1];
@@ -287,6 +290,27 @@ export function mountChart(root) {
     const lv = levels[s] || [];
     $('levels').innerHTML = lv.length ? lv.map((p, i) => `<li><span>${esc(money(p, s))} <span class="d" style="color:var(--mute);font-size:13px">${pct(p / g.c - 1)} from close</span></span><button data-rm="${i}" aria-label="Remove level">Remove</button></li>`).join('')
       : '<li><p class="empty">Press “Add level”, then click the price chart to mark support or resistance.</p></li>';
+  }
+
+  /* ---------- chart read (rules library) ---------- */
+  async function chartRead(d, s) {
+    const box = $('read'); if (!box) return;
+    const MKT = 'SPY';
+    let market = null;
+    if (s !== MKT && index.some(x => x.s === MKT)) { try { market = await load(MKT); } catch {} }
+    if (disposed || s !== S.sym) return;
+    const r = readChart(d, { fmt: v => money(v, s), market, marketName: MKT });
+    const videos = Object.values(SOURCES).filter(v => !v.duplicateOf).length;
+    if (!r.findings.length) { box.innerHTML = `<p class="empty">${esc(r.stance)}.</p>`; return; }
+    const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
+    const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
+    const ctx = r.findings.filter(f => !f.dir);
+    const item = f => `<li class="${f.dir > 0 ? 'bull' : f.dir < 0 ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${f.dir > 0 ? '▲' : f.dir < 0 ? '▼' : '•'}</span><span><span class="t">${esc(f.title)}</span><br><span class="d">${esc(f.detail)}</span><br><span class="rn">${esc(ruleById[f.rule]?.name || f.rule)}</span></span></li>`;
+    const bulls = ev.filter(f => f.dir > 0).length, bears = ev.length - bulls;
+    box.innerHTML = `<p class="stance ${r.bias > 0 ? 'up' : r.bias < 0 ? 'down' : ''}"><b>${esc(r.stance)}</b> <span class="d">${bulls} bullish and ${bears} bearish pieces of evidence, weighted score ${r.score > 0 ? '+' : ''}${r.score}</span></p>`
+      + `<ul class="sig rd">${ev.map(item).join('')}</ul>`
+      + (ctx.length ? `<details><summary>Levels and plan (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
+      + `<p class="d note">Technical read from ${RULES.length} rules learned from ${videos} charting lessons, on daily closes. Not a buy or sell recommendation; news, earnings and analyst views are not in it yet.</p>`;
   }
 
   /* ---------- events ---------- */
