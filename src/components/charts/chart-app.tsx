@@ -35,8 +35,18 @@ export function ChartApp() {
         </div>
         <div className="bar" role="toolbar" aria-label="Chart controls">
           <div className="grp">
-            <select data-el="sym" aria-label="Ticker" />
-            <select data-el="cmp" aria-label="Compare with"><option value="">Compare…</option></select>
+            <div className="combo">
+              <input data-el="sym" id="sf-sym" type="text" role="combobox" aria-label="Ticker" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="sf-sym-list" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Ticker or company" />
+              <ul data-el="symlist" id="sf-sym-list" role="listbox" aria-label="Matching tickers" hidden />
+            </div>
+            <button type="button" data-el="star" aria-pressed="false" disabled>☆ Watch</button>
+            <div className="combo cmp">
+              <input data-el="cmp" type="text" role="combobox" aria-label="Compare with" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="sf-cmp-list" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Compare…" />
+              <ul data-el="cmplist" id="sf-cmp-list" role="listbox" aria-label="Matching tickers" hidden />
+              <button type="button" data-el="cmpx" className="clear" aria-label="Stop comparing" title="Stop comparing" hidden>×</button>
+            </div>
           </div>
           <span className="sep" />
           <div className="grp" data-el="ranges" />
@@ -63,6 +73,7 @@ export function ChartApp() {
             <p className="hint" data-el="hint" />
           </div>
           <aside>
+            <div className="card"><h2>Watchlists</h2><div className="wl" data-el="wl"><p className="empty">Loading your watchlists…</p></div></div>
             <div className="card"><h2>Trade signal</h2><div className="ladder" data-el="ladder"><p className="empty">Reading the time frames…</p></div></div>
             <div className="card"><h2>Chart read (daily)</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
             <div className="card"><h2>Indicators</h2><div className="ind" data-el="ind" /></div>
@@ -75,7 +86,7 @@ export function ChartApp() {
 
       <footer>
         <div className="wrap">
-          <p>Daily prices from Yahoo Finance, a saved snapshot; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
+          <p>Daily prices from Yahoo Finance (a saved snapshot for the main tickers, fetched on demand for any other US stock or ETF); 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
           <p>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).

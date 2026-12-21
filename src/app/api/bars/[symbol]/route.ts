@@ -1,11 +1,10 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { fetchChart, isUsListing, TICKER_RE, TtlCache } from "@/lib/yahoo";
 
 // Intraday candles for the time frame ladder (day and short-term roles need 5 minute,
 // 15 minute and 1 hour charts). Fetched from Yahoo Finance's chart API on the server and
-// cached in memory. Yahoo is unofficial and unlicensed for redistribution: fine for the
+// cached in memory. Any US stock or ETF works, not only the snapshot tickers. Yahoo is unofficial and unlicensed for redistribution: fine for the
 // prototype, to be replaced by a licensed feed before launch.
 //
 // Rows are [time, open, high, low, close, volume]; time is seconds since 1970 shifted to
@@ -19,13 +18,7 @@ const INTERVALS: Record<string, { range: string; secs: number; ttl: number }> = 
 };
 
 type Row = [number, number, number, number, number, number];
-const cache = new Map<string, { at: number; rows: Row[] }>();
-const INDEX = path.join(process.cwd(), "data", "prices", "index.json");
-
-async function knownTickers(): Promise<Set<string>> {
-  const list = JSON.parse(await readFile(INDEX, "utf8")) as { s: string }[];
-  return new Set(list.map((x) => x.s));
-}
+const caches = Object.fromEntries(Object.entries(INTERVALS).map(([k, v]) => [k, new TtlCache<Row[]>(v.ttl, 300)]));
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol]">) {
   const supabase = await createClient();
@@ -39,19 +32,16 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol
   const tf = req.nextUrl.searchParams.get("tf") || "1h";
   const iv = INTERVALS[tf];
   if (!iv) return NextResponse.json({ error: "Unknown time frame." }, { status: 400 });
-  if (!(await knownTickers()).has(sym)) return NextResponse.json({ error: `No data for ${sym}.` }, { status: 404 });
+  if (!TICKER_RE.test(sym)) return NextResponse.json({ error: `No data for ${sym}.` }, { status: 404 });
 
-  const key = `${sym}:${tf}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < iv.ttl) return json(hit.rows);
+  const cache = caches[tf];
+  const hit = cache.get(sym);
+  if (hit) return json(hit);
 
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${iv.range}&interval=${tf}&includePrePost=false`;
-    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cache: "no-store" });
-    if (!r.ok) throw new Error(`upstream ${r.status}`);
-    const body = await r.json();
-    const res = body?.chart?.result?.[0];
-    if (!res?.timestamp) throw new Error("no rows");
+    const res = await fetchChart(sym, iv.range, tf);
+    if (!res.timestamp) throw new Error("no rows");
+    if (!isUsListing(res.meta) && sym !== "BTC-USD") throw new Error("not a US stock or ETF");
     const q = res.indicators.quote[0];
     const offset: number = res.meta?.gmtoffset ?? -5 * 3600;
     const now = Date.now() / 1000;
@@ -62,10 +52,11 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol
       if (ts + iv.secs > now) return; // still forming
       rows.push([ts + offset, +o.toFixed(4), +h.toFixed(4), +l.toFixed(4), +c.toFixed(4), q.volume[i] || 0]);
     });
-    cache.set(key, { at: Date.now(), rows });
+    cache.set(sym, rows);
     return json(rows);
   } catch {
-    if (hit) return json(hit.rows);
+    const stale = cache.get(sym, true);
+    if (stale) return json(stale);
     return NextResponse.json({ error: `Intraday data for ${sym} is unavailable right now.` }, { status: 502 });
   }
 }

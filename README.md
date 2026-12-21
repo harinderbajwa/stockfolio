@@ -6,7 +6,7 @@ Stock charts and technical analysis for members. Visitors must create an account
 - **Supabase** for sign-up, login, email confirmation, password reset and the member database
 - **lightweight-charts 5** for the chart workstation (candles, volume, SMA/EMA, Bollinger, RSI, MACD, stochastics, compare, price levels, CSV import)
 
-Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). It is served only to signed-in users through `/api/prices/[symbol]`. Live data comes later.
+Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). Licensed live data comes later.
 
 ## What's in the app
 
@@ -31,7 +31,7 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a project (the free tier is fine).
-2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261219000000_profiles.sql` and run it.
+2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261219000000_profiles.sql` and run it. Then do the same with every later file in `supabase/migrations/`, oldest first (for example `20261221000000_watchlists.sql`).
 3. Open **Project Settings → API Keys** and copy the **Project URL**, the **publishable key** and a **secret key**.
 
 ### 2. Put it on Vercel
@@ -99,8 +99,12 @@ src/app/auth/accept/         Handles admin invite links (default template)
 src/app/charts/              Members-only chart page
 src/components/charts/       Chart workstation (ported from the original prototype)
 src/app/admin/               Admin area
-src/app/api/prices/[symbol]/ Price data for signed-in users
-supabase/migrations/         Database schema: profiles, roles, row level security
+src/app/api/prices/[symbol]/ Daily prices for signed-in users (snapshot, else Yahoo)
+src/app/api/bars/[symbol]/   Intraday candles from Yahoo
+src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
+src/app/api/quotes/          Latest prices for watchlists
+src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
+supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
 ```
 
 Not investment advice.

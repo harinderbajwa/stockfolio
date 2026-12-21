@@ -7,6 +7,7 @@ import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { ROLES, roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
+import { mountWatchlists } from './watchlists';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -59,9 +60,14 @@ export function mountChart(root) {
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
   IND.forEach(x => { const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
   let levels = store.get('levels', {});
+  const names = store.get('names', {});
+  const TICKER = /^[A-Z][A-Z0-9.-]{0,15}$/;
+  const rememberName = (s, n) => { if (s && n && n !== s && names[s] !== n) { names[s] = n; store.set('names', names); } };
   let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
   const icache = {}, frameCache = {};
 
+  const wl = mountWatchlists($('wl'), $('star'), { open: s => openSym(s), esc, money: (v, s) => money(v, s), name: s => meta(s).n, store, on });
+  cleanups.push(() => wl.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
 
   /* ---------- data ---------- */
@@ -69,8 +75,9 @@ export function mountChart(root) {
     if (imported[sym]) return imported[sym];
     if (cache[sym]) return cache[sym];
     const r = await fetch('/api/prices/' + encodeURIComponent(sym));
-    if (!r.ok) throw new Error('No data for ' + sym);
+    if (!r.ok) { const b = await r.json().catch(() => ({})); throw new Error(b.error || 'No data for ' + sym); }
     const rows = await r.json();
+    const nm = r.headers.get('x-ticker-name'); if (nm) rememberName(sym, decodeURIComponent(nm));
     return cache[sym] = rows.map(a => ({ t: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
   }
   /** Source candles: '1d' from the daily snapshot, '1h' / '15m' / '5m' from the intraday route. */
@@ -113,7 +120,7 @@ export function mountChart(root) {
   }
 
   /* ---------- formatting ---------- */
-  const meta = s => index.find(x => x.s === s) || { s, n: s, c: 'USD' };
+  const meta = s => index.find(x => x.s === s) || { s, n: names[s] || s, c: 'USD' };
   const money = (v, s) => { const c = meta(s).c || 'USD'; try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c, maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v); } catch { return v.toFixed(2); } };
   const pct = v => (v >= 0 ? '+' : '') + (v*100).toFixed(1) + '%';
   const num2 = v => v == null ? '–' : Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toFixed(2);
@@ -125,11 +132,10 @@ export function mountChart(root) {
 
   /* ---------- controls ---------- */
   function buildControls() {
-    const opts = [...index.map(x => [x.s, x.s + ' · ' + x.n]), ...Object.keys(imported).map(k => [k, k + ' · imported'])];
-    $('sym').innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-    $('sym').value = S.sym;
-    $('cmp').innerHTML = '<option value="">Compare…</option>' + opts.filter(o => o[0] !== S.sym).map(([v]) => `<option value="${esc(v)}">vs ${esc(v)}</option>`).join('');
-    $('cmp').value = S.cmp;
+    if (document.activeElement !== $('sym')) $('sym').value = S.sym;
+    if (document.activeElement !== $('cmp')) $('cmp').value = S.cmp;
+    $('cmpx').hidden = !S.cmp;
+    wl.setCurrent(S.sym, !imported[S.sym]);
     $('roles').innerHTML = ROLES.map(r => `<button data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}">${esc(r.name)}</button>`).join('');
     const role = roleById[S.role];
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart">${k[0].toUpperCase() + k.slice(1)} · ${esc(TIMEFRAMES[role[k]].label)}</button>`).join('');
@@ -415,8 +421,77 @@ export function mountChart(root) {
   /* ---------- events ---------- */
   function setDrawing(v) { drawing = v; $('draw').setAttribute('aria-pressed', v); $('box').classList.toggle('drawing', v); $('hint').textContent = v ? 'Click the price chart where you want the level. Press Esc to cancel.' : ''; }
   const go = (keep) => { save(); buildControls(); render(keep); };
-  on($('sym'), 'change', e => { S.sym = e.target.value; if (S.cmp === S.sym) S.cmp = ''; location.hash = S.sym; go(); });
-  on($('cmp'), 'change', e => { S.cmp = e.target.value; go(true); });
+  /** Opens a ticker after checking that it has prices; returns false if it has none. */
+  async function openSym(sym) {
+    sym = String(sym || '').trim().toUpperCase();
+    if (!sym || sym === S.sym) { buildControls(); return true; }
+    if (!imported[sym] && !TICKER.test(sym)) { $('hint').textContent = `"${sym}" is not a ticker symbol.`; buildControls(); return false; }
+    $('hint').textContent = `Loading ${sym}…`;
+    try { await load(sym); } catch (e) { if (!disposed) { $('hint').textContent = e.message; buildControls(); } return false; }
+    if (disposed) return false;
+    $('hint').textContent = '';
+    S.sym = sym; if (S.cmp === S.sym) S.cmp = '';
+    if (location.hash.slice(1) !== sym) history.replaceState(null, '', '#' + encodeURIComponent(sym));
+    go(); return true;
+  }
+  async function openCmp(sym) {
+    sym = String(sym || '').trim().toUpperCase();
+    if (sym === S.cmp) { buildControls(); return; }
+    if (sym) {
+      if (sym === S.sym) { $('hint').textContent = 'Pick a different ticker to compare with.'; buildControls(); return; }
+      if (!imported[sym] && !TICKER.test(sym)) { $('hint').textContent = `"${sym}" is not a ticker symbol.`; buildControls(); return; }
+      try { await load(sym); } catch (e) { if (!disposed) { $('hint').textContent = e.message; buildControls(); } return; }
+      if (disposed) return;
+      $('hint').textContent = '';
+    }
+    S.cmp = sym; go(true);
+  }
+
+  /** Type-ahead ticker box: searches as you type, arrow keys and Enter pick, Enter on plain text opens it. */
+  function combo(input, list, onPick) {
+    let items = [], active = -1, timer = 0, seq = 0;
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
+    const paint = () => {
+      list.innerHTML = items.map((m, i) => `<li id="${list.id}-${i}" role="option" aria-selected="${i === active}" data-i="${i}"><b>${esc(m.s)}</b><span>${esc(m.n)}</span><em>${esc(m.x || '')}</em></li>`).join('');
+      list.hidden = !items.length; input.setAttribute('aria-expanded', String(!!items.length));
+      if (active >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${active}`); else input.removeAttribute('aria-activedescendant');
+    };
+    async function search(q) {
+      const my = ++seq, Q = q.toUpperCase();
+      const own = Object.keys(imported).filter(k => k.startsWith(Q)).map(k => ({ s: k, n: 'Imported file', x: 'CSV' }));
+      let found = [];
+      try { const r = await fetch('/api/search?q=' + encodeURIComponent(q)); if (r.ok) found = await r.json(); } catch {}
+      if (my !== seq || disposed || document.activeElement !== input) return;
+      found.forEach(m => rememberName(m.s, m.n));
+      items = [...own, ...found.filter(m => !own.some(o => o.s === m.s))];
+      active = items.length && items[0].s === Q ? 0 : -1;
+      paint();
+    }
+    const pick = v => { seq++; clearTimeout(timer); close(); input.blur(); onPick(v); };
+    on(input, 'input', () => {
+      clearTimeout(timer); const q = input.value.trim();
+      if (!q) { seq++; items = []; close(); return; }
+      timer = setTimeout(() => search(q), 180);
+    });
+    on(input, 'keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!items.length) return; e.preventDefault();
+        const n = items.length + 1; // the extra slot is "nothing picked": Enter then opens what was typed
+        active = ((active + 1 + (e.key === 'ArrowDown' ? 1 : -1)) % n + n) % n - 1; paint();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        pick(active >= 0 ? items[active].s : input.value);
+      } else if (e.key === 'Escape') {
+        seq++; close(); input.blur();
+      }
+    });
+    on(list, 'mousedown', e => { e.preventDefault(); const li = e.target.closest('li'); if (li) pick(items[+li.dataset.i].s); });
+    on(input, 'focus', () => input.select());
+    on(input, 'blur', () => { seq++; clearTimeout(timer); close(); setTimeout(() => { if (!disposed && document.activeElement !== input) buildControls(); }, 0); });
+  }
+  combo($('sym'), $('symlist'), openSym);
+  combo($('cmp'), $('cmplist'), openCmp);
+  on($('cmpx'), 'click', () => openCmp(''));
   const setRole = id => { if (!roleById[id] || id === S.role) return; S.role = id; go(); };
   on($('roles'), 'click', e => { const r = e.target.closest('button')?.dataset.role; if (r) setRole(r); });
   on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
@@ -437,10 +512,10 @@ export function mountChart(root) {
   on($('csv'), 'change', async e => { const f = e.target.files[0]; if (!f) return;
     try { const rows = parseCSV(await f.text()); if (rows.length < 30) throw new Error('Found only ' + rows.length + ' usable rows');
       const key = f.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16) || 'IMPORT';
-      imported[key] = rows; S.sym = key; S.cmp = ''; go(); $('hint').textContent = `Imported ${rows.length} rows from ${f.name}.`;
+      imported[key] = rows; S.sym = key; S.cmp = ''; history.replaceState(null, '', '#' + encodeURIComponent(key)); go(); $('hint').textContent = `Imported ${rows.length} rows from ${f.name}.`;
     } catch (err) { $('hint').textContent = 'Could not read that file: ' + err.message; }
     e.target.value = ''; });
-  on(window, 'hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)).toUpperCase(); if (h && h !== S.sym && (index.some(x => x.s === h) || imported[h])) { S.sym = h; go(); } });
+  on(window, 'hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)).toUpperCase(); if (h && h !== S.sym) openSym(h); });
   const mo = new MutationObserver(() => chart && render(true)); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   cleanups.push(() => mo.disconnect());
   on(matchMedia('(prefers-color-scheme: dark)'), 'change', () => chart && render(true));
@@ -450,9 +525,10 @@ export function mountChart(root) {
     if (disposed) return;
     try { const r = await fetch('/api/prices/index'); if (!r.ok) throw new Error(); index = await r.json(); } catch { $('status').textContent = 'Could not load the ticker list.'; return; }
     const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
-    if (h && index.some(x => x.s === h)) S.sym = h;
-    if (!index.some(x => x.s === S.sym)) S.sym = index[0].s;
-    if (S.cmp && !index.some(x => x.s === S.cmp)) S.cmp = '';
+    if (h && TICKER.test(h)) S.sym = h;
+    if (!TICKER.test(S.sym)) S.sym = index[0].s;
+    try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
+    if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';
     if (disposed) return;
     buildControls(); render(); regimeRead();
   })();
