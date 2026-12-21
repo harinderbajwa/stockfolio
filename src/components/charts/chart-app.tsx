@@ -58,6 +58,7 @@ export function ChartApp({ features }: { features: ChartFeatures }) {
             <p className="hint" data-el="hint" />
           </div>
           <aside>
+            <div className="card"><h2>Chart read</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
             <div className="card"><h2>Indicators</h2><div className="ind" data-el="ind" /></div>
             <div className="card" hidden={!features.signals}><h2>Signals</h2><ul className="sig" data-el="sig" /></div>
             <div className="card"><h2>Returns</h2><div className="rets" data-el="rets" /></div>
