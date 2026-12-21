@@ -61,3 +61,30 @@
 .sf-charts .read summary { cursor: pointer; font-size: 14px; min-height: 32px; display: flex; align-items: center; }
 .sf-charts .read .note { margin: 8px 0 0; }
 .sf-charts .read .d { color: var(--mute); font-size: 13px; }
+
+/* Trading role bar, market regime line and trade signal card (time frame ladder). */
+.sf-charts .bar.roles .lab { font-size: 13px; color: var(--mute); }
+.sf-charts .regime { margin: 0 0 14px; font-size: 14px; color: var(--mute); }
+.sf-charts .regime.up { color: var(--up); }
+.sf-charts .regime.down { color: var(--down); }
+.sf-charts .ladder .stance { margin: 0 0 6px; font-size: 14px; }
+.sf-charts .ladder .stance b { display: block; font: 600 22px/1.2 var(--serif); }
+.sf-charts .ladder .stance.up b { color: var(--up); }
+.sf-charts .ladder .stance.down b { color: var(--down); }
+.sf-charts .ladder .sum { margin: 0 0 10px; font-size: 15px; }
+.sf-charts .ladder .plan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0 0 12px; }
+.sf-charts .ladder .plan dt { font-size: 12px; color: var(--mute); }
+.sf-charts .ladder .plan dd { margin: 0; font-weight: 600; }
+.sf-charts .ladder .rungs { list-style: none; padding: 0; margin: 0 0 10px; border-top: 1px solid var(--rule); }
+.sf-charts .ladder .rungs li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.sf-charts .ladder .rungs .k { width: 52px; color: var(--mute); }
+.sf-charts .ladder .d { color: var(--mute); font-size: 13px; }
+.sf-charts .ladder .pos { color: var(--up); }
+.sf-charts .ladder .neg { color: var(--down); }
+.sf-charts .ladder .why { margin: 10px 0; }
+.sf-charts .ladder .why li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; margin-bottom: 8px; }
+.sf-charts .ladder .why .bull .mk { color: var(--up); }
+.sf-charts .ladder .why .bear .mk { color: var(--down); }
+.sf-charts .ladder .rn { font-size: 12px; color: var(--mute); }
+.sf-charts .ladder .suggest { margin: 10px 0 0; }
+.sf-charts .ladder .note { margin: 8px 0 0; }

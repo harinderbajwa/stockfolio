@@ -21,10 +21,18 @@ export function ChartApp() {
           <h1 data-el="headline">Loading price history…</h1>
           <p className="sub" data-el="subline">Daily candles with trend, volatility and momentum indicators.</p>
           <div className="figs" data-el="figs" />
+          <p className="regime" data-el="regime" />
         </div>
       </section>
 
       <div className="wrap">
+        <div className="bar roles" role="toolbar" aria-label="Trading role">
+          <span className="lab">I trade as</span>
+          <div className="grp" data-el="roles" />
+          <span className="sep" />
+          <span className="lab">Chart</span>
+          <div className="grp" data-el="rungs" />
+        </div>
         <div className="bar" role="toolbar" aria-label="Chart controls">
           <div className="grp">
             <select data-el="sym" aria-label="Ticker" />
@@ -55,7 +63,8 @@ export function ChartApp() {
             <p className="hint" data-el="hint" />
           </div>
           <aside>
-            <div className="card"><h2>Chart read</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
+            <div className="card"><h2>Trade signal</h2><div className="ladder" data-el="ladder"><p className="empty">Reading the time frames…</p></div></div>
+            <div className="card"><h2>Chart read (daily)</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
             <div className="card"><h2>Indicators</h2><div className="ind" data-el="ind" /></div>
             <div className="card"><h2>Signals</h2><ul className="sig" data-el="sig" /></div>
             <div className="card"><h2>Returns</h2><div className="rets" data-el="rets" /></div>
@@ -66,7 +75,7 @@ export function ChartApp() {
 
       <footer>
         <div className="wrap">
-          <p>Daily prices from Yahoo Finance, a saved snapshot. Prices are split-adjusted, not dividend-adjusted. Not investment advice.</p>
+          <p>Daily prices from Yahoo Finance, a saved snapshot; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
           <p>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).
