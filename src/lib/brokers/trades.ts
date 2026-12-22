@@ -73,11 +73,13 @@ function size(s: string): number | null {
 
 /** Options: contracts, not shares. Shares bought or sold through one appear as their own Buy or Sell row. */
 const NOT_SHARES = new Set(["BTO", "STO", "BTC", "STC", "OEXP", "OASGN", "OEXER", "OEXCS", "OCA"]);
-/** Shares that arrive or leave without a trade: gifts, transfers between brokers, mergers, exchanges, spin-offs. */
-const MOVES = new Set(["REC", "ACATI", "ACATO", "MRGS", "SXCH", "SOFF"]);
+/** Shares that arrive or leave without a trade: gifts, transfers between brokers, spin-offs. Mergers and exchanges are read on their own. */
+const MOVES = new Set(["REC", "ACATI", "ACATO", "SOFF"]);
 const AUTO = /^(recurring|dividend reinvestment)$/im;
 /** "Cash Div: R/D 2026-02-09 P/D 2026-02-12 - 12.5 shares at 0.26": the record date and the shares held then. */
 const DIVIDEND = /R\/D (\d{4}-\d{2}-\d{2}).*? ([\d,.]+) shares/;
+
+const weekBefore = (d: string) => new Date(Date.parse(d) - 7 * 86_400_000).toISOString().slice(0, 10);
 
 /** Reads Robinhood's account activity report. Throws an Error with a message for the member. */
 export function parseReport(text: string): Report {
@@ -92,6 +94,7 @@ export function parseReport(text: string): Report {
   const out: Report = { trades: [], from: "", to: "", skipped: 0 };
   const reverse = new Map<string, number>(); // net change by day and stock
   const swaps = new Map<string, Trade[]>();
+  const cancelled: Trade[] = [];
   for (const r of rows.slice(1)) {
     const date = day(r[iDay] ?? "");
     if (!date) continue; // the note at the end of the file
@@ -117,16 +120,23 @@ export function parseReport(text: string): Report {
     } else if (code === "SPL" || code === "SPR") {
       add("split", leaving ? -shares : shares);
       if (code === "SPR") reverse.set(`${date} ${symbol}`, (reverse.get(`${date} ${symbol}`) ?? 0) + (leaving ? -shares : shares));
-    } else if (code === "SXCH") {
+    } else if (code === "SXCH" || code === "MRGS") {
       const key = `${date} ${symbol}`, t: Trade = { date, symbol, kind: leaving ? "out" : "in", shares: leaving ? -shares : shares, price: null };
       swaps.set(key, [...(swaps.get(key) ?? []), t]);
-    } else if (MOVES.has(code)) add(leaving ? "out" : "in", leaving ? -shares : shares);
+    } else if (code === "BCXL") cancelled.push({ date, symbol, kind: "other", shares, price: null });
+    else if (MOVES.has(code)) add(leaving ? "out" : "in", leaving ? -shares : shares);
     else add("other", shares); // kept, so the stock is marked as one to check
   }
   // Old shares exchanged for new ones of the same stock work like a split: what was paid carries over.
   for (const legs of swaps.values()) {
     const both = legs.some((t) => t.shares > 0) && legs.some((t) => t.shares < 0);
     out.trades.push(...legs.map((t) => (both ? { ...t, kind: "split" as const } : t)));
+  }
+  // A buy that was cancelled: take out the buy itself. Kept as unreadable when that buy is not found.
+  for (const c of cancelled) {
+    const since = weekBefore(c.date);
+    const i = out.trades.findIndex((t) => t.kind === "buy" && t.symbol === c.symbol && t.shares === c.shares && t.date >= since && t.date <= c.date);
+    if (i < 0) out.trades.push(c); else out.trades.splice(i, 1);
   }
   // A dividend can be for a day before the report starts, which it cannot be checked against.
   out.trades = out.trades.filter((t) => t.date >= out.from && t.date <= out.to);
@@ -143,6 +153,10 @@ export function parseReport(text: string): Report {
 export type Owned = { symbol: string; shares: number; paid: number | null };
 
 const DUST = 1e-6;
+/** Robinhood rounds the shares from a split or a merger to 4 decimals, so later sells can be off by that much. */
+const ROUNDED = 1e-4;
+
+const daysApart = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 
 /** Whether a split of held shares comes to a ratio companies use: 2 for 1, 3 for 2, 1 for 10 and so on. */
 function plainRatio(ratio: number): boolean {
@@ -169,16 +183,26 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } 
     let ok = !list.some((t) => t.kind === "other");
     const byDay = new Map<string, Trade[]>();
     for (const t of list) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
+    let dust = DUST; // how far off the shares can be from rounding alone
+    let part = { from: "", change: 0 }; // a split that is still missing rows
     const past: [string, number][] = []; // shares held at the end of each day
     for (const [d, today] of ok ? [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)) : []) {
       // Splits take effect before the market opens. A reverse split is two rows: old shares out, new ones in.
-      const change = today.filter((t) => t.kind === "split").reduce((s, t) => s + t.shares, 0);
+      let change = today.filter((t) => t.kind === "split").reduce((s, t) => s + t.shares, 0);
+      if (part.from && daysApart(part.from, d) > 5) { ok = false; break; }
       if (change) {
+        change += part.change;
         const before = held(), ratio = (before + change) / before;
-        // An odd ratio means there were more shares than the trades show.
-        if (!(before > DUST && ratio > 0 && plainRatio(ratio))) { ok = false; break; }
-        for (const l of lots) { l.shares *= ratio; if (l.price) l.price /= ratio; }
+        if (!(before > DUST && ratio > 0)) { ok = false; break; }
+        // An odd ratio means there were more shares than the trades show, or that the rest of the split
+        // comes a day or two later, which happens when some shares were bought just before it.
+        if (plainRatio(ratio)) {
+          for (const l of lots) { l.shares *= ratio; if (l.price) l.price /= ratio; }
+          dust = dust * Math.max(1, ratio) + ROUNDED;
+          part = { from: "", change: 0 };
+        } else part = { from: part.from || d, change };
       }
+      if (today.some((t) => t.kind === "in" || t.kind === "out")) dust += ROUNDED;
       // The file does not give times. Adding before removing gives the same result, as the oldest go first.
       for (const t of today) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price });
       let gone = -today.filter((t) => t.shares < 0 && t.kind !== "split").reduce((s, t) => s + t.shares, 0);
@@ -187,18 +211,18 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } 
         lots[0].shares -= n; gone -= n;
         if (lots[0].shares <= DUST) lots.shift();
       }
-      if (gone > DUST) { ok = false; break; }
+      if (gone > dust) { ok = false; break; }
       past.push([d, held()]);
       // A dividend on more shares than the trades add up to means earlier buys are missing. Trades take
       // a day or more to settle, so go by the most held in the week before.
-      const week = new Date(Date.parse(d) - 7 * 86_400_000).toISOString().slice(0, 10);
+      const week = weekBefore(d);
       const first = past.findLastIndex(([p]) => p < week); // what was held as that week began
       const most = Math.max(0, ...past.slice(Math.max(0, first)).map(([, n]) => n));
       if (today.some((t) => t.kind === "count" && t.shares > most + 0.001)) { ok = false; break; }
     }
-    if (!ok) { check.push(symbol); continue; }
+    if (!ok || part.from) { check.push(symbol); continue; }
     const shares = held();
-    if (shares <= DUST) continue;
+    if (shares <= dust) continue;
     const priced = lots.every((l) => l.price != null);
     owned.push({
       symbol,
