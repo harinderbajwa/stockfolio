@@ -15,9 +15,9 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 -- Keep the secret in Supabase Vault rather than in the job text.
-select vault.create_secret('YOUR-CRON-SECRET', 'stockfolio_cron_secret')
+select vault.create_secret('c14295a70d109e76987aad766a9ba29c0f8b31b5565093e03980f873404535d7', 'stockfolio_cron_secret')
 where not exists (select 1 from vault.secrets where name = 'stockfolio_cron_secret');
-select vault.update_secret(id, 'YOUR-CRON-SECRET') from vault.secrets where name = 'stockfolio_cron_secret';
+select vault.update_secret(id, 'c14295a70d109e76987aad766a9ba29c0f8b31b5565093e03980f873404535d7') from vault.secrets where name = 'stockfolio_cron_secret';
 
 -- Every minute, 13:00 to 01:00 UTC on weekdays (covers 9:30 to 20:00 New York time in winter
 -- and summer). The app itself skips work outside market hours, and reads a signal again only
@@ -27,7 +27,7 @@ select cron.schedule(
   '* 13-23,0 * * 1-5',
   $$
   select net.http_post(
-    url := 'https://YOUR-SITE/api/cron/alerts',
+    url := 'https://stockfolios.vercel.app/api/cron/alerts',
     headers := jsonb_build_object(
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'stockfolio_cron_secret'),
       'Content-Type', 'application/json'
