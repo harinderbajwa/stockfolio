@@ -21,7 +21,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 export function mountDecide(box, ctx) {
   const { esc, on } = ctx;
   const db = createClient();
-  const got = {}; // symbol -> { news, earnings, email }, or 'loading'
+  const got = {}; // symbol -> { news, earnings, email, prompt }, or 'loading'
   let x = null, open = '', scroll = false; // x: the stock and its figures; open: the symbol it is open for
   let picks = null, broken = '', busy = false, msg = '', draft = null, shown = '', disposed = false;
 
@@ -95,7 +95,7 @@ export function mountDecide(box, ctx) {
     if (msg) h += `<p class="wlmsg" role="alert">${esc(msg)}</p>`;
     return step(4, q, set ? `Your price: ${price2(mine.price)}` : `One idea: ${price2(x.idea.price)}, ${why}`, h,
       '<p>It is about how much you can accept losing. It is not a way to earn more: when we tested selling rules on past prices, none did better than simply holding.</p>'
-      + '<p>We check at least once each trading day, after the market closes. A sudden drop can go straight past your price.</p>');
+      + `<p>${g?.prompt ? 'While the market is open we check every minute, so the email goes out within a few minutes.' : 'We check once each trading day, after the market closes.'} A sudden drop can go straight past your price.</p>`);
   }
   const typed = () => draft == null ? x.idea.price : +draft.replace(/[$,\s]/g, '');
 
