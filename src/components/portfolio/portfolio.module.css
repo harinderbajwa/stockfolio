@@ -36,12 +36,16 @@
 .tile em i { color: var(--tone); }
 .rest { background: var(--bg); align-items: center; justify-content: center; }
 .rest b { font-size: 13px; white-space: nowrap; }
-.tip { position: absolute; z-index: 5; width: max-content; max-width: 220px; transform: translateX(-50%); padding: 8px 10px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; pointer-events: none; }
+.tip { position: absolute; z-index: 5; width: max-content; max-width: 260px; transform: translateX(-50%); padding: 8px 10px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; pointer-events: none; }
+
+.means { margin-top: 4px; opacity: .85; }
 
 /* needs a look */
 .cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .cards + button { margin-top: 10px; }
-.cards a { display: flex; align-items: center; gap: 12px; min-height: 64px; height: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.35; }
+.cards li, .rows li { position: relative; }
+.cards :global(.ask) { top: 50%; right: 6px; margin-top: -22px; }
+.cards a { display: flex; align-items: center; gap: 12px; min-height: 64px; height: 100%; padding: 10px 48px 10px 14px; border-radius: 10px; border: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.35; }
 .cards a:hover { background: var(--panel); }
 .cards i { font-weight: 700; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--bg); background: var(--tone); }
 .cards b { display: block; }
@@ -52,7 +56,7 @@
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows + button { margin-top: 12px; }
 .rows li { border-top: 1px solid var(--rule); }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 190px 200px 110px 160px; align-items: center; gap: 4px 24px; padding: 12px 8px; color: var(--ink); text-decoration: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 170px 200px 110px 192px; align-items: center; gap: 4px 24px; padding: 12px 8px; color: var(--ink); text-decoration: none; }
 .row:hover { background: var(--panel); }
 .row small { display: block; font-size: 13px; color: var(--mute); }
 .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -67,6 +71,9 @@
 .meter { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--slate) 18%, var(--bg)); }
 .meter i { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--slate); }
 .pill { justify-self: end; padding: 5px 12px; border-radius: 99px; font-size: 14px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tone, var(--mute)) 16%, var(--bg)); }
+.pill { margin-right: 36px; }
+.rows :global(.ask) { top: 50%; right: 0; margin-top: -22px; }
+.rows :global(.tipbox) { left: auto; top: calc(50% + 24px); }
 .pill i { color: var(--tone); }
 
 /* already sold */
@@ -90,6 +97,8 @@
   .worth { grid-column: 2; grid-row: 1; }
   .gain { grid-column: 3; grid-row: 1; }
   .pill { grid-column: 2 / 4; grid-row: 2; }
+  .rows :global(.ask) { top: auto; bottom: 6px; margin: 0; }
+  .rows :global(.tipbox) { top: calc(100% - 4px); }
 }
 @media (max-width: 600px) {
   .page .summary { margin-inline: -8px; padding: 14px 12px; }

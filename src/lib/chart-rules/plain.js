@@ -142,3 +142,38 @@ export function plainMarket(r) {
 
 /** Holding times as people say them, by role id. */
 export const HOLD = { day: 'Within a day', short: 'Days to weeks', medium: '1 to 6 months', long: '6 months or more' };
+
+const NOT_SELL = 'Check if your reasons for owning it still hold. The warning is not a reason to sell by itself.';
+const WAIT = 'Nothing for now. If you want to buy it, look again in a few days.';
+// The title of a signal -> [what it means, what you can do], for someone new to investing.
+const EXPLAIN = {
+  // for owners (position.js)
+  'Warning: the rise has broken': ['The price was climbing in steps: up, a small dip, then higher again. Now it has dropped below its last dip, so the climb may be over.', NOT_SELL],
+  'Warning: new low': ['The price kept going up and down between two levels. Now it has dropped below the bottom one, where buyers used to step in.', NOT_SELL],
+  'Warning: falling trend': ['The price is going down in steps: each bounce stops lower than the last one. It has just started another step down.', NOT_SELL],
+  'Falling overall': ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.'],
+  'Consider taking some profit': ['The price is still climbing, but it is close to a level where it has turned back before.', 'If you are ahead, you could sell a part to keep some of the gain. There is no need to sell it all.'],
+  'Hold, do not add': ['The price is moving sideways, so the chart does not show where it goes next.', 'Keep what you have. Wait for a clear direction before buying more.'],
+  'Hold': ['The price is climbing overall, but right now is not a good moment to buy more.', 'Keep what you have. Nothing else to do for now.'],
+  'Hold, or add more': ['The price is climbing overall, and after a pause it has started to go up again.', 'Keep what you have. If you planned to buy more, the chart supports it, but it can still fall.'],
+  // for everyone else
+  'Good time to buy': ['The price is climbing overall, and after a pause it has started to go up again.', 'If you planned to buy, the chart supports it. It can still fall, so only use money you can leave in.'],
+  'Buy signal': ['The price is climbing overall, and after a pause it has started to go up again.', 'If you planned to buy, the chart supports it. It can still fall, so only use money you can leave in.'],
+  'Skip this one': ['The price has started to move, but there is little to gain compared with what you could lose.', WAIT],
+  'Wait, it is close': ['The price is climbing overall and has dipped to a good level, but it has not turned back up yet.', 'Wait until it starts to rise again before you buy.'],
+  'Wait for a lower price': ['The price is climbing overall, but it has run up a lot. Prices often dip before they go on.', 'Wait for a dip instead of buying at a high price.'],
+  'Wait, do not buy yet': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
+  'Avoid for now': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
+  'Stay out for now': ['The price is moving sideways, so the chart does not show where it goes next.', WAIT],
+  'Not enough history': ['We need more past prices to judge this stock for the holding time you picked.', 'Try a shorter holding time, or look again later.'],
+};
+
+/**
+ * A signal explained for someone new to investing, shown when they point at it or tap the question mark.
+ * @param {string} title
+ * @returns {{ means: string, todo: string } | null}
+ */
+export function explainSignal(title) {
+  const e = Object.hasOwn(EXPLAIN, title) ? EXPLAIN[title] : null;
+  return e && { means: e[0], todo: e[1] };
+}
