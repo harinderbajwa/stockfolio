@@ -31,11 +31,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
 async function Robinhood({ user, returned }: { user: CurrentUser; returned?: string }) {
   const db = await createClient();
   const day = (first: boolean) => db.from("imported_trades").select("traded_on").order("traded_on", { ascending: first }).limit(1);
-  const [links, owned, trades, latest] = await Promise.all([
+  const [links, owned, trades, latest, held, typed] = await Promise.all([
     db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error"),
     db.from("broker_holdings").select("method, symbol").limit(1000),
     day(true), // also shows whether uploads are set up
     day(false),
+    db.from("broker_holdings").select("account_id, symbol, shares, paid, estimated").eq("method", "csv").order("symbol").limit(1000),
+    db.from("broker_averages").select("account_id, symbol").eq("method", "csv").limit(1000),
   ]);
   const admin = user.role === "admin";
   if (links.error) {
@@ -52,11 +54,17 @@ async function Robinhood({ user, returned }: { user: CurrentUser; returned?: str
     );
   }
   const count = (m: string) => new Set((owned.data ?? []).filter((h) => h.method === m).map((h) => h.symbol)).size;
+  const entered = new Set((typed.data ?? []).map((a) => `${a.account_id} ${a.symbol}`));
+  // Stocks sold in part: only Robinhood knows which shares went, so ask for its average.
+  const averages = typed.error ? [] : (held.data ?? []).filter((h) => h.estimated || entered.has(`${h.account_id} ${h.symbol}`))
+    .map((h) => ({ account: h.account_id as string, symbol: h.symbol as string, shares: Number(h.shares), paid: h.paid == null ? null : Number(h.paid), estimated: h.estimated as boolean }));
   return (
     <RobinhoodConnections
       connections={links.data as Connection[]}
       stocks={{ snaptrade: count("snaptrade"), helper: count("helper"), csv: count("csv") }}
       span={trades.data?.[0] && latest.data?.[0] ? { from: trades.data[0].traded_on, to: latest.data[0].traded_on } : undefined}
+      averages={averages}
+      averagesNote={admin && typed.error ? "To correct average costs, run the broker averages migration in Supabase." : undefined}
       offer={{
         snaptrade: snaptradeConfigured() ? "ready" : admin ? "Not set up yet: add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in Vercel." : "Not available yet.",
         csv: !trades.error ? "ready" : admin ? "Not set up yet: run the broker transactions migration in Supabase." : "Not available yet.",

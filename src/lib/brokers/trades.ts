@@ -150,9 +150,12 @@ export function parseReport(text: string): Report {
   return out;
 }
 
-export type Owned = { symbol: string; shares: number; paid: number | null; /** day the oldest of these shares arrived */ since: string };
+export type Owned = { symbol: string; shares: number; paid: number | null; /** day the oldest of these shares arrived */ since: string; /** true when `paid` depends on which shares were sold */ estimated: boolean };
 /** What was sold of one stock on one day. `cost` is what those shares were bought for; null when not known. */
 export type Sale = { symbol: string; date: string; proceeds: number | null; cost: number | null };
+
+/** The average cost Robinhood showed for the shares held at the end of a day, typed in by the member. */
+export type Average = { symbol: string; on: string; shares: number; paid: number };
 
 const DUST = 1e-6;
 /** Robinhood rounds the shares from a split or a merger to 4 decimals, so later sells can be off by that much. */
@@ -168,11 +171,13 @@ function plainRatio(ratio: number): boolean {
 
 /**
  * What is left after a list of trades in one account: shares, and the average price paid for
- * them. The oldest shares are sold first, which is Robinhood's default. The price is null when
- * some of the shares left came without one. `check` lists stocks that do not add up, usually
+ * them. The oldest shares are sold first, which is Robinhood's default, but people can pick others
+ * and the report does not say so: after a sale of only part of a stock the price is an estimate,
+ * until an average from Robinhood settles it. That also corrects what the shares sold so far had cost.
+ * The price is null when some of the shares left came without one. `check` lists stocks that do not add up, usually
  * because the report starts after the first buy, or that had an event we cannot read; those are left out of `owned` and `sales`.
  */
-export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; check: string[] } {
+export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: Owned[]; sales: Sale[]; check: string[] } {
   const bySymbol = new Map<string, Trade[]>();
   for (const t of trades) {
     const list = bySymbol.get(t.symbol);
@@ -189,7 +194,21 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; che
     let dust = DUST; // how far off the shares can be from rounding alone
     let part = { from: "", change: 0 }; // a split that is still missing rows
     const past: [string, number][] = []; // shares held at the end of each day
+    let estimated = false;
+    let average = averages.find((a) => a.symbol === symbol);
+    const settle = () => {
+      const a = average!, shares = held();
+      average = undefined;
+      // Trades added or changed since then: the average was for something else.
+      if (Math.abs(shares - a.shares) > 0.001) return;
+      const last = sold.at(-1), before = lots.some((l) => l.price == null) ? null : lots.reduce((s, l) => s + l.shares * l.price!, 0);
+      // Every share bought is either still held or was sold, so what one side gains in cost the other loses.
+      if (last?.cost != null && before != null) last.cost += before - shares * a.paid;
+      for (const l of lots) l.price = a.paid;
+      estimated = false;
+    };
     for (const [d, today] of ok ? [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)) : []) {
+      if (average && d > average.on) settle();
       // Splits take effect before the market opens. A reverse split is two rows: old shares out, new ones in.
       let change = today.filter((t) => t.kind === "split").reduce((s, t) => s + t.shares, 0);
       if (part.from && daysApart(part.from, d) > 5) { ok = false; break; }
@@ -206,8 +225,8 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; che
         } else part = { from: part.from || d, change };
       }
       if (today.some((t) => t.kind === "in" || t.kind === "out")) dust += ROUNDED;
-      // The file does not give times. Adding before removing gives the same result, as the oldest go first.
-      for (const t of today) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price, from: d });
+      // The file does not give times, but lists the newest first. Adding before removing gives the same result, as the oldest go first.
+      for (const t of today.toReversed()) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price, from: d });
       let gone = -today.filter((t) => t.shares < 0 && t.kind !== "split").reduce((s, t) => s + t.shares, 0);
       const sells = today.filter((t) => t.kind === "sell");
       let toSell = -sells.reduce((s, t) => s + t.shares, 0), cost: number | null = 0;
@@ -219,6 +238,8 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; che
       }
       if (gone > dust) { ok = false; break; }
       if (sells.length) sold.push({ symbol, date: d, cost, proceeds: sells.some((t) => t.price == null) ? null : sells.reduce((s, t) => s - t.shares * t.price!, 0) });
+      if (held() <= dust) estimated = false;
+      else if (sells.length || today.some((t) => t.kind === "out")) estimated = true;
       past.push([d, held()]);
       // A dividend on more shares than the trades add up to means earlier buys are missing. Trades take
       // a day or more to settle, so go by the most held in the week before.
@@ -228,6 +249,7 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; che
       if (today.some((t) => t.kind === "count" && t.shares > most + 0.001)) { ok = false; break; }
     }
     if (!ok || part.from) { check.push(symbol); continue; }
+    if (average) settle();
     sales.push(...sold);
     const shares = held();
     if (shares <= dust) continue;
@@ -237,6 +259,7 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; che
       shares: Number(shares.toFixed(6)),
       paid: priced ? Number((lots.reduce((s, l) => s + l.shares * l.price!, 0) / shares).toFixed(6)) : null,
       since: lots[0].from,
+      estimated: estimated || !priced,
     });
   }
   return { owned, sales, check };

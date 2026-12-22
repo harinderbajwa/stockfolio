@@ -68,9 +68,9 @@ function useSignals(symbols: string, role: RoleId) {
   return { signals: got.key === key ? got.signals : {}, retry: () => setTries((n) => n + 1) };
 }
 
-type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null };
+type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null; /** how many average prices are estimates */ estimated: number };
 
-export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
+export function Portfolio({ user, holdFor, holdings, failed, problem, estimated }: Props) {
   const router = useRouter();
   const plan = useHoldPlan(user, holdFor);
   const [quotes, setQuotes] = useState<Record<string, Quote> | null>(null);
@@ -123,6 +123,11 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
             {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (
               <p className={styles.fine}>
                 {[totals.unpriced && `${count(totals.unpriced)} not counted: no share count or price`, totals.unpaid && `${count(totals.unpaid)} not in the gain: price paid not known`].filter(Boolean).join(". ")}.
+              </p>
+            )}
+            {estimated > 0 && (
+              <p className={styles.fine}>
+                The price paid is an estimate for {count(estimated)} you sold part of. <Link href="/account#averages">Enter the average Robinhood shows</Link>
               </p>
             )}
           </section>
@@ -333,7 +338,7 @@ function Sold({ sold }: { sold: History["sold"] }) {
         ))}
       </ul>
       {sold.length > FEW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${sold.length}`}</button>}
-      <p className={styles.fine}>From your Robinhood report, counting the oldest shares as sold first. Without dividends or fees.</p>
+      <p className={styles.fine}>From your Robinhood report, counting the oldest shares as sold first unless you entered Robinhood&apos;s average cost. Without dividends or fees.</p>
     </details>
   );
 }

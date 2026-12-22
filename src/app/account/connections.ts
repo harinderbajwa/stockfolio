@@ -6,7 +6,7 @@ import { siteUrl } from "@/lib/env";
 import { createPairingCode, helperAllowed } from "@/lib/brokers/helper";
 import { EVERY } from "@/lib/brokers/holdings";
 import { describe, removeSnaptrade, snaptradeConfigured, snaptradeLink, syncSnaptrade } from "@/lib/brokers/snaptrade";
-import { goByRemaining, recount, saveReport } from "@/lib/brokers/csv";
+import { goByRemaining, recount, saveAverages, saveReport, type AverageEntry } from "@/lib/brokers/csv";
 import { ACCOUNTS, checkRows } from "@/lib/brokers/trades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -93,6 +93,24 @@ export async function uploadTrades(account: string, from: string, to: string, tr
     return { error: "Your trades could not be saved. Try again in a minute." };
   } finally {
     if (last) revalidatePath("/account");
+  }
+}
+
+/** Saves the average costs the member copied from Robinhood, for stocks where the report cannot tell. */
+export async function enterAverages(entries: AverageEntry[]): Promise<Result> {
+  const user = await requireUser("/account");
+  const good = Array.isArray(entries) && entries.length > 0 && entries.length <= 500 && entries.every((e) =>
+    Object.hasOwn(ACCOUNTS, e?.account) && typeof e.symbol === "string" && /^[A-Z][A-Z0-9.-]{0,15}$/.test(e.symbol)
+    && (e.paid === null || (typeof e.paid === "number" && e.paid > 0 && e.paid < 1e7)));
+  if (!good) return { error: FAILED };
+  try {
+    await saveAverages(user.id, entries);
+    return {};
+  } catch (e) {
+    console.error(describe(e));
+    return { error: "The averages could not be saved. Try again in a minute." };
+  } finally {
+    revalidatePath("/account");
   }
 }
 
