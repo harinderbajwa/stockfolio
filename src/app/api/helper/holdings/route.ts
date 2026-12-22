@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { goByRemaining } from "@/lib/brokers/csv";
 import { helperUser } from "@/lib/brokers/helper";
 import { isStale, parseImport } from "@/lib/brokers/holdings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -53,6 +54,6 @@ export async function DELETE(req: Request) {
   const db = createAdminClient();
   const { error } = await db.from("broker_connections").delete().eq("user_id", user).eq("method", "helper");
   if (error) return NextResponse.json({ error: "Could not disconnect." }, { status: 500 });
-  await db.rpc("use_broker_connection", { p_user: user, p_method: "snaptrade" });
+  await goByRemaining(user, db);
   return NextResponse.json({ ok: true });
 }

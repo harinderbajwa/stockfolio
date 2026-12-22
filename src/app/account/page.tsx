@@ -30,9 +30,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
 
 async function Robinhood({ user, returned }: { user: CurrentUser; returned?: string }) {
   const db = await createClient();
-  const [links, owned] = await Promise.all([
+  const day = (first: boolean) => db.from("imported_trades").select("traded_on").order("traded_on", { ascending: first }).limit(1);
+  const [links, owned, trades, latest] = await Promise.all([
     db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error"),
     db.from("broker_holdings").select("method, symbol").limit(1000),
+    day(true), // also shows whether uploads are set up
+    day(false),
   ]);
   const admin = user.role === "admin";
   if (links.error) {
@@ -52,9 +55,11 @@ async function Robinhood({ user, returned }: { user: CurrentUser; returned?: str
   return (
     <RobinhoodConnections
       connections={links.data as Connection[]}
-      stocks={{ snaptrade: count("snaptrade"), helper: count("helper") }}
+      stocks={{ snaptrade: count("snaptrade"), helper: count("helper"), csv: count("csv") }}
+      span={trades.data?.[0] && latest.data?.[0] ? { from: trades.data[0].traded_on, to: latest.data[0].traded_on } : undefined}
       offer={{
         snaptrade: snaptradeConfigured() ? "ready" : admin ? "Not set up yet: add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in Vercel." : "Not available yet.",
+        csv: !trades.error ? "ready" : admin ? "Not set up yet: run the broker transactions migration in Supabase." : "Not available yet.",
         helper: helperAllowed(user) ? "ready" : "Not available yet.",
       }}
       helperNote={admin && process.env.ROBINHOOD_HELPER_FOR_MEMBERS !== "true" ? "Only you, the admin, can see this option for now." : undefined}

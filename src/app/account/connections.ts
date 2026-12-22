@@ -6,16 +6,18 @@ import { siteUrl } from "@/lib/env";
 import { createPairingCode, helperAllowed } from "@/lib/brokers/helper";
 import { EVERY } from "@/lib/brokers/holdings";
 import { describe, removeSnaptrade, snaptradeConfigured, snaptradeLink, syncSnaptrade } from "@/lib/brokers/snaptrade";
+import { goByRemaining, recount, saveReport } from "@/lib/brokers/csv";
+import { ACCOUNTS, checkRows } from "@/lib/brokers/trades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // What the Robinhood section of the account page can do. Every change is for the signed-in
 // member only: their id comes from the session, never from the form.
 
-export type Method = "snaptrade" | "helper";
+export type Method = "snaptrade" | "helper" | "csv";
 export type Result = { error?: string; url?: string; command?: string; waiting?: boolean };
 
 const FAILED = "That did not work. Try again in a minute.";
-const isMethod = (m: unknown): m is Method => m === "snaptrade" || m === "helper";
+const isMethod = (m: unknown): m is Method => m === "snaptrade" || m === "helper" || m === "csv";
 
 /** The address of the sign-in page that connects Robinhood through SnapTrade. */
 export async function connectSnaptrade(): Promise<Result> {
@@ -51,6 +53,10 @@ export async function updateNow(method: Method): Promise<Result> {
       const r = await syncSnaptrade(user.id);
       return { waiting: r === "waiting" };
     }
+    if (method === "csv") {
+      await recount(user.id);
+      return {};
+    }
     const { error } = await createAdminClient().from("broker_connections")
       .update({ sync_requested_at: new Date().toISOString() }).eq("user_id", user.id).eq("method", method);
     return error ? { error: FAILED } : {};
@@ -74,6 +80,22 @@ export async function saveSettings(method: Method, form: FormData): Promise<Resu
   return updateNow(method);
 }
 
+/** Saves the trades the browser read from Robinhood's report. A long report comes in parts; the holdings are worked out after the last. */
+export async function uploadTrades(account: string, from: string, to: string, trades: unknown, last: boolean): Promise<Result> {
+  const user = await requireUser("/account");
+  const rows = checkRows(trades), isDay = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!rows || !Object.hasOwn(ACCOUNTS, account) || !isDay(from) || !isDay(to) || rows.some((r) => r[0] < from || r[0] > to)) return { error: FAILED };
+  try {
+    await saveReport(user.id, account, from, to, rows, last === true);
+    return {};
+  } catch (e) {
+    console.error(describe(e));
+    return { error: "Your trades could not be saved. Try again in a minute." };
+  } finally {
+    if (last) revalidatePath("/account");
+  }
+}
+
 export async function makeActive(method: Method): Promise<Result> {
   const user = await requireUser("/account");
   if (!isMethod(method)) return { error: FAILED };
@@ -94,9 +116,7 @@ export async function disconnect(method: Method): Promise<Result> {
   const db = createAdminClient();
   const { error } = await db.from("broker_connections").delete().eq("user_id", user.id).eq("method", method);
   if (!error) {
-    // If the other one is still connected, go by that.
-    const { data } = await db.from("broker_connections").select("active").eq("user_id", user.id).neq("status", "waiting").maybeSingle();
-    if (data && !data.active) await db.rpc("use_broker_connection", { p_user: user.id, p_method: method === "helper" ? "snaptrade" : "helper" });
+    await goByRemaining(user.id, db);
   }
   revalidatePath("/account");
   return error ? { error: FAILED } : {};

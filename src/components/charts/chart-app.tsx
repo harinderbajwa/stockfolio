@@ -93,6 +93,7 @@ export function ChartApp() {
             <div className="below">
               <div className="card facts"><h2>Key numbers</h2><div data-el="facts" /></div>
               <div className="card"><h2>How it has done</h2><div className="rets" data-el="rets" /></div>
+              <div className="card trades" data-el="trades" hidden />
               <div className="card">
                 <h2>Your price lines</h2>
                 <ul className="levels" data-el="levels" />
