@@ -63,5 +63,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .notice.error { border-left: 3px solid var(--down); }
 .notice.ok { border-left: 3px solid var(--up); }
 .card { background: var(--panel); padding: 16px; }
-@media (max-width: 600px) { .topbar .who { display: none; } .topbar nav { margin-left: 0; } .topbar .wrap { padding-block: 8px; gap: 8px; } }
+@media (max-width: 600px) { .topbar .who { display: none; } .topbar nav { margin-left: 0; } .topbar .wrap { padding-block: 8px; gap: 8px; } .topbar nav { gap: 2px; } .topbar nav a { padding: 8px 7px; font-size: 14px; } .topbar form button { padding: 0 7px; border: 0; font-size: 14px; } .themes .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 @media (max-width: 600px) { .themepanel { position: fixed; left: 16px; right: 16px; top: 64px; width: auto; } }
+
+/* "I plan to hold for", on the charts and portfolio pages */
+.holdpick { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: 44px; font-size: 15px; }
+.holdpick .lab { color: var(--mute); }
+.holdpick button { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.holdpick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.holdpick .link { border: 0; background: none; padding: 0 6px; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; }
+.holdpick .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.holdpick .away { font-size: 14px; color: var(--mute); }
+@media (max-width: 600px) { .holdpick .opts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } }

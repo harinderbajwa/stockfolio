@@ -15,6 +15,7 @@ export async function SiteHeader({ theme }: { theme: string }) {
           <ThemePicker initial={theme} />
           {user ? (
             <>
+              <Link href="/portfolio">Portfolio</Link>
               <Link href="/charts">Charts</Link>
               {user.role === "admin" && <Link href="/admin">Admin</Link>}
               <Link href="/account">Account</Link>

@@ -1,0 +1,342 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import { shareWords, signalWords } from "@/lib/chart-rules/position";
+import type { RoleId } from "@/lib/hold";
+import { heldFor, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
+import styles from "./portfolio.module.css";
+
+// Everything the member owns on one page: the summary, what needs a look, and each stock
+// with its signal. Every stock opens its chart. The signals come from /api/portfolio/signals.
+
+const usd = (v: number, digits = Math.abs(v) >= 1000 ? 0 : 2) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+const change = (v: number) => `${v < 0 ? "−" : "+"}${usd(Math.abs(v))}`;
+const pct = (v: number) => `${v < 0 ? "−" : "+"}${(Math.abs(v) * 100).toFixed(1)}%`;
+const partOf = (v: number) => (v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`);
+const arrow = (v: number) => (v < 0 ? "▼" : "▲");
+const side = (v: number) => (v < 0 ? "neg" : "pos");
+const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
+/** Symbols that every device can draw, also when small. */
+const icon = (s: StockSignal) => (s.key === "trim" ? "$" : s.icon);
+
+/** The colors on the map, in words. */
+const GROUPS: { tone: Tone; icon: string; name: string }[] = [
+  { tone: "up", icon: "▲", name: "Going up" },
+  { tone: "wait", icon: "◷", name: "Watch" },
+  { tone: "down", icon: "▼", name: "Falling" },
+  { tone: "off", icon: "?", name: "No signal" },
+];
+const SORTS = { worth: "Biggest first", signal: "Warnings first", gain: "Best gain first", loss: "Biggest loss first" };
+type Sort = keyof typeof SORTS;
+const URGENT = ["warn", "lean", "trim", "none", "hold", "add"];
+
+const BATCH = 8, AT_ONCE = 3, FEW = 12;
+type Signals = Record<string, StockSignal | "failed">;
+
+/** Reads signals a few stocks at a time, biggest first, and shows them as they arrive. */
+function useSignals(symbols: string, role: RoleId) {
+  const [got, setGot] = useState<{ key: string; signals: Signals }>({ key: "", signals: {} });
+  const [tries, setTries] = useState(0);
+  const key = `${role}:${symbols}:${tries}`;
+  useEffect(() => {
+    const list = symbols ? symbols.split(",") : [], stop = new AbortController();
+    let next = 0;
+    async function worker() {
+      while (next < list.length && !stop.signal.aborted) {
+        const part = list.slice(next, (next += BATCH));
+        let found: StockSignal[] = [];
+        try {
+          const r = await fetch(`/api/portfolio/signals?role=${role}&s=${part.map(encodeURIComponent).join(",")}`, { signal: stop.signal });
+          if (r.ok) found = await r.json();
+        } catch { /* shown as not checked */ }
+        if (stop.signal.aborted) return;
+        const add: Signals = Object.fromEntries(part.map((s) => [s, found.find((x) => x.s === s) ?? "failed"]));
+        setGot((g) => ({ key, signals: { ...(g.key === key ? g.signals : {}), ...add } }));
+      }
+    }
+    for (let i = 0; i < AT_ONCE; i++) worker();
+    return () => stop.abort();
+  }, [key, symbols, role]);
+  return { signals: got.key === key ? got.signals : {}, retry: () => setTries((n) => n + 1) };
+}
+
+type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null };
+
+export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
+  const router = useRouter();
+  const plan = useHoldPlan(user, holdFor);
+  const [quotes, setQuotes] = useState<Record<string, Quote> | null>(null);
+  const [past, setPast] = useState<History>({ since: {}, sold: [] });
+  const symbols = useMemo(
+    () => holdings.toSorted((a, b) => (b.shares ?? 0) * (b.paid ?? 0) - (a.shares ?? 0) * (a.paid ?? 0)).map((h) => h.s).join(),
+    [holdings],
+  );
+  const { signals, retry } = useSignals(symbols, plan.role);
+
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      const list = symbols ? symbols.split(",") : [], out: Record<string, Quote> = {};
+      for (let i = 0; i < list.length; i += 100) {
+        try {
+          const r = await fetch(`/api/quotes?s=${list.slice(i, i + 100).map(encodeURIComponent).join(",")}`);
+          if (r.ok) for (const q of await r.json()) out[q.s] = q;
+        } catch { /* those stocks show no price */ }
+      }
+      if (!gone) setQuotes(out);
+    })();
+    return () => { gone = true; };
+  }, [symbols]);
+
+  useEffect(() => {
+    let gone = false;
+    fetch("/api/portfolio/history").then((r) => (r.ok ? r.json() : null)).then((h) => { if (h && !gone) setPast(h); }).catch(() => {});
+    // Bring a SnapTrade connection up to date if it is due, then show what changed.
+    fetch("/api/connections/sync", { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (r?.updated && !gone) router.refresh(); }).catch(() => {});
+    return () => { gone = true; };
+  }, [router]);
+
+  const { lines, totals } = useMemo(() => sumUp(holdings, quotes ?? {}), [holdings, quotes]);
+  const signal = (s: string) => { const x = signals[s]; return x === "failed" ? undefined : x; };
+  const missed = Object.values(signals).filter((x) => x === "failed").length;
+
+  if (failed) return <main className="wrap"><h1>Your portfolio</h1><p className="notice error" role="alert">Could not load your stocks. Reload the page to try again.</p></main>;
+
+  return (
+    <main className={`wrap ${styles.page}`}>
+      <div className={styles.top}>
+        <h1>Your portfolio</h1>
+        {holdings.length > 0 && <HoldPicker plan={plan} />}
+      </div>
+      {problem && <p className="notice">{problem} <Link href="/account#robinhood">Fix it</Link></p>}
+
+      {holdings.length === 0 ? <Empty /> : (
+        <>
+          <section className={styles.summary} aria-labelledby="summary">
+            <h2 id="summary" className="sr-only">Summary</h2>
+            <div className={styles.figures}>
+              <p className={styles.hero}><span>Worth today</span><b>{!quotes ? "…" : totals.worth ? usd(totals.worth, 0) : "–"}</b></p>
+              <Figure label="Since you bought" value={totals.gain} part={totals.gainPct} />
+              <Figure label="Latest trading day" value={totals.day} part={totals.dayPct} />
+            </div>
+            {quotes && totals.worth > 0 && <StockMap lines={lines} signal={signal} />}
+            {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (
+              <p className={styles.fine}>
+                {[totals.unpriced && `${count(totals.unpriced)} not counted: no share count or price`, totals.unpaid && `${count(totals.unpaid)} not in the gain: price paid not known`].filter(Boolean).join(". ")}.
+              </p>
+            )}
+          </section>
+
+          <Look lines={lines} signal={signal} />
+          {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
+          <Stocks lines={lines} signals={signals} quoted={!!quotes} since={past.since} />
+          {past.sold.length > 0 && <Sold sold={past.sold} />}
+          <p className={styles.fine}>
+            Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices may be delayed.
+            Signals are based on price patterns only. Not financial advice.
+          </p>
+        </>
+      )}
+    </main>
+  );
+}
+
+const count = (n: number) => `${n} ${n === 1 ? "stock" : "stocks"}`;
+
+function Empty() {
+  return (
+    <div className={`card ${styles.empty}`}>
+      <p>Add what you own to see it all here, with a signal for each stock.</p>
+      <p><Link href="/account#robinhood" className="btn primary">Bring in from Robinhood</Link> <Link href="/charts" className="btn">Type in a stock on Charts</Link></p>
+    </div>
+  );
+}
+
+function Figure({ label, value, part }: { label: string; value: number | null; part: number | null }) {
+  if (value == null || part == null) return null;
+  return <p className={styles.figure}><span>{label}</span><b className={side(value)}><i aria-hidden="true">{arrow(value)}</i> {change(value)}</b><small className={side(value)}>{pct(part)}</small></p>;
+}
+
+type Signal = (s: string) => StockSignal | undefined;
+
+/** Every stock as a tile: the size is how much money is in it, the color its signal. */
+function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    ro.observe(box.current!);
+    return () => ro.disconnect();
+  }, []);
+
+  const height = width < 560 ? 300 : 280;
+  const priced = lines.filter((l) => l.worth != null).sort((a, b) => b.worth! - a.worth!);
+  // Tiles too small to read are put together in one.
+  const shown = priced.filter((l, i) => i < (width < 560 ? 12 : 24) && l.part! * width * height >= 1500);
+  const small = priced.length - shown.length > 1 ? priced.slice(shown.length) : [];
+  const big = small.length ? shown : priced;
+  const tiles = treemap<Line | null>(
+    [...big.map((l) => ({ item: l, value: l.worth! })), ...(small.length ? [{ item: null, value: small.reduce((t, l) => t + l.worth!, 0) }] : [])],
+    width, height,
+  );
+  const tip = tiles.find((t) => t.item && t.item.s === over), at = tip?.item;
+  const groups = GROUPS.map((g) => ({ ...g, n: priced.filter((l) => signal(l.s)?.tone === g.tone).length })).filter((g) => g.n);
+
+  return (
+    <div>
+      <div className={styles.key}>
+        <span>Bigger tile = more of your money</span>
+        {groups.map((g) => <span key={g.tone} className={styles[g.tone]}><i aria-hidden="true">{g.icon}</i> {g.name} <b>{g.n}</b></span>)}
+      </div>
+      <div className={styles.map} ref={box} style={{ height }} onMouseLeave={() => setOver(null)}>
+        {tiles.map(({ item: l, x, y, w, h }) => {
+          const place = { left: x, top: y, width: Math.max(0, w - 2), height: Math.max(0, h - 2) };
+          if (!l) return <a key="rest" href="#stocks" className={`${styles.tile} ${styles.rest}`} style={place} aria-label={`${small.length} smaller stocks`}>{w > 62 && h > 24 && <b>+{small.length} more</b>}</a>;
+          const s = signal(l.s), word = s ? signalWords(s) : "";
+          return (
+            <Link key={l.s} href={chart(l.s)} prefetch={false} style={place} className={`${styles.tile} ${s ? styles[s.tone] : ""}`}
+              onMouseEnter={() => setOver(l.s)} onFocus={() => setOver(l.s)} onBlur={() => setOver(null)}
+              aria-label={`${l.s}, ${partOf(l.part!)} of your money${s ? `, ${s.title}` : ""}`}>
+              {w > l.s.length * 10 + 16 && h > 26 && <b>{l.s}</b>}
+              {w > 60 && h > 52 && <span>{partOf(l.part!)}</span>}
+              {s && w > word.length * 7.5 + 34 && h > 84 && <em><i aria-hidden="true">{icon(s)}</i> {word}</em>}
+            </Link>
+          );
+        })}
+        {tip && at && (
+          <div className={styles.tip} aria-hidden="true" style={{ left: Math.min(Math.max(tip.x + tip.w / 2, 110), width - 110), ...(tip.y + tip.h / 2 < height / 2 ? { top: tip.y + Math.min(tip.h, 96) + 4 } : { bottom: height - tip.y + 4 }) }}>
+            <b>{at.s}</b> {usd(at.worth!)} · {partOf(at.part!)}
+            {at.gainPct != null && <div>{arrow(at.gainPct)} {pct(at.gainPct)} since you bought</div>}
+            {signal(at.s) && <div>{icon(signal(at.s)!)} {signal(at.s)!.title}</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The few stocks worth opening first. */
+function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
+  const [all, setAll] = useState(false);
+  const cards = lines.flatMap((l) => {
+    const s = signal(l.s), out: { l: Line; tone: Tone; icon: string; text: string; rank: number }[] = [];
+    if (l.heavy) out.push({ l, tone: "wait", icon: "!", text: `${partOf(l.part!)} of your money in one company`, rank: 0 });
+    if (s?.key === "warn") out.push({ l, tone: "down", icon: icon(s), text: s.title, rank: 1 });
+    if (s?.key === "trim") out.push({ l, tone: "wait", icon: icon(s), text: s.title, rank: 2 });
+    return out;
+  }).sort((a, b) => a.rank - b.rank || (b.l.worth ?? 0) - (a.l.worth ?? 0));
+  if (!cards.length) return null;
+  return (
+    <section aria-labelledby="look">
+      <h2 id="look">Needs a look</h2>
+      <ul className={styles.cards}>
+        {cards.slice(0, all ? undefined : 6).map((c) => (
+          <li key={c.l.s + c.rank}>
+            <Link href={chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
+              <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {cards.length > 6 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${cards.length}`}</button>}
+      {cards.some((c) => c.tone === "down") && <p className={styles.fine}>A warning means take a look. It is not a reason to sell by itself.</p>}
+    </section>
+  );
+}
+
+function Spark({ data, up }: { data: number[]; up: boolean }) {
+  if (data.length < 2) return null;
+  const lo = Math.min(...data), hi = Math.max(...data), W = 120, H = 32;
+  const y = (v: number) => (hi === lo ? H / 2 : H - 3 - ((v - lo) / (hi - lo)) * (H - 6));
+  const d = data.map((v, i) => `${i ? "L" : "M"}${((i / (data.length - 1)) * W).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  return (
+    <svg className={`${styles.spark} ${up ? "pos" : "neg"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Stocks({ lines, signals, quoted, since }: { lines: Line[]; signals: Signals; quoted: boolean; since: History["since"] }) {
+  const [sort, setSort] = useState<Sort>("worth");
+  const [all, setAll] = useState(false);
+  const rank = (l: Line) => { const s = signals[l.s]; return s && s !== "failed" ? URGENT.indexOf(s.key) : URGENT.length; };
+  const worth = (a: Line, b: Line) => (b.worth ?? -1) - (a.worth ?? -1) || (a.s < b.s ? -1 : 1);
+  const by: Record<Sort, (a: Line, b: Line) => number> = {
+    worth,
+    signal: (a, b) => rank(a) - rank(b) || worth(a, b),
+    gain: (a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity) || worth(a, b),
+    loss: (a, b) => (a.gain ?? Infinity) - (b.gain ?? Infinity) || worth(a, b),
+  };
+  const sorted = lines.toSorted(by[sort]);
+  const top = Math.max(...lines.map((l) => l.part ?? 0));
+  return (
+    <section aria-labelledby="stocks">
+      <div className={styles.listhead}>
+        <h2 id="stocks">Your stocks <small>{lines.length}</small></h2>
+        {lines.length > 1 && (
+          <select aria-label="Order of your stocks" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+            {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        )}
+      </div>
+      <ul className={styles.rows}>
+        {sorted.slice(0, all ? undefined : FEW).map((l) => {
+          const s = signals[l.s], ok = s && s !== "failed" ? s : null;
+          return (
+            <li key={l.s}>
+              <Link href={chart(l.s)} prefetch={false} className={styles.row}>
+                <span className={styles.who}>
+                  <b>{l.s}</b>{ok && ok.name !== l.s && <span className={styles.name}>{ok.name}</span>}
+                  <small>{[l.shares && shareWords(l.shares), l.paid && `paid ${usd(l.paid, 2)}`, since[l.s] && `held ${heldFor(since[l.s])}`].filter(Boolean).join(" · ")}</small>
+                </span>
+                <span className={styles.line}>{ok && <Spark data={ok.spark} up={ok.spark[ok.spark.length - 1] >= ok.spark[0]} />}</span>
+                <span className={styles.worth}>
+                  {l.worth != null ? <><b>{usd(l.worth)}</b><span className={styles.meter} title={`${partOf(l.part!)} of your money`}><i style={{ width: `${(l.part! / top) * 100}%` }} /></span></>
+                    : quoted && <small>{l.shares ? "No price" : "Add your shares"}</small>}
+                </span>
+                <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
+                <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`} title={ok?.title}>
+                  {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {lines.length > FEW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${lines.length}`}</button>}
+      <p className={styles.fine}>Lines show the last 6 months. Tap a stock to see its chart and why it has that signal.</p>
+    </section>
+  );
+}
+
+function Sold({ sold }: { sold: History["sold"] }) {
+  const [all, setAll] = useState(false);
+  const known = sold.filter((x) => x.gain != null), total = known.reduce((t, x) => t + x.gain!, 0);
+  const sorted = sold.toSorted((a, b) => Math.abs(b.gain ?? 0) - Math.abs(a.gain ?? 0)), top = Math.max(...known.map((x) => Math.abs(x.gain!)), 1);
+  return (
+    <details className={styles.sold}>
+      <summary><h2>Already sold</h2>{known.length > 0 && <b className={side(total)}>{arrow(total)} {change(total)}</b>}</summary>
+      <ul>
+        {sorted.slice(0, all ? undefined : FEW).map((x) => (
+          <li key={x.s}>
+            <Link href={chart(x.s)} prefetch={false}>
+              <b>{x.s}</b>
+              <small>{day(x.last)}</small>
+              <span className={styles.track} aria-hidden="true">{x.gain != null && <i className={x.gain < 0 ? styles.loss : styles.profit} style={{ width: `${(Math.abs(x.gain) / top) * 50}%` }} />}</span>
+              <span className={x.gain == null ? "muted" : side(x.gain)}>{x.gain == null ? "Price not known" : change(x.gain)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {sold.length > FEW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${sold.length}`}</button>}
+      <p className={styles.fine}>From your Robinhood report, counting the oldest shares as sold first. Without dividends or fees.</p>
+    </details>
+  );
+}

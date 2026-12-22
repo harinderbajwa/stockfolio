@@ -15,25 +15,37 @@ export async function saveReport(user: string, account: string, from: string, to
   if (last) await recount(user, db);
 }
 
-/** Works out the member's holdings again from all the trades they have uploaded. */
-export async function recount(user: string, db: Db = createAdminClient()) {
+const PAGE = 1000, AT_ONCE = 8;
+
+/** All the trades a member has uploaded, by account. */
+export async function readTrades(user: string, db: Db): Promise<Map<string, Trade[]>> {
   const byAccount = new Map<string, Trade[]>();
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
+  const page = async (n: number) => {
     const { data, error } = await db.from("broker_transactions").select("account_id, traded_on, symbol, kind, shares, price")
-      .eq("user_id", user).eq("method", "csv").order("id").range(from, from + PAGE - 1);
+      .eq("user_id", user).eq("method", "csv").order("id").range(n * PAGE, (n + 1) * PAGE - 1);
     if (error) throw new Error(`Could not read the trades: ${error.message}`);
-    for (const t of data) {
+    return data;
+  };
+  // Someone with daily recurring buys has many pages, so read several at a time.
+  for (let n = 0, more = true; more; n += n ? AT_ONCE : 1) {
+    const pages = await Promise.all(Array.from({ length: n ? AT_ONCE : 1 }, (_, i) => page(n + i)));
+    more = pages[pages.length - 1].length === PAGE;
+    for (const t of pages.flat()) {
       const list = byAccount.get(t.account_id) ?? [];
       list.push({ date: t.traded_on, symbol: t.symbol, kind: t.kind, shares: Number(t.shares), price: t.price == null ? null : Number(t.price) });
       byAccount.set(t.account_id, list);
     }
-    if (data.length < PAGE) break;
   }
+  return byAccount;
+}
+
+/** Works out the member's holdings again from all the trades they have uploaded. */
+export async function recount(user: string, db: Db = createAdminClient()) {
+  const byAccount = await readTrades(user, db);
   const holdings: ImportedHolding[] = [], check = new Set<string>();
   for (const [account, trades] of byAccount) {
     const r = ownedFrom(trades);
-    holdings.push(...r.owned.map((o) => ({ account, ...o })));
+    holdings.push(...r.owned.map(({ symbol, shares, paid }) => ({ account, symbol, shares, paid })));
     r.check.forEach((s) => check.add(s));
   }
   const accounts = Object.keys(ACCOUNTS).filter((id) => byAccount.has(id)).map((id) => ({ id, name: ACCOUNTS[id] }));

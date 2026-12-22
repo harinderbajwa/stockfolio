@@ -26,8 +26,6 @@
 /* controls */
 .sf-charts .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .sf-charts .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.sf-charts .hold { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.sf-charts .hold .lab { font-size: 14px; color: var(--mute); }
 .sf-charts .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
 .sf-charts .seg button { border: 0; border-radius: 0; font-size: 14px; line-height: 1.25; padding: 4px 12px; }
 .sf-charts .seg button + button { border-left: 1px solid var(--rule); }
@@ -85,7 +83,7 @@
   .sf-charts .bar .combo { flex: 1; }
   .sf-charts .bar .combo input { width: 100%; }
   .sf-charts .bar [data-el="star"] { flex: none; }
-  .sf-charts .hold, .sf-charts .seg { width: 100%; }
+  .sf-charts .seg { width: 100%; }
   .sf-charts .seg button { flex: 1; padding: 4px; font-size: 13px; }
   .sf-charts .seg small { font-size: 11px; }
 }

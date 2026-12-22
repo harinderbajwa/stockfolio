@@ -100,7 +100,9 @@ Only the admin sees the helper. Robinhood's pages do not say whether a company m
 
 **By uploading a report.** The member downloads their account activity (a CSV file) from Robinhood and picks it on `/account`. Run `supabase/migrations/20261222120000_broker_transactions.sql` to switch it on; it needs no keys. The file is read in the browser and only stock trades and those dividend share counts are sent, not bank transfers, amounts of dividends or options. Trades are kept with their dates (`broker_transactions`) and shown under the chart and as marks on it. Shares owned and the average price paid are worked out from them (`src/lib/brokers/trades.ts`): oldest shares sold first, splits applied, and a stock that does not add up is left out with a note saying so. Dividend rows give the shares held on a date, which is how buys missing from the report are noticed. A new report replaces the days it covers, so overlapping reports are safe.
 
-How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
+After an upload the member lands on `/portfolio`, which adds up everything they own (typed or imported) and shows the signal for each stock. It uses the same prices, rules and wording as Charts, for the holding time saved with their account ("I plan to hold for", kept in the Supabase user metadata as `hold_for`, so it needs no migration). Time held and profit on sold stocks come only from an uploaded report.
+
+How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Portfolio or Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
 
 ### 6. Recommended before you invite real users
 
@@ -142,9 +144,13 @@ src/app/(auth)/              Sign-up, login, password reset pages and their serv
 src/app/auth/confirm/        Handles links in Supabase emails
 src/app/auth/accept/         Handles admin invite links (default template)
 src/app/charts/              Members-only chart page
+src/app/portfolio/           Everything a member owns, with a signal for each stock
+src/app/api/portfolio/       Signals for owned stocks, and history from uploaded trades
+src/lib/portfolio.ts         Totals and the layout of the portfolio map
+src/lib/prices.ts            Candles and their caches, shared by charts and portfolio
 src/components/charts/       Chart workstation (ported from the original prototype)
 src/app/admin/               Admin area
-src/app/api/prices/[symbol]/ Daily prices for signed-in users (snapshot, else Yahoo)
+src/app/api/prices/[symbol]/ Daily prices for signed-in users (Yahoo, else the snapshot)
 src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
 src/app/api/quotes/          Latest prices for watchlists

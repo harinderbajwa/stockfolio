@@ -6,7 +6,7 @@
 import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
-import { ROLES, roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
+import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { mountWatchlists } from './watchlists';
@@ -18,9 +18,10 @@ import { mountTrades } from './trades';
  * Starts the chart inside `root` and returns a function that tears it down.
  * @param {HTMLElement} root
  * @param {{ compare?: boolean, price_levels?: boolean }} [features] switched off by the owner when false
- * @returns {() => void}
+ * @param {{ plan?: string, onView?: (role: string) => void }} [hold] the member's "I plan to hold for" role, and who to tell when the page shows another
+ * @returns {{ dispose: () => void, setPlan: (role: string) => void, backToPlan: () => void }}
  */
-export function mountChart(root, features = {}) {
+export function mountChart(root, features = {}, hold = {}) {
   let disposed = false;
   const cleanups = [];
   const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
@@ -69,7 +70,8 @@ export function mountChart(root, features = {}) {
   const DEPTH_CARDS = ['signal', 'health', 'facts'];
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
-  if (!roleById[S.role]) S.role = 'medium';
+  let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
+  S.role = plan;
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
   IND.forEach(x => { x.p0 = x.p; const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
   // Anyone still on the old default set of indicators moves to the simpler one; a chosen set is kept.
@@ -91,7 +93,7 @@ export function mountChart(root, features = {}) {
   cleanups.push(() => holdings.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
-  const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
+  const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', { ...S, role: plan }); };
 
   /* ---------- data ---------- */
   async function load(sym) {
@@ -180,7 +182,7 @@ export function mountChart(root, features = {}) {
     holdings.setCurrent(S.sym, !imported[S.sym]);
     trades.setCurrent(S.sym, !imported[S.sym]);
     alerts.setPosition(holdings.get(S.sym));
-    $('roles').innerHTML = ROLES.map(r => `<button type="button" data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}"><b>${esc(HOLD[r.id])}</b><small>${esc(r.name)}</small></button>`).join('');
+    hold.onView?.(S.role);
     const role = roleById[S.role];
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart, ${esc(TIMEFRAMES[role[k]].label.toLowerCase())} candles"><b>${VIEW_NAMES[k]}</b><small>${esc(TIMEFRAMES[role[k]].label)}</small></button>`).join('');
     paintPresets();
@@ -489,7 +491,7 @@ export function mountChart(root, features = {}) {
         return `<li><span>${VIEW_NAMES[k]} <small>${esc(TIMEFRAMES[role[k]].label.toLowerCase())}</small></span><span class="${x?.ok ? { up: 'pos', down: 'neg', range: 'd' }[x.trend] : 'd'}">${x?.ok ? { up: '▲ ', down: '▼ ', range: '' }[x.trend] + TREND_WORDS[x.trend] : 'not enough data'}</span></li>`; }).join('')}</ul>`;
       if (sg?.best) { const b = sg.best.role;
         h += b.id === S.role ? '<p class="d">This holding time has suited this stock best.</p>'
-          : `<p class="d">This stock has been easier to read over <b>${esc(HOLD[b.id].toLowerCase())}</b>. <button type="button" class="quiet" data-role="${b.id}">Switch</button></p>`; }
+          : `<p class="d">This stock has been easier to read over <b>${esc(HOLD[b.id].toLowerCase())}</b>. <button type="button" class="quiet" data-role="${b.id}">Try it</button></p>`; }
     }
 
     // level 2: the technical read
@@ -566,8 +568,8 @@ export function mountChart(root, features = {}) {
     try { await load(sym); } catch (e) { if (!disposed) { $('hint').textContent = e.message; buildControls(); } return false; }
     if (disposed) return false;
     $('hint').textContent = '';
-    S.sym = sym; if (S.cmp === S.sym) S.cmp = '';
-    if (location.hash.slice(1) !== sym) history.replaceState(null, '', '#' + encodeURIComponent(sym));
+    S.sym = sym; S.role = plan; if (S.cmp === S.sym) S.cmp = '';
+    if (location.hash.slice(1) !== sym) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(sym));
     go(); return true;
   }
   async function openCmp(sym) {
@@ -629,7 +631,11 @@ export function mountChart(root, features = {}) {
   combo($('cmp'), $('cmplist'), openCmp);
   on($('cmpx'), 'click', () => openCmp(''));
   const setRole = id => { if (!roleById[id] || id === S.role) return; S.role = id; go(); };
-  on($('roles'), 'click', e => { const r = e.target.closest('button')?.dataset.role; if (r) setRole(r); });
+  /** Goes back to the member's own holding time, also when the page came from an alert about another one. */
+  const backToPlan = () => {
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+    if (index.length) setRole(plan); else S.role = plan;
+  };
   on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
   on($('ladder'), 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -664,7 +670,7 @@ export function mountChart(root, features = {}) {
     const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
-    if (qr && roleById[qr]) { S.role = qr; save(); }
+    if (qr && roleById[qr]) S.role = qr;
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
     if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';
@@ -672,9 +678,13 @@ export function mountChart(root, features = {}) {
     buildControls(); render(); regimeRead();
   })();
 
-  return () => {
-    disposed = true;
-    cleanups.forEach(fn => fn());
-    if (chart) { chart.remove(); chart = null; }
+  return {
+    dispose() {
+      disposed = true;
+      cleanups.forEach(fn => fn());
+      if (chart) { chart.remove(); chart = null; }
+    },
+    setPlan(id) { if (!roleById[id] || id === plan) return; plan = id; if (index.length) save(); backToPlan(); },
+    backToPlan,
   };
 }
