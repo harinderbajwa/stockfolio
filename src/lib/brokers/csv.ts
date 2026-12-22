@@ -8,11 +8,11 @@ import type { ImportedHolding } from "./holdings";
 
 type Db = ReturnType<typeof createAdminClient>;
 
-export async function saveReport(user: string, account: string, from: string, to: string, trades: TradeRow[]) {
+export async function saveReport(user: string, account: string, from: string, to: string, trades: TradeRow[], last: boolean) {
   const db = createAdminClient();
   const { error } = await db.rpc("save_broker_trades", { p_user: user, p_method: "csv", p_account: account, p_from: from, p_to: to, p_trades: trades });
   if (error) throw new Error(`Could not save the trades: ${error.message}`);
-  await recount(user, db);
+  if (last) await recount(user, db);
 }
 
 /** Works out the member's holdings again from all the trades they have uploaded. */
@@ -42,7 +42,7 @@ export async function recount(user: string, db: Db = createAdminClient()) {
   if (check.size) {
     const names = [...check].sort(), list = names.slice(0, 8).join(", ") + (names.length > 8 ? ` and ${names.length - 8} more` : "");
     await db.from("broker_connections").update({
-      last_error: `We could not work out how many shares of ${list} you own, so ${names.length === 1 ? "it is" : "they are"} left out. Your report may start after you first bought: upload one that starts when you opened the account. Or type ${names.length === 1 ? "it" : "them"} in on Charts.`,
+      last_error: `We could not work out how many shares of ${list} you own, so ${names.length === 1 ? "it is" : "they are"} left out. You bought some before your report starts: upload one that begins on the day you opened the account. Or type ${names.length === 1 ? "it" : "them"} in on Charts.`,
     }).eq("user_id", user).eq("method", "csv");
   }
 }

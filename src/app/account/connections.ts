@@ -80,19 +80,19 @@ export async function saveSettings(method: Method, form: FormData): Promise<Resu
   return updateNow(method);
 }
 
-/** Saves the trades the browser read from Robinhood's report. */
-export async function uploadTrades(account: string, from: string, to: string, trades: unknown): Promise<Result> {
+/** Saves the trades the browser read from Robinhood's report. A long report comes in parts; the holdings are worked out after the last. */
+export async function uploadTrades(account: string, from: string, to: string, trades: unknown, last: boolean): Promise<Result> {
   const user = await requireUser("/account");
   const rows = checkRows(trades), isDay = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
   if (!rows || !Object.hasOwn(ACCOUNTS, account) || !isDay(from) || !isDay(to) || rows.some((r) => r[0] < from || r[0] > to)) return { error: FAILED };
   try {
-    await saveReport(user.id, account, from, to, rows);
+    await saveReport(user.id, account, from, to, rows, last === true);
     return {};
   } catch (e) {
     console.error(describe(e));
     return { error: "Your trades could not be saved. Try again in a minute." };
   } finally {
-    revalidatePath("/account");
+    if (last) revalidatePath("/account");
   }
 }
 

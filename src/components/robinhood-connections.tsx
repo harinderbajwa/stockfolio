@@ -5,7 +5,7 @@ import {
   connectSnaptrade, disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, updateNow, type Method, type Result,
 } from "@/app/account/connections";
 import { EVERY } from "@/lib/brokers/holdings";
-import { TradesUpload } from "./trades-upload";
+import { longDay, TradesUpload } from "./trades-upload";
 import styles from "./robinhood-connections.module.css";
 
 export type Connection = {
@@ -26,6 +26,8 @@ type Props = {
   stocks: Record<Method, number>;
   /** Whether each way can be offered: "ready", or a note to show instead. */
   offer: Record<Method, "ready" | string>;
+  /** First and last day of the uploaded trades. */
+  span?: { from: string; to: string };
   helperNote?: string;
   /** Set when the member has just come back from SnapTrade. */
   returned?: string;
@@ -38,7 +40,7 @@ const ABOUT: Record<Method, { title: string; text: string }> = {
   },
   csv: {
     title: "By uploading a report",
-    text: "Nothing to connect. Download your account activity from Robinhood and choose the file here. We work out what you own and what you paid, and show each buy and sell on the chart. Only your stock trades are sent to Stockfolio. Upload a new report after you trade.",
+    text: "Nothing to connect. Download your account activity from Robinhood and choose the file here. We work out what you own and what you paid, and show each buy and sell on the chart. Only your stock trades, and share counts from dividends to check them, are sent to Stockfolio. Upload a new report after you trade.",
   },
   helper: {
     title: "With a helper on your computer",
@@ -67,7 +69,7 @@ export function RobinhoodConnections(p: Props) {
   );
 }
 
-function Way({ method, c, both, stocks, offer, helperNote, returned }: Props & { method: Method; c?: Connection; both: boolean }) {
+function Way({ method, c, both, stocks, offer, span, helperNote, returned }: Props & { method: Method; c?: Connection; both: boolean }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [command, setCommand] = useState("");
@@ -110,6 +112,9 @@ function Way({ method, c, both, stocks, offer, helperNote, returned }: Props & {
             {" · "}{stocks[method]} {stocks[method] === 1 ? "stock" : "stocks"}
             {c.last_sync_at && <> · updated <When at={c.last_sync_at} /></>}
           </p>
+          {method === "csv" && span && (
+            <p className="muted">Counts your trades from {longDay(span.from)} to {longDay(span.to)}. Shares you bought before that are not included.</p>
+          )}
           {both && (c.active
             ? <p className="muted">Stockfolio goes by this one.</p>
             : <p className="muted">Not used while another one is. <button type="button" disabled={busy} onClick={() => run(() => makeActive(method))}>Use this one instead</button></p>)}
@@ -121,7 +126,7 @@ function Way({ method, c, both, stocks, offer, helperNote, returned }: Props & {
         <p className="notice" role="status">Robinhood is sending your holdings. This can take a few minutes, and you can leave this page.</p>
       ) : null}
 
-      {method === "csv" && can && <TradesUpload key={c?.last_sync_at} again={!!linked} />}
+      {method === "csv" && can && <TradesUpload key={c?.last_sync_at} again={!!linked} gaps={!!c?.last_error} />}
       <div className={styles.buttons}>
         {can && method === "snaptrade" && (!linked || c.status === "attention") && (
           <button type="button" className="primary" disabled={busy} onClick={() => run(connectSnaptrade, (r) => { window.location.href = r.url!; })}>

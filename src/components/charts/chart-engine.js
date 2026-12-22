@@ -275,7 +275,7 @@ export function mountChart(root) {
     // the member's own buys and sells
     drawTrades = () => {
       const T = themeOpts();
-      const marks = cmpData ? [] : trades.markers(data).map(x => ({ time: x.t, position: x.buy ? 'belowBar' : 'aboveBar', color: x.buy ? T.up : T.down, shape: 'circle', text: x.text }));
+      const marks = cmpData ? [] : trades.markers(data).map(x => ({ time: x.t, position: x.buy ? 'belowBar' : 'aboveBar', color: x.buy ? T.up : T.down, shape: 'circle', size: x.auto ? 0.4 : 1, text: x.text }));
       if (tradeMarks) tradeMarks.setMarkers(marks); else if (marks.length) tradeMarks = LC.createSeriesMarkers(main, marks);
     };
     tradeMarks = null;
