@@ -189,6 +189,7 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
     width, height,
   );
   const tip = tiles.find((t) => t.item && t.item.s === over), at = tip?.item;
+  const found = at && signal(at.s), explained = found && explainSignal(found.title);
   const groups = GROUPS.map((g) => ({ ...g, n: priced.filter((l) => signal(l.s)?.tone === g.tone).length })).filter((g) => g.n);
 
   return (
@@ -216,8 +217,9 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
           <div className={styles.tip} aria-hidden="true" style={{ left: Math.min(Math.max(tip.x + tip.w / 2, 130), width - 130), ...(tip.y + tip.h / 2 < height / 2 ? { top: tip.y + Math.min(tip.h, 96) + 4 } : { bottom: height - tip.y + 4 }) }}>
             <b>{at.s}</b> {usd(at.worth!)} · {partOf(at.part!)}
             {at.gainPct != null && <div>{arrow(at.gainPct)} {pct(at.gainPct)} since you bought</div>}
-            {signal(at.s) && <div>{icon(signal(at.s)!)} {signal(at.s)!.title}</div>}
-            {signal(at.s) && <div className={styles.means}>{explainSignal(signal(at.s)!.title)?.means}</div>}
+            {found && <div>{icon(found)} {found.title}</div>}
+            {explained?.short && <div><b>{explained.short}</b></div>}
+            {explained && <div className={styles.means}>{explained.means}</div>}
           </div>
         )}
       </div>
@@ -229,6 +231,7 @@ type Card = { l: Line; tone: Tone; icon: string; text: string; tip: Tip | null; 
 const ONE_COMPANY: Tip = {
   means: "If this one company has bad news, a big part of your money drops with it.",
   todo: "Spreading money over more companies softens that. You can do it slowly, by putting new money elsewhere.",
+  short: "Put new money in other stocks",
 };
 
 function LookCard({ c }: { c: Card }) {
@@ -236,7 +239,7 @@ function LookCard({ c }: { c: Card }) {
   return (
     <li {...area}>
       <Link href={chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
-        <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}</span>
+        <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}{c.tip?.short && <small>{c.tip.short}</small>}</span>
       </Link>
       {ask}
     </li>
@@ -280,7 +283,8 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
 
 function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | "failed"; q?: Quote; quoted: boolean; since?: string; top: number }) {
   const ok = s && s !== "failed" ? s : null, ext = q?.ext, moved = ext ? ext.price / q!.price - 1 : 0;
-  const { area, ask } = useTip(ok ? `${l.s}: ${ok.title}` : "", ok && explainSignal(ok.title), ok?.title);
+  const tip = ok && explainSignal(ok.title);
+  const { area, ask } = useTip(ok ? `${l.s}: ${ok.title}` : "", tip, ok?.title);
   return (
     <li>
       <Link href={chart(l.s)} prefetch={false} className={styles.row}>
@@ -295,8 +299,11 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
           {ext && <small className={styles.ext} title={`${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
         </span>
         <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
-        <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`} {...area}>
-          {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
+        <span className={styles.signal} {...area}>
+          <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`}>
+            {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
+          </span>
+          {tip?.short && <small>{tip.short}</small>}
         </span>
       </Link>
       {ask}

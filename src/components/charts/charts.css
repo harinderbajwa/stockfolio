@@ -138,6 +138,7 @@
 .sf-charts .verdict.down { background: var(--down); }
 .sf-charts .verdict.wait { background: var(--wait); }
 .sf-charts .verdict b { font: 600 24px/1.15 var(--serif); }
+.sf-charts .verdict b small { display: block; color: inherit; margin-top: 4px; font: 400 15px/1.4 var(--font-sans), Inter, system-ui, sans-serif; }
 .sf-charts .verdict .ic { font-size: 22px; line-height: 1; }
 .sf-charts .ladder .sum { margin: 12px 0; font-size: 16px; line-height: 1.45; }
 .sf-charts .prices { margin: 0 0 12px; }

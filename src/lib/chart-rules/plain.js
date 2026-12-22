@@ -144,14 +144,17 @@ export function plainMarket(r) {
 export const HOLD = { day: 'Within a day', short: 'Days to weeks', medium: '1 to 6 months', long: '6 months or more' };
 
 const NOT_SELL = 'Check if your reasons for owning it still hold. The warning is not a reason to sell by itself.';
+const REVIEW = 'Check why you own it';
 const WAIT = 'Nothing for now. If you want to buy it, look again in a few days.';
-// The title of a signal -> [what it means, what you can do], for someone new to investing.
+// The title of a signal -> [what it means, what you can do, the same in a few words], for someone new
+// to investing. The last one is always on the page, so only titles that do not say what to do have it.
+// It never says to sell: in our test, selling on these signals did worse than holding.
 const EXPLAIN = {
   // for owners (position.js)
-  'Warning: the rise has broken': ['The price was climbing in steps: up, a small dip, then higher again. Now it has dropped below its last dip, so the climb may be over.', NOT_SELL],
-  'Warning: new low': ['The price kept going up and down between two levels. Now it has dropped below the bottom one, where buyers used to step in.', NOT_SELL],
-  'Warning: falling trend': ['The price is going down in steps: each bounce stops lower than the last one. It has just started another step down.', NOT_SELL],
-  'Falling overall': ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.'],
+  'Warning: the rise has broken': ['The price was climbing in steps: up, a small dip, then higher again. Now it has dropped below its last dip, so the climb may be over.', NOT_SELL, REVIEW],
+  'Warning: new low': ['The price kept going up and down between two levels. Now it has dropped below the bottom one, where buyers used to step in.', NOT_SELL, REVIEW],
+  'Warning: falling trend': ['The price is going down in steps: each bounce stops lower than the last one. It has just started another step down.', NOT_SELL, REVIEW],
+  'Falling overall': ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Don\'t buy more, no rush to sell'],
   'Consider taking some profit': ['The price is still climbing, but it is close to a level where it has turned back before.', 'If you are ahead, you could sell a part to keep some of the gain. There is no need to sell it all.'],
   'Hold, do not add': ['The price is moving sideways, so the chart does not show where it goes next.', 'Keep what you have. Wait for a clear direction before buying more.'],
   'Hold': ['The price is climbing overall, but right now is not a good moment to buy more.', 'Keep what you have. Nothing else to do for now.'],
@@ -165,15 +168,15 @@ const EXPLAIN = {
   'Wait, do not buy yet': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
   'Avoid for now': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
   'Stay out for now': ['The price is moving sideways, so the chart does not show where it goes next.', WAIT],
-  'Not enough history': ['We need more past prices to judge this stock for the holding time you picked.', 'Try a shorter holding time, or look again later.'],
+  'Not enough history': ['We need more past prices to judge this stock for the holding time you picked.', 'Try a shorter holding time, or look again later.', 'Try a shorter holding time'],
 };
 
 /**
  * A signal explained for someone new to investing, shown when they point at it or tap the question mark.
  * @param {string} title
- * @returns {{ means: string, todo: string } | null}
+ * @returns {{ means: string, todo: string, short: string } | null} `short` is '' when the title already says what to do
  */
 export function explainSignal(title) {
   const e = Object.hasOwn(EXPLAIN, title) ? EXPLAIN[title] : null;
-  return e && { means: e[0], todo: e[1] };
+  return e && { means: e[0], todo: e[1], short: e[2] ?? '' };
 }
