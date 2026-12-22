@@ -15,7 +15,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/` | everyone | Landing page with sign-up and log-in buttons |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
-| `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts |
+| `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
 
@@ -34,6 +34,8 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 `/charts` is written for people new to investing. Each card (Trade signal, Chart health, Key numbers) opens in three steps: the answer, the reasons in everyday words, then the full technical read. The plain wording is in `src/lib/chart-rules/plain.js`; it only rewords what the engine found, so a new rule in `engine.js` needs a sentence there too. Chart settings, compare, indicators and CSV import are behind **Customize**.
 
 **Do you own this stock?** on the Trade signal card is optional. The chart analysis is the same either way; the answer changes the advice (`src/lib/chart-rules/position.js`). People who do not own it see buy, wait or avoid. Owners see hold, add more, take some profit, or a warning when the trend turns down, with a price to watch and, if they enter what they paid and how many shares they have, their gain or loss in dollars. With two or more stocks entered, it warns when one company is over a quarter of them. Anyone can enter how much they would invest, and sees how many shares that buys and what they could lose, or is told to keep the money when it is not a good time to buy. Answers are private to each member (table `public.holdings`, migration `20261221230000_holdings.sql`). Until that migration is run, an answer lasts only until the page is closed.
+
+**Help me decide** appears under the Trade signal when a stock the member owns is falling (the warnings and "Falling overall"). It answers four questions: is it just this stock (its drop since its recent high, next to SPY), is there news, how much is at stake, and at what price they would get out. It ends in one plain line. The logic is in `src/lib/chart-rules/decide.js`, the panel in `src/components/charts/decide.js`. It never says to sell and never claims that a get-out price earns more, because no selling rule we tested did better than holding. Headlines and earnings dates come from Yahoo through `/api/news/[symbol]`; Yahoo lists a coming report only once the company has set the date, so the page never says that none is close. `/charts?help=1#NKE` opens it directly.
 
 The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`.
 
@@ -81,6 +83,8 @@ To switch it on:
 3. In Vercel, add `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` (such as `Stockfolio <alerts@your-domain.com>`) and `CRON_SECRET` (any long random string), then redeploy.
 4. `vercel.json` runs the job once a day after the close (16:30 or 17:30 New York time). That works on the free plan and covers long and medium term alerts.
 5. For day and short term alerts, the job must run every few minutes during the trading day. Vercel's free plan can't do that, so Supabase does it: open `supabase/alerts-schedule.sql`, put in your site address and the same `CRON_SECRET`, and run it in the SQL Editor.
+
+**One email at a price the member picks.** In "Help me decide" they can ask for one email when a stock falls to their price. Run `supabase/migrations/20261222220000_price_alerts.sql` to switch it on. It uses the same job, sender and secret as above, so with the daily run alone it is checked once a day, after the close (against that day's low). After the email it rests until they pick a price again.
 
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
 

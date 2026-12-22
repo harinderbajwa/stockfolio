@@ -9,11 +9,13 @@ import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
+import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
 import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
+import { mountDecide } from './decide';
 import { mountTrades } from './trades';
 
 /**
@@ -93,6 +95,8 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => alerts.dispose());
   const holdings = mountHoldings($('own'), { esc, on, onChange: () => { alerts.setPosition(holdings.get(S.sym)); if (index.length) ladderRead(S.sym); } });
   cleanups.push(() => holdings.dispose());
+  const decide = mountDecide($('decide'), { esc, on });
+  cleanups.push(() => decide.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', { ...S, role: plan }); };
@@ -598,6 +602,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const pos = holdings.get(sym), A = adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
     ladderPaint = () => paintLadder(L, role, fr, sg, showPlan, f, A, pos);
     ladderPaint();
+    decideRead(sym, A, pos, fr, role);
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
@@ -614,6 +619,14 @@ export function mountChart(root, features = {}, hold = {}) {
       planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
+  }
+  /** Offers "Help me decide" when a stock they own is falling, and keeps its figures up to date. */
+  async function decideRead(sym, A, pos, fr, role) {
+    if (!pos?.owns || !isFalling(A) || imported[sym]) { decide.show(null); return; }
+    const [daily, market] = await Promise.all([load(sym), load('SPY')].map(p => p.catch(() => null)));
+    if (disposed || sym !== S.sym || role.id !== S.role) return;
+    const price = fr[role.trigger].close, now = quotes[sym]?.price ?? price;
+    decide.show({ sym, pos, price, now, gain: A.gain, drop: compareDrop(daily, market, role.id), weight: holdings.weight(sym), idea: thinkAgainPrice({ bias: fr[role.bias], setup: fr[role.setup] }, Math.min(price, now)) });
   }
   async function regimeRead() {
     const el = $('regime'); if (!el) return;
@@ -748,6 +761,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
     if (qr && roleById[qr]) S.role = qr;
+    if (new URLSearchParams(location.search).has('help')) decide.openFor(S.sym); // links from the portfolio and price emails
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
     if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';

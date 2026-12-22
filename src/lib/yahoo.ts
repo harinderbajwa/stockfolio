@@ -52,12 +52,13 @@ export type ChartResult = {
     chartPreviousClose?: number;
   };
   timestamp?: number[];
+  events?: { splits?: Record<string, { date: number; numerator: number; denominator: number }> };
   indicators: { quote: { open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] }[] };
 };
 
 /** Raw chart data for one symbol. */
-export async function fetchChart(sym: string, range: string, interval: string): Promise<ChartResult> {
-  const url = `${BASE}/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}&includePrePost=false`;
+export async function fetchChart(sym: string, range: string, interval: string, events = ""): Promise<ChartResult> {
+  const url = `${BASE}/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}&includePrePost=false${events && `&events=${events}`}`;
   const body = await getJson(url);
   const res = body?.chart?.result?.[0];
   if (!res?.meta) throw new Error("no data");
@@ -90,7 +91,7 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
   return { name: res.meta.longName || res.meta.shortName || sym, rows };
 }
 
-export type Quote = { s: string; price: number; prev: number | null; /** when that price was made, in seconds since 1970 */ at: number | null; /** the market is open now */ open: boolean; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null };
+export type Quote = { s: string; price: number; prev: number | null; /** when that price was made, in seconds since 1970 */ at: number | null; /** the market is open now */ open: boolean; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null; /** lowest price of that trading day, and when the day began */ low: { price: number; since: number } | null };
 
 /**
  * Latest regular price, previous close and any later pre-market or after-hours price, for up
@@ -110,6 +111,7 @@ export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
       at: m.regularMarketTime ?? null, open: !!hours && now >= hours.start && now < hours.end,
       ext: m.hasPrePostMarketData && m.regularMarketTime
         ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, hours, now) : null,
+      low: typeof m.regularMarketDayLow === "number" && hours && hours.start <= (m.regularMarketTime ?? 0) ? { price: m.regularMarketDayLow, since: hours.start } : null,
     });
   }
   return out;
@@ -129,6 +131,54 @@ export async function searchTickers(q: string): Promise<Match[]> {
     out.push({ s, n: it.longname || it.shortname || s, x: it.exchDisp || it.exchange });
   }
   return out;
+}
+
+export type Headline = { title: string; publisher: string; url: string; /** seconds since 1970 */ at: number };
+
+/** First words that many company names share, so on their own they do not point at one company. */
+const COMMON = new Set(["advanced", "american", "applied", "capital", "energy", "first", "general", "global", "international", "national", "public", "royal", "southern", "united", "western"]);
+const FORMS = /^(inc|corp|corporation|company|co|ltd|limited|plc|holdings?|group|trust|the|and|sa|nv|ag)$/i;
+
+/** Whether a headline is about this company, and not one that only lists its ticker among many. */
+export function aboutCompany(title: string, tickers: string[], sym: string, name: string): boolean {
+  if (tickers[0] === sym || (sym.length > 2 && new RegExp(`\\b${sym.replace(/[.]/g, "\\.")}\\b`).test(title))) return true;
+  const words = name.replace(/[,.()]/g, " ").split(/\s+/).filter((w) => w && !FORMS.test(w));
+  if (!words.length) return false;
+  const short = words[0].length > 3 && !COMMON.has(words[0].toLowerCase()) ? words[0] : words.slice(0, 2).join(" ");
+  return short.length > 3 && title.toLowerCase().includes(short.toLowerCase());
+}
+
+/** The newest headlines about one company from the last two weeks, at most three. */
+export async function fetchNews(sym: string, name: string): Promise<Headline[]> {
+  const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=1&newsCount=20&enableFuzzyQuery=false`);
+  const since = Date.now() / 1000 - 14 * 86_400, seen = new Set<string>(), out: Headline[] = [];
+  for (const n of body?.news ?? []) {
+    const title = String(n.title ?? "").trim(), url = String(n.link ?? ""), tickers = Array.isArray(n.relatedTickers) ? n.relatedTickers : [];
+    if (!title || !url.startsWith("https://") || !(n.providerPublishTime >= since) || seen.has(title)) continue;
+    if (!tickers.includes(sym) || !aboutCompany(title, tickers, sym, name)) continue;
+    seen.add(title);
+    out.push({ title, url, publisher: String(n.publisher ?? ""), at: n.providerPublishTime });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 3);
+}
+
+/**
+ * Days ("2027-01-28") a company reports earnings, from two weeks ago to about three months
+ * ahead. Yahoo lists a coming report only once the company has set the date, so an empty
+ * list does not mean that none is close.
+ */
+export async function fetchEarnings(sym: string): Promise<string[]> {
+  const now = Date.now(), day = 86_400_000;
+  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=earnings&lang=en-US&region=US&startDate=${now - 14 * day}&endDate=${now + 100 * day}&countPerDay=25&tickersFilter=${encodeURIComponent(sym)}`);
+  const days = body?.finance?.result?.earnings;
+  if (!Array.isArray(days)) throw new Error("no calendar");
+  return days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.timestampString) && d.records?.some((r: { ticker?: string }) => r.ticker === sym)).map((d) => d.timestampString);
+}
+
+/** How many shares one share has become since a moment, because of stock splits. 1 without any. */
+export async function splitsSince(sym: string, since: Date): Promise<number> {
+  const res = await fetchChart(sym, "5y", "1d", "split");
+  return Object.values(res.events?.splits ?? {}).filter((x) => x.date * 1000 > since.getTime()).reduce((t, x) => t * (x.numerator / x.denominator), 1);
 }
 
 export type IntradayRow = [number, number, number, number, number, number];

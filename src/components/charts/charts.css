@@ -238,3 +238,37 @@
 .sf-charts .trades li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 14px; font-variant-numeric: tabular-nums; }
 .sf-charts .trades button { min-height: 36px; font-size: 14px; }
 .sf-charts .trades p { margin: 10px 0 0; font-size: 13px; }
+
+/* "Help me decide", under the trade signal of a falling stock */
+.sf-charts .decide { margin-top: 14px; scroll-margin-top: 12px; }
+.sf-charts .decide .start { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border-color: var(--ink); background: var(--ink); color: var(--bg); text-align: left; }
+.sf-charts .decide .start b { font-size: 16px; white-space: nowrap; }
+.sf-charts .decide .start small { color: inherit; font-size: 13px; line-height: 1.3; text-align: right; }
+.sf-charts .decide ol, .sf-charts .decide ul { list-style: none; margin: 0; padding: 0; }
+.sf-charts .decide ol > li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.sf-charts .decide h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 400 14px/1.3 var(--font-sans), Inter, system-ui, sans-serif; color: var(--mute); }
+.sf-charts .decide h3 span { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--slate); color: var(--bg); font-size: 13px; font-weight: 600; }
+.sf-charts .decide .ans { margin: 6px 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.sf-charts .decide .ans small { font-size: 14px; }
+.sf-charts .decide li p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+.sf-charts .decide .cmpbar { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
+.sf-charts .decide .cmpbar b { text-align: right; font-variant-numeric: tabular-nums; }
+.sf-charts .decide .cmpbar .tr { height: 14px; }
+.sf-charts .decide .cmpbar i { display: block; height: 100%; border-radius: 3px; background: var(--up); }
+.sf-charts .decide .cmpbar .dn { background: var(--down); }
+.sf-charts .decide .part { height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--slate) 18%, var(--bg)); overflow: hidden; }
+.sf-charts .decide .part i { display: block; height: 100%; background: var(--slate); }
+.sf-charts .decide .heads li { padding: 4px 0; font-size: 14px; line-height: 1.4; }
+.sf-charts .decide .heads a { overflow-wrap: anywhere; }
+.sf-charts .decide .heads small { display: block; }
+.sf-charts .decide details summary { display: flex; align-items: center; min-height: 36px; width: max-content; font-size: 14px; color: var(--slate); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.sf-charts .decide details p { margin: 0 0 8px; color: var(--mute); }
+.sf-charts .decide form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.sf-charts .decide form label { width: 100%; color: var(--mute); }
+.sf-charts .decide .amt { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 100px; }
+.sf-charts .decide input { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); font-size: 16px; }
+.sf-charts .decide form button { min-height: 44px; }
+.sf-charts .decide .on button { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.sf-charts .decide .wlmsg { color: var(--down); }
+.sf-charts .decide .sofar { margin: 14px 0 0; padding: 12px 14px; border-left: 4px solid var(--slate); background: var(--bg); font-size: 16px; line-height: 1.45; }
+.sf-charts .decide .sofar b { display: block; font-size: 13px; color: var(--mute); }

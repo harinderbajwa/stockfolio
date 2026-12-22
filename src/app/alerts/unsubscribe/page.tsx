@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { roleById } from "@/lib/chart-rules/ladder";
-import { alertByToken } from "@/lib/alerts/unsubscribe";
+import { alertByToken, priceAlertByToken } from "@/lib/alerts/unsubscribe";
 import { confirmUnsubscribe } from "./actions";
 
 export const metadata: Metadata = { title: "Stop alerts" };
@@ -13,6 +13,27 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
   const token = typeof t === "string" ? t : "";
   const alert = await alertByToken(token);
 
+  const picked = alert ? null : await priceAlertByToken(token);
+  if (picked) {
+    return (
+      <main className="narrow">
+        <h1>Delete your {picked.symbol} price?</h1>
+        <p>We will no longer email you when {picked.symbol} falls to ${Number(picked.price).toFixed(2)}.</p>
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="t" value={token} />
+          <button type="submit">Delete this price</button>
+        </form>
+      </main>
+    );
+  }
+  if (!alert && done === "1") {
+    return (
+      <main className="narrow">
+        <h1>Price deleted</h1>
+        <p>You will not get an email about it. You can manage your alerts from <Link href="/account#alerts">your account</Link>.</p>
+      </main>
+    );
+  }
   if (!alert) {
     return (
       <main className="narrow">

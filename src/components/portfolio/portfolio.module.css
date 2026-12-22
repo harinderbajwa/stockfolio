@@ -51,6 +51,8 @@
 .cards b, .cards small { display: block; }
 .cards small { margin-top: 2px; font-size: 13px; color: var(--mute); }
 
+.help { display: block; margin-top: 3px; font-size: 14px; font-style: normal; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
 /* list of stocks */
 .listhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .listhead small { font: 400 16px var(--font-sans), sans-serif; color: var(--mute); }
