@@ -15,8 +15,8 @@ import { RULES, LIBRARY_VERSION } from './library.js';
 const W = Object.fromEntries(RULES.map(r => [r.id, r.weight]));
 
 /* ---------- maths ---------- */
-const smaArr = (v, n) => { const o = Array(v.length).fill(null); let s = 0; for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
-function rsiArr(v, n = 14) {
+export const smaArr = (v, n) => { const o = Array(v.length).fill(null); let s = 0; for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
+export function rsiArr(v, n = 14) {
   const o = Array(v.length).fill(null); let g = 0, l = 0;
   for (let i = 1; i < v.length; i++) {
     const d = v[i] - v[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
@@ -25,7 +25,7 @@ function rsiArr(v, n = 14) {
   }
   return o;
 }
-function atrArr(d, n = 14) {
+export function atrArr(d, n = 14) {
   const tr = d.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - d[i - 1].c), Math.abs(b.l - d[i - 1].c)) : b.h - b.l);
   const o = Array(d.length).fill(null); let a = null;
   for (let i = 0; i < d.length; i++) { if (i === n - 1) a = tr.slice(0, n).reduce((x, y) => x + y) / n; else if (i >= n) a = (a * (n - 1) + tr[i]) / n; o[i] = a; }
@@ -85,7 +85,7 @@ export function toWeekly(d) {
 }
 
 /** Is bars[i..i+2] a displacement leg in direction dir (rule displacement)? */
-function displacementAt(d, i, dir) {
+export function displacementAt(d, i, dir) {
   if (i < 10 || i >= d.length) return false;
   const avg = d.slice(i - 10, i).reduce((s, b) => s + body(b), 0) / 10 || 1e-9;
   const b = d[i], rng = b.h - b.l || 1e-9;
@@ -106,7 +106,7 @@ function displacementAt(d, i, dir) {
  * character (against the prior trend) and as a market structure shift when a sweep came
  * first and the break came with displacement (rule choch-vs-mss).
  */
-function structureBreaks(d, z) {
+export function structureBreaks(d, z) {
   const out = [];
   let lastH = null, lastL = null, si = 0, trend = 0;
   const usedH = new Set(), usedL = new Set();
@@ -141,7 +141,7 @@ function sweptBefore(d, z, s, side) {
 }
 
 /** The last down-close (or up-close) candle or run of them at or before index i. */
-function lastOpposite(d, i, dir, maxRange = Infinity) {
+export function lastOpposite(d, i, dir, maxRange = Infinity) {
   let j = i;
   const opp = dir > 0 ? down : up;
   while (j > 0 && !opp(d[j]) && i - j < 6) j--;
@@ -156,7 +156,7 @@ function lastOpposite(d, i, dir, maxRange = Infinity) {
 }
 
 /** Status of a zone after it formed: untested, held, failed (by closes). */
-function zoneStatus(d, zone, dir, start) {
+export function zoneStatus(d, zone, dir, start) {
   let touched = false;
   for (let i = start; i < d.length; i++) {
     const b = d[i];

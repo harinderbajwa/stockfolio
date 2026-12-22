@@ -31,8 +31,7 @@ insert into public.features (key, label, description, sort) values
   ('signups',      'New sign-ups',     'Let visitors create their own accounts. When off, only people you invite can join.', 1),
   ('compare',      'Compare tickers',  'Overlay a second ticker on the chart.', 2),
   ('csv_import',   'CSV import',       'Let members chart their own price files.', 3),
-  ('price_levels', 'Price levels',     'Let members mark support and resistance lines.', 4),
-  ('signals',      'Signals panel',    'Show the trend, momentum and crossover summary beside the chart.', 5)
+  ('price_levels', 'Price lines',      'Let members draw their own support and resistance lines.', 4)
 on conflict (key) do nothing;
 
 -- 3. Emails the owner has invited. Written only from the admin area (secret key); no policies, so

@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { roleById } from "@/lib/chart-rules/ladder";
+import { alertByToken } from "@/lib/alerts/unsubscribe";
+import { confirmUnsubscribe } from "./actions";
+
+export const metadata: Metadata = { title: "Stop alerts" };
+
+// Linked from every alert email. Works without signing in: the link's token names one alert.
+// A button (not the link itself) turns it off, so mail scanners that open links change nothing.
+export default async function UnsubscribePage({ searchParams }: PageProps<"/alerts/unsubscribe">) {
+  const { t, done } = await searchParams;
+  const token = typeof t === "string" ? t : "";
+  const alert = await alertByToken(token);
+
+  if (!alert) {
+    return (
+      <main className="narrow">
+        <h1>Link not recognised</h1>
+        <p>This alert may have been deleted. You can manage your alerts from <Link href="/account#alerts">your account</Link>.</p>
+      </main>
+    );
+  }
+  const role = roleById[alert.role]?.name ?? alert.role;
+  if (!alert.enabled || done === "1") {
+    return (
+      <main className="narrow">
+        <h1>Alerts stopped</h1>
+        <p>You will not get more emails for <b>{alert.symbol}</b> ({role}). Turn them back on from the chart or <Link href="/account#alerts">your account</Link>.</p>
+      </main>
+    );
+  }
+  return (
+    <main className="narrow">
+      <h1>Stop alerts for {alert.symbol}?</h1>
+      <p>You get an email when {alert.symbol} gives a buy or sell signal for the {role} role.</p>
+      <form action={confirmUnsubscribe}>
+        <input type="hidden" name="t" value={token} />
+        <button type="submit">Stop these alerts</button>
+      </form>
+    </main>
+  );
+}

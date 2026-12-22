@@ -6,7 +6,7 @@ Stock charts and technical analysis for members. Visitors must create an account
 - **Supabase** for sign-up, login, email confirmation, password reset and the member database
 - **lightweight-charts 5** for the chart workstation (candles, volume, SMA/EMA, Bollinger, RSI, MACD, stochastics, compare, price levels, CSV import)
 
-Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). It is served only to signed-in users through `/api/prices/[symbol]`. Live data comes later.
+Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). Licensed live data comes later.
 
 ## What's in the app
 
@@ -15,12 +15,13 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/` | everyone | Landing page with sign-up and log-in buttons |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
-| `/account`, `/account/password` | members | Change name or password |
+| `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts |
+| `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
 
 **The first account created becomes the owner**, and is the only account that can open `/admin`. Everyone after that is a member. The database allows exactly one owner, so nobody can be promoted.
 
-Feature switches in `/admin`: new sign-ups (off = invite-only), compare tickers, CSV import, price levels, signals panel. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
+Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`): new sign-ups (off = invite-only), compare tickers, CSV import, price lines. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
 
 Access rules live in three places, so a mistake in one doesn't open the door:
 
@@ -28,12 +29,20 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 2. Each page and server action checks again with `requireUser()` / `requireAdmin()` from `src/lib/auth.ts`.
 3. Row level security in Postgres: members can read only their own profile, can't change roles and can't change feature switches. The admin area uses the secret key on the server only.
 
+## Charts page: three levels of detail
+
+`/charts` is written for people new to investing. Each card (Trade signal, Chart health, Key numbers) opens in three steps: the answer, the reasons in everyday words, then the full technical read. The plain wording is in `src/lib/chart-rules/plain.js`; it only rewords what the engine found, so a new rule in `engine.js` needs a sentence there too. Chart settings, compare, indicators and CSV import are behind **Customize**.
+
+**Do you own this stock?** on the Trade signal card is optional. The chart analysis is the same either way; the answer changes the advice (`src/lib/chart-rules/position.js`). People who do not own it see buy, wait or avoid. Owners see hold, add more, take some profit, or a warning when the trend turns down, with a price to watch and, if they enter what they paid and how many shares they have, their gain or loss in dollars. With two or more stocks entered, it warns when one company is over a quarter of them. Anyone can enter how much they would invest, and sees how many shares that buys and what they could lose, or is told to keep the money when it is not a good time to buy. Answers are private to each member (table `public.holdings`, migration `20261221230000_holdings.sql`). Until that migration is run, an answer lasts only until the page is closed.
+
+The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`.
+
 ## Set up (one time, about 15 minutes)
 
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a project (the free tier is fine).
-2. Open **SQL Editor** and run each file in `supabase/migrations/`, oldest first: `20261219000000_profiles.sql`, then `20261220000000_owner_and_features.sql`.
+2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261219000000_profiles.sql` and run it. Then do the same with every later file in `supabase/migrations/`, oldest first (for example `20261221000000_watchlists.sql`).
 3. Open **Project Settings → API Keys** and copy the **Project URL**, the **publishable key** and a **secret key**.
 
 ### 2. Put it on Vercel
@@ -59,7 +68,41 @@ In Supabase **Authentication → URL Configuration**:
 
 Then create your account at `/signup`. Being first, you are the owner.
 
-### 4. Recommended before you invite real users
+### 4. Email alerts (optional)
+
+Members can turn on an email alert for any stock from the **Trade signal** card on `/charts`. It follows the trading role they had selected. The app emails them when that stock's signal turns into **Buy signal** or a **Warning** (the trigger fired). They can also tick "Also email me when a setup starts forming" to get a heads-up when price reaches the point of interest. A new alert stays quiet on its first check and only emails on the next change. The same alert is not repeated within a cool-down (30 minutes for day traders, up to 3 days for long term). Every email has a link that stops that alert.
+
+If the member answered **Do you own this stock?** on that card, the emails follow the answer: owners hear when there is a warning, or it is time to take some profit or add more, and people who do not own it hear only about good times to buy.
+
+To switch it on:
+
+1. Run `supabase/migrations/20261221190000_alerts.sql` in the Supabase SQL Editor.
+2. Create a [Resend](https://resend.com) account, verify your sending domain, and create an API key. Until a domain is verified, Resend only delivers to your own address.
+3. In Vercel, add `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` (such as `Stockfolio <alerts@your-domain.com>`) and `CRON_SECRET` (any long random string), then redeploy.
+4. `vercel.json` runs the job once a day after the close (16:30 or 17:30 New York time). That works on the free plan and covers long and medium term alerts.
+5. For day and short term alerts, the job must run every few minutes during the trading day. Vercel's free plan can't do that, so Supabase does it: open `supabase/alerts-schedule.sql`, put in your site address and the same `CRON_SECRET`, and run it in the SQL Editor.
+
+To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
+
+### 5. Connect Robinhood (optional)
+
+Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. All three ways are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
+
+**Through SnapTrade.** The member signs in at Robinhood and approves read-only access.
+
+1. Create a [SnapTrade](https://snaptrade.com) account and a **commercial** API key (a personal key cannot register members).
+2. In Vercel, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY`, then redeploy.
+3. The free plan covers 5 connections. SnapTrade must approve the site before real members can connect.
+
+**With a helper on the member's computer.** `public/stockfolio-helper.mjs` is one file with no dependencies that needs Node 20+. It signs in to Robinhood's Trading MCP server in the member's browser and can call only two tools, `get_accounts` and `get_equity_positions`. The sign-in stays in `~/.stockfolio-helper.json`, readable only by that user; account numbers are scrambled before anything is sent. Robinhood has no read-only sign-in, so the limit to reading is in the helper itself.
+
+Only the admin sees the helper. Robinhood's pages do not say whether a company may give its members one, so get a written yes before setting `ROBINHOOD_HELPER_FOR_MEMBERS=true`.
+
+**By uploading a report.** The member downloads their account activity (a CSV file) from Robinhood and picks it on `/account`. Run `supabase/migrations/20261222120000_broker_transactions.sql` to switch it on; it needs no keys. The file is read in the browser and only stock trades and those dividend share counts are sent, not bank transfers, amounts of dividends or options. Trades are kept with their dates (`broker_transactions`) and shown under the chart and as marks on it. Shares owned and the average price paid are worked out from them (`src/lib/brokers/trades.ts`): oldest shares sold first, splits applied, and a stock that does not add up is left out with a note saying so. Dividend rows give the shares held on a date, which is how buys missing from the report are noticed. A new report replaces the days it covers, so overlapping reports are safe.
+
+How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
+
+### 6. Recommended before you invite real users
 
 - **Email sender**: Supabase's built-in email is rate limited and meant for testing. Add your own SMTP (Resend, Postmark, SendGrid…) under **Authentication → Emails → SMTP Settings**.
 - **Email templates** (optional, makes links work even when opened on another device or browser): under **Authentication → Emails → Templates**, change the link in each template to
@@ -101,8 +144,18 @@ src/app/auth/accept/         Handles admin invite links (default template)
 src/app/charts/              Members-only chart page
 src/components/charts/       Chart workstation (ported from the original prototype)
 src/app/admin/               Admin area
-src/app/api/prices/[symbol]/ Price data for signed-in users
-supabase/migrations/         Database schema: profiles, roles, row level security
+src/app/api/prices/[symbol]/ Daily prices for signed-in users (snapshot, else Yahoo)
+src/app/api/bars/[symbol]/   Intraday candles from Yahoo
+src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
+src/app/api/quotes/          Latest prices for watchlists
+src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
+src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
+src/app/api/helper/          What the Robinhood helper talks to
+src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
+public/stockfolio-helper.mjs The helper members run on their own computer
+src/lib/alerts/              When to check, when to email, the email itself
+src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
+supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
 ```
 
 Not investment advice.

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { getFeatures } from "@/lib/features";
+import { ThemePicker } from "@/components/theme-picker";
 import { signOut } from "@/app/(auth)/actions";
 
-export async function SiteHeader() {
+export async function SiteHeader({ theme }: { theme: string }) {
   const user = await getCurrentUser();
   const { signups } = user ? { signups: false } : await getFeatures();
   return (
@@ -11,6 +12,7 @@ export async function SiteHeader() {
       <div className="wrap">
         <Link href={user ? "/charts" : "/"} className="brand">Stockfolio</Link>
         <nav aria-label="Main">
+          <ThemePicker initial={theme} />
           {user ? (
             <>
               <Link href="/charts">Charts</Link>
