@@ -12,7 +12,7 @@
 const DEFS = /** @type {const} */ ({
   /* which way is it going */
   swingSide: { rule: 'swing-points', value: 2, unit: 'candles', label: 'Candles on each side that must be lower (or higher) for a turning point' },
-  swingSideShort: { rule: 'swing-points', value: 1, unit: 'candles', label: 'The same, on weekly candles in the health check and on signal charts with a short history' },
+  swingSideShort: { rule: 'swing-points', value: 1, unit: 'candles', label: 'The same, on the big picture chart in the health check and on signal charts with a short history' },
   longHistory: { rule: 'swing-points', value: 120, unit: 'candles', label: 'A signal chart with this many candles or fewer has a short history' },
   minCandles: { rule: 'trend-by-swings', value: 30, unit: 'candles', label: 'Fewest candles needed to read a chart for a signal' },
 
@@ -56,7 +56,7 @@ const DEFS = /** @type {const} */ ({
   fadeRecent: { rule: 'volume-fade', value: 40, unit: 'candles', label: 'How recent the new high must be' },
   divergencePoints: { rule: 'momentum-divergence', value: 3, unit: 'points', label: 'How much weaker the momentum score (RSI) must be' },
   divergenceRecent: { rule: 'momentum-divergence', value: 40, unit: 'candles', label: 'How recent the last high or low must be' },
-  strongVolume: { rule: 'candle-delta', value: 1.3, unit: 'x', label: 'Volume that backs a rise, compared with the 20-day average' },
+  strongVolume: { rule: 'candle-delta', value: 1.3, unit: 'x', label: 'Volume that backs a rise, compared with the average of the 20 candles before' },
   twinDistance: { rule: 'double-top', value: 0.015, unit: '%', label: 'The two highs must be within this distance (the two lows of a double bottom too)' },
   twinGap: { rule: 'double-top', value: 5, unit: 'candles', label: 'Fewest candles between them (double bottom too)' },
   twinRecent: { rule: 'double-top', value: 60, unit: 'candles', label: 'How recent the second one must be (double bottom too)' },

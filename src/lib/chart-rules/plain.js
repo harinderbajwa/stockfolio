@@ -91,24 +91,33 @@ const SIGNS = {
   'break-of-structure': ['The price pushed past its last high.', 'The price dropped past its last low.'],
   'choch-vs-mss': ['The recent fall may be ending.', 'The recent rise may be ending.'],
   'liquidity-sweep': ['It dipped to a new low, then buyers pushed it back up.', 'It poked above an old high, then sellers pushed it back down.'],
-  'displacement': ['There was a strong jump up in the last two weeks.', 'There was a strong drop in the last two weeks.'],
   'big-candle-trap': ['A big recent drop did not hold.', 'A big recent jump did not hold.'],
   'volume-fade': ['Fewer people were selling at the last low.', 'Fewer people were buying at the last high.'],
   'momentum-divergence': ['The selling is losing strength.', 'The buying is losing strength.'],
-  'candle-delta': ['The last day ended strong, with lots of buying.', 'The last day was up, but it faded before the close.'],
   'order-block': ZONE, 'breaker-block': ZONE, 'mitigation-block': ZONE,
   'premium-discount': ['The price is in the cheaper half of its recent range.', 'The price is in the pricier half of its recent range while the trend is down.'],
-  'double-top': ['It stopped at the same high twice, then recovered.', 'It stopped at the same high twice, then fell.'],
-  'double-bottom': ['It bounced off the same low twice, then rose.', 'It bounced off the same low twice, then slipped.'],
-  'top-down': ['Week by week, the price is going up.', 'Week by week, the price is going down.'],
   'regime-sizing': ['The overall market is healthy.', 'The overall market is weak, which drags most stocks down.'],
+};
+
+// How long things take on the charts each holding time reads (readHealth in ladder.js): the last
+// ten candles of the main view, its last candle, and one candle after another on the big picture.
+const PACE = {
+  day: { recent: 'last few hours', last: 'last 15 minutes', step: 'Hour by hour' },
+  short: { recent: 'last week', last: 'last few hours', step: 'Day by day' },
+  medium: { recent: 'last two weeks', last: 'last day', step: 'Week by week' },
+  long: { recent: 'last ten weeks', last: 'last week', step: 'Month by month' },
 };
 
 /**
  * One plain sentence for a finding that points up or down.
  * @param {{ rule: string, dir: number, title: string }} f
+ * @param {string} [role] the holding time it was read for
  */
-export function plainSign(f) {
+export function plainSign(f, role = 'medium') {
+  const T = PACE[role], up = f.dir > 0;
+  if (f.rule === 'displacement') return `There was a strong ${up ? 'jump up' : 'drop'} in the ${T.recent}.`;
+  if (f.rule === 'candle-delta') return up ? `The ${T.last} ended strong, with lots of buying.` : `The price rose in the ${T.last}, but faded before the end.`;
+  if (f.rule === 'top-down') return `${T.step}, the price is going ${up ? 'up' : 'down'}.`;
   if (/failed$/i.test(f.title) && SIGNS[f.rule] === ZONE)
     return f.dir > 0 ? 'The price pushed up through an area where sellers stepped in before.' : 'The price fell through an area where buyers stepped in before.';
   if (f.rule === 'retest') {
