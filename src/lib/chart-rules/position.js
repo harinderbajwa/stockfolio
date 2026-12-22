@@ -18,6 +18,19 @@ import { plainVerdict, WARNING_CAVEAT } from './plain.js';
  */
 
 /**
+ * What to go by when a stock is also in the member's connected Robinhood account. The account
+ * says whether they own it, how many and (if it knows) the price paid; the rest is what they
+ * typed. Without an import it is just what they typed.
+ * @param {Position | null | undefined} typed
+ * @param {{ shares: number, paid: number | null } | null | undefined} imported
+ * @returns {Position | null}
+ */
+export function mergePosition(typed, imported) {
+  if (!imported) return typed ?? null;
+  return { owns: true, paid: imported.paid ?? typed?.paid ?? null, shares: imported.shares, budget: typed?.budget ?? null };
+}
+
+/**
  * @typedef {object} Advice
  * @property {'buy'|'wait'|'avoid'|'add'|'hold'|'trim'|'lean'|'warn'|'none'} key
  * @property {string} state what the alert job remembers, to notice when the advice changes

@@ -15,7 +15,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/` | everyone | Landing page with sign-up and log-in buttons |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
-| `/account`, `/account/password` | members | Change name or password; list, pause and delete email alerts |
+| `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | admins | Member list, invite by email, make/remove admin, suspend/restore, delete |
 
@@ -82,7 +82,23 @@ To switch it on:
 
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
 
-### 5. Recommended before you invite real users
+### 5. Connect Robinhood (optional)
+
+Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. Both ways are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
+
+**Through SnapTrade.** The member signs in at Robinhood and approves read-only access.
+
+1. Create a [SnapTrade](https://snaptrade.com) account and a **commercial** API key (a personal key cannot register members).
+2. In Vercel, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY`, then redeploy.
+3. The free plan covers 5 connections. SnapTrade must approve the site before real members can connect.
+
+**With a helper on the member's computer.** `public/stockfolio-helper.mjs` is one file with no dependencies that needs Node 20+. It signs in to Robinhood's Trading MCP server in the member's browser and can call only two tools, `get_accounts` and `get_equity_positions`. The sign-in stays in `~/.stockfolio-helper.json`, readable only by that user; account numbers are scrambled before anything is sent. Robinhood has no read-only sign-in, so the limit to reading is in the helper itself.
+
+Only the admin sees the helper. Robinhood's pages do not say whether a company may give its members one, so get a written yes before setting `ROBINHOOD_HELPER_FOR_MEMBERS=true`.
+
+How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If both ways are connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
+
+### 6. Recommended before you invite real users
 
 - **Email sender**: Supabase's built-in email is rate limited and meant for testing. Add your own SMTP (Resend, Postmark, SendGrid…) under **Authentication → Emails → SMTP Settings**.
 - **Email templates** (optional, makes links work even when opened on another device or browser): under **Authentication → Emails → Templates**, change the link in each template to
@@ -129,6 +145,10 @@ src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
 src/app/api/quotes/          Latest prices for watchlists
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
+src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
+src/app/api/helper/          What the Robinhood helper talks to
+src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
+public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
 supabase/migrations/         Database schema: profiles, roles, watchlists, row level security

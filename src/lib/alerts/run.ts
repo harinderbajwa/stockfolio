@@ -2,7 +2,7 @@ import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
 import { plainVerdict } from "@/lib/chart-rules/plain";
-import { adviseFor, budgetAdvice, gainWords, shareWords } from "@/lib/chart-rules/position";
+import { adviseFor, budgetAdvice, gainWords, mergePosition, shareWords } from "@/lib/chart-rules/position";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { fetchDaily, fetchIntraday } from "@/lib/yahoo";
@@ -81,15 +81,30 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 
 type Db = ReturnType<typeof createAdminClient>;
 
-/** Who owns what, keyed `user:symbol`. Empty until the holdings migration has been run. */
+/** Who owns what, keyed `user:symbol`: what members typed, with what their Robinhood account says on top. */
 async function readPositions(db: Db, userIds: string[], symbols: string[]): Promise<Map<string, Position>> {
   const out = new Map<string, Position>();
+  for (const h of await readOwned(db, "holdings", "user_id, symbol, owns, paid, shares, budget", userIds, symbols)) {
+    out.set(`${h.user_id}:${h.symbol}`, { owns: !!h.owns, paid: num(h.paid), shares: num(h.shares), budget: num(h.budget) });
+  }
+  for (const h of await readOwned(db, "imported_positions", "user_id, symbol, shares, paid", userIds, symbols)) {
+    const key = `${h.user_id}:${h.symbol}`;
+    out.set(key, mergePosition(out.get(key), { shares: Number(h.shares), paid: num(h.paid) })!);
+  }
+  return out;
+}
+
+type OwnedRow = { user_id: string; symbol: string; owns?: boolean; paid: unknown; shares: unknown; budget?: unknown };
+
+/** All matching rows of one table. Empty until its migration has been run. */
+async function readOwned(db: Db, table: string, cols: string, userIds: string[], symbols: string[]): Promise<OwnedRow[]> {
+  const out: OwnedRow[] = [];
   const PAGE = 1000;
   for (let i = 0; i < userIds.length; i += 200) {
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
-        .from("holdings")
-        .select("user_id, symbol, owns, paid, shares, budget")
+        .from(table)
+        .select(cols)
         .in("user_id", userIds.slice(i, i + 200))
         .in("symbol", symbols)
         .order("user_id")
@@ -98,9 +113,9 @@ async function readPositions(db: Db, userIds: string[], symbols: string[]): Prom
       if (error) {
         if (["42P01", "PGRST205", "42703"].includes(error.code)) return out;
         // Without the answers an owner could get the wrong advice, so stop and try again next pass.
-        throw new Error(`Could not read holdings: ${error.message}`);
+        throw new Error(`Could not read ${table}: ${error.message}`);
       }
-      for (const h of data) out.set(`${h.user_id}:${h.symbol}`, { owns: h.owns, paid: num(h.paid), shares: num(h.shares), budget: num(h.budget) });
+      out.push(...(data as unknown as OwnedRow[]));
       if (data.length < PAGE) break;
     }
   }

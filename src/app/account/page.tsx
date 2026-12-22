@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUser, type CurrentUser } from "@/lib/auth";
+import { helperAllowed } from "@/lib/brokers/helper";
+import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
+import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
+import { RobinhoodConnections, type Connection } from "@/components/robinhood-connections";
 
 export const metadata: Metadata = { title: "Account" };
+export const maxDuration = 60; // updating holdings waits for SnapTrade
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const user = await requireUser("/account");
+  const returned = (await searchParams).snaptrade;
   return (
     <main className="narrow">
       <h1>Your account</h1>
@@ -16,7 +22,43 @@ export default async function AccountPage() {
       </p>
       <NameForm fullName={user.fullName ?? ""} />
       <p><Link href="/account/password">Change your password</Link></p>
+      <Robinhood user={user} returned={typeof returned === "string" ? returned : undefined} />
       <AlertsManager />
     </main>
+  );
+}
+
+async function Robinhood({ user, returned }: { user: CurrentUser; returned?: string }) {
+  const db = await createClient();
+  const [links, owned] = await Promise.all([
+    db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error"),
+    db.from("broker_holdings").select("method, symbol").limit(1000),
+  ]);
+  const admin = user.role === "admin";
+  if (links.error) {
+    // Members see nothing until the site is ready for it.
+    if (!admin) return null;
+    const missing = ["42P01", "PGRST205"].includes(links.error.code);
+    return (
+      <section id="robinhood" style={{ marginTop: 32 }}>
+        <h2>Robinhood</h2>
+        <p className="notice error">
+          {missing ? "Not set up yet: run the broker connections migration in Supabase." : "Could not load your connections. Reload the page to try again."}
+        </p>
+      </section>
+    );
+  }
+  const count = (m: string) => new Set((owned.data ?? []).filter((h) => h.method === m).map((h) => h.symbol)).size;
+  return (
+    <RobinhoodConnections
+      connections={links.data as Connection[]}
+      stocks={{ snaptrade: count("snaptrade"), helper: count("helper") }}
+      offer={{
+        snaptrade: snaptradeConfigured() ? "ready" : admin ? "Not set up yet: add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in Vercel." : "Not available yet.",
+        helper: helperAllowed(user) ? "ready" : "Not available yet.",
+      }}
+      helperNote={admin && process.env.ROBINHOOD_HELPER_FOR_MEMBERS !== "true" ? "Only you, the admin, can see this option for now." : undefined}
+      returned={returned}
+    />
   );
 }

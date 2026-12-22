@@ -1,0 +1,13 @@
+.way { border-radius: 8px; margin-top: 12px; font-size: 15px; }
+.way h3 { margin: 0 0 6px; font-size: 17px; }
+.way p { margin: 0 0 10px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons + p { margin: 10px 0 0; }
+.settings { display: grid; gap: 12px; margin: 4px 0 14px; padding: 12px 0; border-block: 1px solid var(--rule); }
+.settings > label { display: grid; gap: 4px; font-weight: 500; }
+.settings fieldset { border: 0; margin: 0; padding: 0; }
+.settings legend { padding: 0; font-weight: 500; }
+.settings .check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 400; }
+.check input { width: 18px; height: 18px; flex: none; }
+.steps { padding-left: 20px; margin: 14px 0 0; display: grid; gap: 10px; }
+.steps code { display: block; margin: 6px 0; padding: 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
