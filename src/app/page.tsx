@@ -6,6 +6,7 @@ import { emailConfigured } from "@/lib/alerts/email";
 import { getCurrentUser } from "@/lib/auth";
 import { PARTS_TEST } from "@/lib/chart-rules/parts.js";
 import { explainSignal } from "@/lib/chart-rules/plain.js";
+import { RISK_TEST } from "@/lib/chart-rules/risk.js";
 import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
 
@@ -34,6 +35,22 @@ const EXAMPLES = [
 // `a` must be one of ANSWERS: the page prints all of them and circles that one.
 const ANSWERS = ["Yes", "A little", "Usually not", "No"] as const;
 const TESTS: { q: string; a: (typeof ANSWERS)[number]; text: string }[] = [
+  // The first three: 320 other US stocks, 1995 to 2026. See src/lib/chart-rules/risk.js.
+  {
+    q: "Can we tell you which stocks are more likely to fall hard?",
+    a: "Yes",
+    text: "About 1 in 3 stocks we call very bumpy fell 20% or more within six months. For the ones we call calm, it was 1 in 12.",
+  },
+  {
+    q: "Can we say how far a price may move?",
+    a: "Yes",
+    text: `The price three months later was inside our range ${RISK_TEST.inside}% of the time. In the 2008 crash it was ${RISK_TEST.crash}%. The range does not say which way the price will go.`,
+  },
+  {
+    q: "Can we tell which stocks jump when they report earnings?",
+    a: "Yes",
+    text: "Of stocks that usually move 7% or more around earnings, about 1 in 4 moved over 10% the next time. Of those that usually move less than 2%, about 1 in 100 did.",
+  },
   {
     q: "Do stocks do better after our buy signals?",
     a: "No",
@@ -120,7 +137,7 @@ export default async function Home() {
         <div className="wrap">
           <h2>We test our signals and show you the results</h2>
           <p className={styles.lede}>
-            We ran our rules on past prices of 164 large US stocks. Signals help you read a chart. They do not predict the price.
+            We ran our rules on past prices of hundreds of US stocks. We can tell you how rough the ride may be. We cannot tell you if a price will go up.
           </p>
           <dl>
             {TESTS.map((t) => (
@@ -140,10 +157,13 @@ export default async function Home() {
             <summary>How we tested, and the limits</summary>
             <p>
               We ran the app’s rules for each past day, using only prices known up to that day, and compared the results with the
-              other stocks in the test. The figures for signals, waiting and buying in parts cover 2012 to 2026. Chart shapes cover 1995 to 2026.
+              other stocks in the test. The figures for signals, waiting and buying in parts cover 164 large US
+              stocks, 2012 to 2026. Chart shapes cover the same stocks, 1995 to 2026. The answers on big falls, price ranges and earnings
+              cover 320 other US stocks, 1995 to 2026.
             </p>
             <p>
-              All 164 companies still trade today. Companies that failed are missing, which makes holding look better than it was.
+              All these companies still trade today. Companies that failed are missing, which makes holding look better than it was and big
+              falls look rarer.
               Buy signals, waiting and buying in parts were tested only for holding times of a month or more. Day trading signals were not
               tested. Past prices do not tell you what happens next.
             </p>
