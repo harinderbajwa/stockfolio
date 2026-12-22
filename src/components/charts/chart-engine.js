@@ -7,7 +7,7 @@ import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
@@ -538,7 +538,10 @@ export function mountChart(root, features = {}, hold = {}) {
       + row(buy ? 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
 
     // level 0: the answer
-    let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}</b></div><p class="sum">${esc(V.text)}</p>`;
+    const X = explainSignal(V.title);
+    let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}</b>`
+      + (X ? `<button type="button" class="ask" data-ask aria-expanded="false" aria-label="What does this mean?"><span aria-hidden="true">?</span></button><div class="tipbox" role="status"><p><b>What it means</b>${esc(X.means)}</p><p><b>What you can do</b>${esc(X.todo)}</p></div>` : '') + '</div>'
+      + `<p class="sum">${esc(V.text)}</p>`;
     if (owns) h += ownerPrices(A, pos, fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close, row, f);
     if (A && !owns && !buy) { /* nothing to buy, so no prices to act on */ }
     else if (owns && L.state !== 'wait-pullback' && L.state !== 'wait-trigger') { /* the owner's own prices say it all */ }
@@ -710,7 +713,11 @@ export function mountChart(root, features = {}, hold = {}) {
   on($('ladder'), 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.role) setRole(b.dataset.role);
+    if ('ask' in b.dataset) b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
   });
+  const closeAsk = () => $('ladder').querySelector('[data-ask]')?.setAttribute('aria-expanded', 'false');
+  on(document, 'pointerdown', e => { if (!e.target.closest('.verdict')) closeAsk(); });
+  on(document, 'keydown', e => { if (e.key === 'Escape') closeAsk(); });
   on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); render(false); });
   on($('ctype'), 'change', e => { S.ctype = e.target.value; go(true); });
   on($('log'), 'click', () => { S.log = !S.log; go(true); });

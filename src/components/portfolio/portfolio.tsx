@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import { useTip, type Tip } from "@/components/explain";
+import { explainSignal } from "@/lib/chart-rules/plain";
 import { shareWords, signalWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
 import { watchQuotes } from "@/lib/live-quotes";
@@ -211,10 +213,11 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
           );
         })}
         {tip && at && (
-          <div className={styles.tip} aria-hidden="true" style={{ left: Math.min(Math.max(tip.x + tip.w / 2, 110), width - 110), ...(tip.y + tip.h / 2 < height / 2 ? { top: tip.y + Math.min(tip.h, 96) + 4 } : { bottom: height - tip.y + 4 }) }}>
+          <div className={styles.tip} aria-hidden="true" style={{ left: Math.min(Math.max(tip.x + tip.w / 2, 130), width - 130), ...(tip.y + tip.h / 2 < height / 2 ? { top: tip.y + Math.min(tip.h, 96) + 4 } : { bottom: height - tip.y + 4 }) }}>
             <b>{at.s}</b> {usd(at.worth!)} · {partOf(at.part!)}
             {at.gainPct != null && <div>{arrow(at.gainPct)} {pct(at.gainPct)} since you bought</div>}
             {signal(at.s) && <div>{icon(signal(at.s)!)} {signal(at.s)!.title}</div>}
+            {signal(at.s) && <div className={styles.means}>{explainSignal(signal(at.s)!.title)?.means}</div>}
           </div>
         )}
       </div>
@@ -222,14 +225,32 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
   );
 }
 
+type Card = { l: Line; tone: Tone; icon: string; text: string; tip: Tip | null; rank: number };
+const ONE_COMPANY: Tip = {
+  means: "If this one company has bad news, a big part of your money drops with it.",
+  todo: "Spreading money over more companies softens that. You can do it slowly, by putting new money elsewhere.",
+};
+
+function LookCard({ c }: { c: Card }) {
+  const { area, ask } = useTip(`${c.l.s}: ${c.text}`, c.tip);
+  return (
+    <li {...area}>
+      <Link href={chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
+        <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}</span>
+      </Link>
+      {ask}
+    </li>
+  );
+}
+
 /** The few stocks worth opening first. */
 function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
   const [all, setAll] = useState(false);
   const cards = lines.flatMap((l) => {
-    const s = signal(l.s), out: { l: Line; tone: Tone; icon: string; text: string; rank: number }[] = [];
-    if (l.heavy) out.push({ l, tone: "wait", icon: "!", text: `${partOf(l.part!)} of your money in one company`, rank: 0 });
-    if (s?.key === "warn") out.push({ l, tone: "down", icon: icon(s), text: s.title, rank: 1 });
-    if (s?.key === "trim") out.push({ l, tone: "wait", icon: icon(s), text: s.title, rank: 2 });
+    const s = signal(l.s), out: Card[] = [];
+    if (l.heavy) out.push({ l, tone: "wait", icon: "!", text: `${partOf(l.part!)} of your money in one company`, tip: ONE_COMPANY, rank: 0 });
+    if (s?.key === "warn") out.push({ l, tone: "down", icon: icon(s), text: s.title, tip: explainSignal(s.title), rank: 1 });
+    if (s?.key === "trim") out.push({ l, tone: "wait", icon: icon(s), text: s.title, tip: explainSignal(s.title), rank: 2 });
     return out;
   }).sort((a, b) => a.rank - b.rank || (b.l.worth ?? 0) - (a.l.worth ?? 0));
   if (!cards.length) return null;
@@ -237,13 +258,7 @@ function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
     <section aria-labelledby="look">
       <h2 id="look">Needs a look</h2>
       <ul className={styles.cards}>
-        {cards.slice(0, all ? undefined : 6).map((c) => (
-          <li key={c.l.s + c.rank}>
-            <Link href={chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
-              <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}</span>
-            </Link>
-          </li>
-        ))}
+        {cards.slice(0, all ? undefined : 6).map((c) => <LookCard key={c.l.s + c.rank} c={c} />)}
       </ul>
       {cards.length > 6 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${cards.length}`}</button>}
       {cards.some((c) => c.tone === "down") && <p className={styles.fine}>A warning means take a look. It is not a reason to sell by itself.</p>}
@@ -260,6 +275,32 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
     <svg className={`${styles.spark} ${up ? "pos" : "neg"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+}
+
+function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | "failed"; q?: Quote; quoted: boolean; since?: string; top: number }) {
+  const ok = s && s !== "failed" ? s : null, ext = q?.ext, moved = ext ? ext.price / q!.price - 1 : 0;
+  const { area, ask } = useTip(ok ? `${l.s}: ${ok.title}` : "", ok && explainSignal(ok.title), ok?.title);
+  return (
+    <li>
+      <Link href={chart(l.s)} prefetch={false} className={styles.row}>
+        <span className={styles.who}>
+          <b>{l.s}</b>{ok && ok.name !== l.s && <span className={styles.name}>{ok.name}</span>}
+          <small>{[l.shares && shareWords(l.shares), l.paid && `paid ${usd(l.paid, 2)}`, since && `held ${heldFor(since)}`].filter(Boolean).join(" · ")}</small>
+        </span>
+        <span className={styles.line}>{ok && <Spark data={ok.spark} up={ok.spark[ok.spark.length - 1] >= ok.spark[0]} />}</span>
+        <span className={styles.worth}>
+          {l.worth != null ? <><b>{usd(l.worth)}</b><span className={styles.meter} title={`${partOf(l.part!)} of your money`}><i style={{ width: `${(l.part! / top) * 100}%` }} /></span></>
+            : quoted && <small>{l.shares ? "No price" : "Add your shares"}</small>}
+          {ext && <small className={styles.ext} title={`${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
+        </span>
+        <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
+        <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`} {...area}>
+          {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
+        </span>
+      </Link>
+      {ask}
+    </li>
   );
 }
 
@@ -287,30 +328,7 @@ function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Sig
         )}
       </div>
       <ul className={styles.rows}>
-        {sorted.slice(0, all ? undefined : FEW).map((l) => {
-          const s = signals[l.s], ok = s && s !== "failed" ? s : null;
-          const q = quotes?.[l.s], ext = q?.ext, moved = ext ? ext.price / q.price - 1 : 0;
-          return (
-            <li key={l.s}>
-              <Link href={chart(l.s)} prefetch={false} className={styles.row}>
-                <span className={styles.who}>
-                  <b>{l.s}</b>{ok && ok.name !== l.s && <span className={styles.name}>{ok.name}</span>}
-                  <small>{[l.shares && shareWords(l.shares), l.paid && `paid ${usd(l.paid, 2)}`, since[l.s] && `held ${heldFor(since[l.s])}`].filter(Boolean).join(" · ")}</small>
-                </span>
-                <span className={styles.line}>{ok && <Spark data={ok.spark} up={ok.spark[ok.spark.length - 1] >= ok.spark[0]} />}</span>
-                <span className={styles.worth}>
-                  {l.worth != null ? <><b>{usd(l.worth)}</b><span className={styles.meter} title={`${partOf(l.part!)} of your money`}><i style={{ width: `${(l.part! / top) * 100}%` }} /></span></>
-                    : quotes && <small>{l.shares ? "No price" : "Add your shares"}</small>}
-                  {ext && <small className={styles.ext} title={`${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
-                </span>
-                <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
-                <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`} title={ok?.title}>
-                  {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+        {sorted.slice(0, all ? undefined : FEW).map((l) => <StockRow key={l.s} l={l} s={signals[l.s]} q={quotes?.[l.s]} quoted={!!quotes} since={since[l.s]} top={top} />)}
       </ul>
       {lines.length > FEW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${lines.length}`}</button>}
       <p className={styles.fine}>Lines show the last 6 months. Tap a stock to see its chart and why it has that signal.</p>

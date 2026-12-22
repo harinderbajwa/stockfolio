@@ -125,6 +125,15 @@
 
 /* trade signal */
 .sf-charts .verdict { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 8px; color: var(--bg); background: var(--mute); }
+.sf-charts .verdict { position: relative; }
+.sf-charts .verdict:has(.ask) { padding-right: 46px; }
+.sf-charts .verdict .ask { top: 50%; right: 2px; margin-top: -22px; padding: 0; color: inherit; }
+.sf-charts .verdict .ask span { color: inherit; }
+.sf-charts .verdict .ask:hover span, .sf-charts .verdict .ask[aria-expanded="true"] span { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.sf-charts .verdict .tipbox { display: none; }
+.sf-charts .verdict .tipbox b { font: 600 13px/1.45 var(--font-sans), Inter, system-ui, sans-serif; }
+.sf-charts .verdict .ask[aria-expanded="true"] + .tipbox { display: block; }
+@media (hover: hover) { .sf-charts .verdict:hover .tipbox { display: block; } }
 .sf-charts .verdict.up { background: var(--up); }
 .sf-charts .verdict.down { background: var(--down); }
 .sf-charts .verdict.wait { background: var(--wait); }

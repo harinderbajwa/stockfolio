@@ -6,8 +6,8 @@ import { HOLD } from "@/lib/chart-rules/plain";
 import { asRole, DEFAULT_ROLE, type RoleId } from "@/lib/hold";
 import { createClient } from "@/lib/supabase/client";
 
-// "I plan to hold for", the same on every page. It shows as a plain line until the member
-// presses Change, and is saved with their account.
+// "I plan to hold for", the same on every page. All the choices are always on show,
+// and the answer is saved with the member's account.
 
 /** The newest answer given in this tab. Pages kept by the browser can still carry an older one. */
 let latest: { user: string; role: RoleId } | null = null;
@@ -52,13 +52,10 @@ export function useHoldPlan(user: string, saved: RoleId | null): HoldPlan {
  * `onBack` returns to the plan.
  */
 export function HoldPicker({ plan, viewing, onBack }: { plan: HoldPlan; viewing?: RoleId; onBack?: () => void }) {
-  const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
-  const open = asked || !plan.chosen;
   const away = viewing && viewing !== plan.role ? viewing : null;
 
   function pick(role: RoleId) {
-    setAsked(false);
     setFailed(false);
     if (role !== plan.role || !plan.chosen) plan.save(role).then((ok) => setFailed(!ok));
     if (away) onBack?.();
@@ -67,20 +64,13 @@ export function HoldPicker({ plan, viewing, onBack }: { plan: HoldPlan; viewing?
   return (
     <div className="holdpick">
       <span className="lab" id="hold-label">I plan to hold for</span>
-      {open ? (
-        <div className="opts" role="group" aria-labelledby="hold-label">
-          {ROLES.map((r) => (
-            <button key={r.id} type="button" title={r.holds} aria-pressed={plan.role === r.id} onClick={() => pick(r.id as RoleId)}>
-              {HOLD[r.id as RoleId]}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <>
-          <b>{HOLD[plan.role]}</b>
-          <button type="button" className="link" onClick={() => setAsked(true)}>Change</button>
-        </>
-      )}
+      <div className="opts" role="group" aria-labelledby="hold-label">
+        {ROLES.map((r) => (
+          <button key={r.id} type="button" title={r.holds} aria-pressed={plan.role === r.id} onClick={() => pick(r.id as RoleId)}>
+            {HOLD[r.id as RoleId]}
+          </button>
+        ))}
+      </div>
       {away && (
         <span className="away" role="status">
           Showing <b>{HOLD[away].toLowerCase()}</b> for now. <button type="button" className="link" onClick={onBack}>Back to my plan</button>
