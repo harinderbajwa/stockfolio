@@ -6,7 +6,7 @@ Stock charts and technical analysis for members. Visitors must create an account
 - **Supabase** for sign-up, login, email confirmation, password reset and the member database
 - **lightweight-charts 5** for the chart workstation (candles, volume, SMA/EMA, Bollinger, RSI, MACD, stochastics, compare, price levels, CSV import)
 
-Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). While the market is closed, `/portfolio` and `/charts` also show the latest pre-market or after-hours price, labeled with its time (`src/lib/session.ts`). Signals, alerts, charts and portfolio totals use regular trading hours only, because few shares trade outside them. Licensed live data comes later.
+Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). While the market is closed, `/portfolio` and `/charts` also show the latest pre-market or after-hours price, labeled with its time (`src/lib/session.ts`). Signals, alerts, charts and portfolio totals use regular trading hours only, because few shares trade outside them. While the market is open, the prices on `/portfolio`, `/charts` and watchlists update every 15 seconds (every minute otherwise, and not in a background tab), and `/charts` picks up new candles and reads the signal again every 5 minutes. All members share one server-side price check (`src/lib/quotes.ts`), so more visitors do not mean more requests to Yahoo. Licensed live data comes later.
 
 ## What's in the app
 
@@ -161,6 +161,8 @@ src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/session.ts           Pre-market and after-hours prices
+src/lib/quotes.ts            Latest prices, shared by all members
+src/lib/live-quotes.ts       Keeps the prices on a page current
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
 supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
 ```

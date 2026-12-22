@@ -2,6 +2,7 @@
 // Supabase (table public.watchlists, row level security limits rows to their owner).
 // Renders into the Watchlists card and drives the Watch button beside the ticker box.
 import { createClient } from '@/lib/supabase/client';
+import { watchQuotes } from '@/lib/live-quotes';
 import { SESSION_NAMES } from '@/lib/session';
 
 const MAX_SYMBOLS = 100;
@@ -40,16 +41,24 @@ export function mountWatchlists(box, star, ctx) {
     paint(); refreshQuotes();
   }
 
-  async function refreshQuotes() {
-    const l = list(); if (!l || !l.symbols.length || document.hidden) return;
-    try {
-      const r = await fetch('/api/quotes?s=' + l.symbols.map(encodeURIComponent).join(','));
-      if (!r.ok) return;
-      for (const q of await r.json()) quotes[q.s] = q;
-      if (!disposed) paint();
-    } catch {}
+  const live = watchQuotes(() => list()?.symbols ?? [], got => { Object.assign(quotes, got); paintQuotes(); });
+  const refreshQuotes = () => live.refresh();
+  /** Puts new prices in the rows as they stand, so a name being typed or a focused button is left alone. */
+  function paintQuotes() {
+    for (const li of box.querySelectorAll('li[data-s]')) {
+      li.querySelectorAll('.quote').forEach(el => el.remove());
+      li.querySelector('.go').insertAdjacentHTML('afterend', priceHtml(li.dataset.s));
+      li.insertAdjacentHTML('beforeend', outsideHtml(li.dataset.s));
+    }
   }
-  const timer = setInterval(refreshQuotes, 60_000);
+  function priceHtml(s) {
+    const q = quotes[s], ch = q && q.prev ? q.price / q.prev - 1 : null;
+    return `<span class="px quote">${q ? esc(ctx.money(q.price, s)) : '–'}</span><span class="chg quote ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pct(ch)}</span>`;
+  }
+  function outsideHtml(s) {
+    const q = quotes[s];
+    return q?.ext ? `<p class="out quote">${SESSION_NAMES[q.ext.session]} ${esc(ctx.money(q.ext.price, s))} <span class="chg ${q.ext.price >= q.price ? 'up' : 'down'}">${pct(q.ext.price / q.price - 1)}</span></p>` : '';
+  }
 
   /** Runs a database change; on failure undoes the local change and shows why. */
   async function write(undo, fn) {
@@ -114,11 +123,10 @@ export function mountWatchlists(box, star, ctx) {
       h += `<p class="empty">No tickers in ${esc(l.name)} yet. Open a ticker and press ☆ Watch to add it.</p>`;
     } else {
       h += '<ul class="wlitems">' + l.symbols.map(s => {
-        const q = quotes[s], ch = q && q.prev ? q.price / q.prev - 1 : null;
-        return `<li${s === current ? ' class="cur"' : ''}><button type="button" class="go" data-go="${esc(s)}" ${s === current ? 'aria-current="true"' : ''}><b>${esc(s)}</b><span>${esc(ctx.name(s) === s ? '' : ctx.name(s))}</span></button>`
-          + `<span class="px">${q ? esc(ctx.money(q.price, s)) : '–'}</span><span class="chg ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pct(ch)}</span>`
+        return `<li data-s="${esc(s)}"${s === current ? ' class="cur"' : ''}><button type="button" class="go" data-go="${esc(s)}" ${s === current ? 'aria-current="true"' : ''}><b>${esc(s)}</b><span>${esc(ctx.name(s) === s ? '' : ctx.name(s))}</span></button>`
+          + priceHtml(s)
           + `<button type="button" class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}" title="Remove ${esc(s)}" ${busy ? 'disabled' : ''}>×</button>`
-          + (q?.ext ? `<p class="out">${SESSION_NAMES[q.ext.session]} ${esc(ctx.money(q.ext.price, s))} <span class="chg ${q.ext.price >= q.price ? 'up' : 'down'}">${pct(q.ext.price / q.price - 1)}</span></p>` : '') + '</li>';
+          + outsideHtml(s) + '</li>';
       }).join('') + '</ul>';
     }
     if (l && mode === 'delete') {
@@ -163,7 +171,6 @@ export function mountWatchlists(box, star, ctx) {
     if (ok) { mode = null; paint(); }
   });
   on(box, 'keydown', e => { if (e.key === 'Escape' && mode) { mode = null; msg = ''; paint(); } });
-  on(document, 'visibilitychange', () => { if (!document.hidden) refreshQuotes(); });
 
   paint(); load();
 
@@ -173,6 +180,6 @@ export function mountWatchlists(box, star, ctx) {
       current = sym; canWatch = watchable;
       if (changed) paint();
     },
-    dispose() { disposed = true; clearInterval(timer); },
+    dispose() { disposed = true; live.stop(); },
   };
 }

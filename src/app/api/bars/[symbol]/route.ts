@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getIntraday, INTRADAY_TTL } from "@/lib/prices";
+import { getIntraday, INTRADAY_CLOSES } from "@/lib/prices";
 import { TICKER_RE } from "@/lib/yahoo";
 
 // Intraday candles for the time frame ladder (day and short-term roles need 5 minute,
@@ -21,11 +21,11 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bars/[symbol
 
   const sym = (await ctx.params).symbol.toUpperCase();
   const tf = req.nextUrl.searchParams.get("tf") || "1h";
-  if (!Object.hasOwn(INTRADAY_TTL, tf)) return NextResponse.json({ error: "Unknown time frame." }, { status: 400 });
+  if (!Object.hasOwn(INTRADAY_CLOSES, tf)) return NextResponse.json({ error: "Unknown time frame." }, { status: 400 });
   if (!TICKER_RE.test(sym)) return NextResponse.json({ error: `No data for ${sym}.` }, { status: 404 });
 
   try {
-    return NextResponse.json(await getIntraday(sym, tf), { headers: { "cache-control": "private, max-age=300" } });
+    return NextResponse.json(await getIntraday(sym, tf), { headers: { "cache-control": "private, no-store" } });
   } catch {
     return NextResponse.json({ error: `Intraday data for ${sym} is unavailable right now.` }, { status: 502 });
   }
