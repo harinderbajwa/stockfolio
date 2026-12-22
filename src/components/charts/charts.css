@@ -222,3 +222,9 @@
 .sf-charts .alertctl .d { color: var(--mute); font-size: 13px; }
 .sf-charts .alertctl .chk { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 13px; }
 .sf-charts .alertctl .wlmsg { color: var(--down); font-size: 13px; }
+
+/* the member's own trades */
+.sf-charts .trades ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.sf-charts .trades li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sf-charts .trades button { min-height: 36px; font-size: 14px; }
+.sf-charts .trades p { margin: 10px 0 0; font-size: 13px; }

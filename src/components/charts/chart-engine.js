@@ -12,6 +12,7 @@ import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/
 import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
+import { mountTrades } from './trades';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -86,6 +87,8 @@ export function mountChart(root) {
   cleanups.push(() => alerts.dispose());
   const holdings = mountHoldings($('own'), { esc, on, onChange: () => { alerts.setPosition(holdings.get(S.sym)); if (index.length) ladderRead(S.sym); } });
   cleanups.push(() => holdings.dispose());
+  const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
+  cleanups.push(() => trades.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', S); };
 
   /* ---------- data ---------- */
@@ -173,6 +176,7 @@ export function mountChart(root) {
     wl.setCurrent(S.sym, !imported[S.sym]);
     alerts.setCurrent(S.sym, S.role, !imported[S.sym]);
     holdings.setCurrent(S.sym, !imported[S.sym]);
+    trades.setCurrent(S.sym, !imported[S.sym]);
     alerts.setPosition(holdings.get(S.sym));
     $('roles').innerHTML = ROLES.map(r => `<button type="button" data-role="${r.id}" aria-pressed="${S.role === r.id}" title="${esc(r.holds)}"><b>${esc(HOLD[r.id])}</b><small>${esc(r.name)}</small></button>`).join('');
     const role = roleById[S.role];
@@ -194,7 +198,8 @@ export function mountChart(root) {
   const line = (pane, color, extra = {}) => chart.addSeries(LC.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
   const pts = (d, v) => d.map((b, i) => v[i] == null ? { time: b.t } : { time: b.t, value: v[i] });
 
-  let series = {};
+  let series = {}, tradeMarks = null, drawTrades = () => {};
+  const markTrades = () => { if (chart) drawTrades(); };
   async function render(keepRange) {
     let data, daily, tf = viewTf();
     try { daily = await load(S.sym); } catch (e) { $('status') && ($('status').textContent = e.message); return; }
@@ -267,6 +272,14 @@ export function mountChart(root) {
     // crossover markers
     const sig = signals(data);
     if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
+    // the member's own buys and sells
+    drawTrades = () => {
+      const T = themeOpts();
+      const marks = cmpData ? [] : trades.markers(data).map(x => ({ time: x.t, position: x.buy ? 'belowBar' : 'aboveBar', color: x.buy ? T.up : T.down, shape: 'circle', text: x.text }));
+      if (tradeMarks) tradeMarks.setMarkers(marks); else if (marks.length) tradeMarks = LC.createSeriesMarkers(main, marks);
+    };
+    tradeMarks = null;
+    drawTrades();
     // levels
     if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
 
