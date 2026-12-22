@@ -117,6 +117,7 @@ export const SECTIONS = [
       { title: 'Market and stock notes', rules: [
         { id: 'index-timing', job: 'info', holds: ['short', 'medium'], why: 'It uses a 21-day average.', does: 'Says whether big technology stocks are above their recent average. Part of the "market is healthy" line.' },
         { id: 'news-candle', job: 'info', holds: ['day', 'short'], why: LAST_DAY, does: 'Notes a sudden, very large move and suggests waiting for it to settle.' },
+        { id: 'chart-shapes', name: 'Shapes drawn on the chart', job: 'info', holds: ALL, does: 'Draws one well-known shape when there is a clear one: a range, a triangle, head and shoulders, a cup with a handle, or two or three equal highs or lows. It explains the chart. In our test, no shape told us how a stock would do next.' },
         { id: 'structure-clarity', job: 'info', holds: ALL, does: 'Checks how often breaks hold on each chart, to suggest the holding time that suits a stock.' },
       ] },
     ],

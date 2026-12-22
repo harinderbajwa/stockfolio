@@ -105,6 +105,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
                 <div className="legend" data-el="legend" />
                 <div className="chart" data-el="chart"><p className="status" data-el="status">Loading chart…</p></div>
               </div>
+              <div className="shape" data-el="shape" hidden />
               <p className="hint" data-el="hint" role="status" />
             </div>
             <div className="below">
