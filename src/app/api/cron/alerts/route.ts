@@ -5,9 +5,9 @@ import { runPriceAlerts } from "@/lib/alerts/prices";
 import { runAlerts } from "@/lib/alerts/run";
 
 // The alert job. Called on a schedule with `Authorization: Bearer <CRON_SECRET>`:
-// by Vercel Cron once a day after the close (vercel.json), and, for intraday roles, every
-// five minutes by Supabase pg_cron (supabase/alerts-schedule.sql). Outside market hours
-// it does nothing unless called with ?force=1.
+// every minute by Supabase pg_cron (supabase/alerts-schedule.sql), and once a day after the
+// close by Vercel Cron (vercel.json) in case that is not set up. Outside market hours it does
+// nothing unless called with ?force=1.
 
 export const maxDuration = 60;
 

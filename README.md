@@ -81,10 +81,11 @@ To switch it on:
 1. Run `supabase/migrations/20261221190000_alerts.sql` in the Supabase SQL Editor.
 2. Create a [Resend](https://resend.com) account, verify your sending domain, and create an API key. Until a domain is verified, Resend only delivers to your own address.
 3. In Vercel, add `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` (such as `Stockfolio <alerts@your-domain.com>`) and `CRON_SECRET` (any long random string), then redeploy.
-4. `vercel.json` runs the job once a day after the close (16:30 or 17:30 New York time). That works on the free plan and covers long and medium term alerts.
-5. For day and short term alerts, the job must run every few minutes during the trading day. Vercel's free plan can't do that, so Supabase does it: open `supabase/alerts-schedule.sql`, put in your site address and the same `CRON_SECRET`, and run it in the SQL Editor.
+4. Open `supabase/alerts-schedule.sql`, put in your site address and the same `CRON_SECRET`, and run it in the SQL Editor. Supabase then runs the job every minute while the market is open, so an email goes out within a few minutes of a price being hit or a signal appearing. Signals change only when a candle closes: every 5 minutes for day trading, on the half hour for short and medium term, and after the close for long term.
 
-**One email at a price the member picks.** In "Help me decide" they can ask for one email when a stock falls to their price. Run `supabase/migrations/20261222220000_price_alerts.sql` to switch it on. It uses the same job, sender and secret as above, so with the daily run alone it is checked once a day, after the close (against that day's low). After the email it rests until they pick a price again.
+Without step 4, `vercel.json` still runs the job once a day after the close (16:30 or 17:30 New York time), because Vercel's free plan allows no more than that. All emails then wait until that run.
+
+**One email at a price the member picks.** In "Help me decide" they can ask for one email when a stock falls to their price. Run `supabase/migrations/20261222220000_price_alerts.sql` to switch it on. It uses the same job, sender and secret as above, checked every minute with step 4 done, and otherwise once a day, after the close (against that day's low). After the email it rests until they pick a price again.
 
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
 

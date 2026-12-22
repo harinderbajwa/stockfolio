@@ -42,13 +42,19 @@ export function marketWindow(now: Date): "session" | "after-close" | "closed" {
   return "closed";
 }
 
-/** How often each role's ladder is re-read: about one trigger candle. */
-export const CHECK_EVERY: Record<RoleId, number> = {
-  day: 4.5 * MIN, // 5 minute trigger
-  short: 55 * MIN, // 1 hour trigger
-  medium: 55 * MIN, // 4 hour trigger, built from 1 hour candles
-  long: 12 * 60 * MIN, // daily trigger: once after the close
+/**
+ * How often a candle that can change a role's signal may close. Hours count from 9:30, so
+ * theirs close on the half hour (and the last one of the day at 16:00).
+ */
+export const CLOSES: Record<Exclude<RoleId, "long">, number> = {
+  day: 5 * MIN, // 5 minute trigger
+  short: 30 * MIN, // 1 hour trigger
+  medium: 30 * MIN, // 4 hour trigger, built from 1 hour candles
 };
+/** Long term has a daily trigger: once after the close is enough. */
+const LONG_EVERY = 12 * 60 * MIN;
+/** Time for Yahoo to have a candle that just closed. */
+const DELAY = 15_000;
 
 /** The same alert is not repeated within this time, even if the signal flickers off and on. */
 export const COOLDOWN: Record<RoleId, number> = {
@@ -58,7 +64,11 @@ export const COOLDOWN: Record<RoleId, number> = {
   long: 3 * 24 * 60 * MIN,
 };
 
-/** Whether an alert for this role should be read now. */
+/**
+ * Whether an alert for this role should be read now: as soon as a new candle may have closed
+ * since the last look. The signal cannot change in between, so running the job every minute
+ * gets the email out within a minute or two of the signal, without reading more prices.
+ */
 export function isDue(role: RoleId, lastChecked: Date | null, now: Date, force = false): boolean {
   const win = marketWindow(now);
   if (!force) {
@@ -67,7 +77,9 @@ export function isDue(role: RoleId, lastChecked: Date | null, now: Date, force =
     if (role === "long" && win !== "after-close") return false;
   }
   if (!lastChecked) return true;
-  return now.getTime() - lastChecked.getTime() >= CHECK_EVERY[role];
+  if (role === "long") return now.getTime() - lastChecked.getTime() >= LONG_EVERY;
+  const slot = (d: Date) => Math.floor((d.getTime() - DELAY) / CLOSES[role]);
+  return slot(now) > slot(lastChecked);
 }
 
 /** Owner advice (position.js) worth acting on. */
