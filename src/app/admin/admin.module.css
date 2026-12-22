@@ -1,4 +1,4 @@
-.title { font-size: clamp(28px, 4vw, 40px); margin: 28px 0 12px; }
+.title { font-size: clamp(28px, 4vw, 40px); margin: 28px 0 4px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin-bottom: 24px; }
 .stats div { padding: 12px 14px 14px 0; }
 .stats b { display: block; font: 600 28px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
@@ -8,9 +8,13 @@
 .invite p { margin: 0 0 12px; font-size: 14px; }
 .invite :global(.form) { grid-template-columns: minmax(200px, 1fr) minmax(160px, 1fr) auto; align-items: end; }
 @media (max-width: 720px) { .invite :global(.form) { grid-template-columns: 1fr; } }
-.tableWrap { overflow-x: auto; margin-bottom: 48px; }
+.tableWrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .table th { text-align: left; font-size: 13px; color: var(--mute); font-weight: 500; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .table td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .actions button { min-height: 34px; font-size: 14px; padding: 0 10px; }
+.section { font-size: 24px; margin: 32px 0 4px; }
+.features { list-style: none; margin: 12px 0 48px; padding: 0; border-top: 1px solid var(--rule); }
+.features li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.features button { min-height: 36px; white-space: nowrap; }

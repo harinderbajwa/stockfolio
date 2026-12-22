@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
 
 export default async function Home() {
   if (await getCurrentUser()) redirect("/charts");
+  const { signups } = await getFeatures();
   return (
     <main className="wrap">
       <section className={styles.hero}>
@@ -14,8 +16,8 @@ export default async function Home() {
           mark price levels, and read a plain-English summary of trend and momentum.
         </p>
         <p className={styles.ctas}>
-          <Link href="/signup" className="btn primary">Create a free account</Link>
-          <Link href="/login" className="btn">Log in</Link>
+          {signups && <Link href="/signup" className="btn primary">Create a free account</Link>}
+          <Link href="/login" className={signups ? "btn" : "btn primary"}>Log in</Link>
         </p>
       </section>
       <section className={styles.points}>

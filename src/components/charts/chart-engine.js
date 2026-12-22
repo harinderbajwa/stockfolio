@@ -17,9 +17,10 @@ import { mountTrades } from './trades';
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
  * @param {HTMLElement} root
+ * @param {{ compare?: boolean, price_levels?: boolean }} [features] switched off by the owner when false
  * @returns {() => void}
  */
-export function mountChart(root) {
+export function mountChart(root, features = {}) {
   let disposed = false;
   const cleanups = [];
   const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
@@ -74,7 +75,8 @@ export function mountChart(root) {
   // Anyone still on the old default set of indicators moves to the simpler one; a chosen set is kept.
   if (!S.v && showing() === PRESETS[2][1].join() && IND.every(x => !S.ind[x.id] || String(S.ind[x.id].p) === String(x.p0))) IND.forEach(x => { x.on = PRESETS[1][1].includes(x.id); });
   S.v = 2;
-  let levels = store.get('levels', {});
+  let levels = features.price_levels === false ? {} : store.get('levels', {});
+  if (features.compare === false) S.cmp = '';
   const names = store.get('names', {});
   const TICKER = /^[A-Z][A-Z0-9.-]{0,15}$/;
   const rememberName = (s, n) => { if (s && n && n !== s && names[s] !== n) { names[s] = n; store.set('names', names); } };

@@ -4,8 +4,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/env";
 import { safeNext } from "@/lib/safe-next";
+import { getFeatures } from "@/lib/features";
 
 export type FormState = { error?: string; message?: string } | undefined;
+
+const SIGNUPS_CLOSED = "New sign-ups are closed. Ask the site owner for an invite.";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -15,6 +18,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = field(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
 
+  if (!(await getFeatures()).signups) return { error: SIGNUPS_CLOSED };
   if (!fullName) return { error: "Enter your name." };
   if (!validEmail(email)) return { error: "Enter a valid email address." };
   if (password.length < 8) return { error: "Use a password of at least 8 characters." };
@@ -28,7 +32,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
       emailRedirectTo: `${siteUrl()}/auth/confirm?next=/charts`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: /closed|database error saving new user/i.test(error.message) ? SIGNUPS_CLOSED : error.message };
 
   // With email confirmation turned off in Supabase, the user is signed in straight away.
   if (data.session) redirect("/charts");

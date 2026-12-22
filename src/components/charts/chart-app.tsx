@@ -2,16 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import { mountChart } from "./chart-engine";
+
+/** Feature switches the owner controls from the admin area. */
+export type ChartFeatures = { compare: boolean; csv_import: boolean; price_levels: boolean };
 import "./charts.css";
 
 /** The Stockfolio chart workstation, ported from the original single-page prototype. */
-export function ChartApp() {
+export function ChartApp({ features }: { features: ChartFeatures }) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!root.current) return;
-    return mountChart(root.current);
-  }, []);
+    return mountChart(root.current, features);
+  }, [features]);
 
   return (
     <div className="sf-charts" ref={root}>
@@ -55,7 +58,7 @@ export function ChartApp() {
                   <legend>How much to show</legend>
                   <div className="seg" data-el="presets" />
                 </fieldset>
-                <fieldset>
+                <fieldset hidden={!features.compare}>
                   <legend>Compare with another stock</legend>
                   <div className="combo cmp">
                     <input data-el="cmp" type="text" role="combobox" aria-label="Compare with" aria-autocomplete="list" aria-expanded="false"
@@ -75,7 +78,7 @@ export function ChartApp() {
                     <button type="button" data-el="log" aria-pressed="false" title="Logarithmic scale: equal percentage moves look equally tall">Log scale</button>
                   </div>
                 </fieldset>
-                <fieldset>
+                <fieldset hidden={!features.csv_import}>
                   <legend>Your own data</legend>
                   <label className="file">Import CSV<input type="file" data-el="csv" accept=".csv,text/csv" /></label>
                 </fieldset>
@@ -94,7 +97,7 @@ export function ChartApp() {
               <div className="card facts"><h2>Key numbers</h2><div data-el="facts" /></div>
               <div className="card"><h2>How it has done</h2><div className="rets" data-el="rets" /></div>
               <div className="card trades" data-el="trades" hidden />
-              <div className="card">
+              <div className="card" hidden={!features.price_levels}>
                 <h2>Your price lines</h2>
                 <ul className="levels" data-el="levels" />
                 <button type="button" data-el="draw" aria-pressed="false">Add a line</button>
@@ -112,7 +115,7 @@ export function ChartApp() {
       <footer>
         <div className="wrap">
           <p>Daily prices from Yahoo Finance (a saved snapshot for the main tickers, fetched on demand for any other US stock or ETF); 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
-          <p>
+          <p hidden={!features.csv_import}>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).
           </p>

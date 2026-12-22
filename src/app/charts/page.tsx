@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { ChartApp } from "@/components/charts/chart-app";
+import { getFeatures } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Charts" };
 
 export default async function ChartsPage({ searchParams }: PageProps<"/charts">) {
   await requireUser("/charts");
   const { denied } = await searchParams;
+  const { compare, csv_import, price_levels } = await getFeatures();
   return (
     <>
       {denied === "admin" && (
         <div className="wrap"><p className="notice error" role="alert" style={{ marginTop: 16 }}>Only admins can open the admin area.</p></div>
       )}
-      <ChartApp />
+      <ChartApp features={{ compare, csv_import, price_levels }} />
     </>
   );
 }
