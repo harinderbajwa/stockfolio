@@ -284,5 +284,9 @@
 .sf-charts .decide form button { min-height: 44px; }
 .sf-charts .decide .on button { min-height: 36px; padding: 0 10px; font-size: 13px; }
 .sf-charts .decide .wlmsg { color: var(--down); }
+.sf-charts .decide .go { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.sf-charts .decide .go button { min-height: 44px; }
+.sf-charts .decide .done { color: var(--mute); }
+.sf-charts .decide .wlmsg.ok { color: inherit; }
 .sf-charts .decide .sofar { margin: 14px 0 0; padding: 12px 14px; border-left: 4px solid var(--slate); background: var(--bg); font-size: 16px; line-height: 1.45; }
 .sf-charts .decide .sofar b { display: block; font-size: 13px; color: var(--mute); }

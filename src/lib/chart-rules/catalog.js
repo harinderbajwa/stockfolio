@@ -75,6 +75,7 @@ export const SECTIONS = [
         { id: 'owner-watch-price', name: 'The price to watch', job: 'feeds', holds: ALL, does: 'In a rise, the last low it was built on. Otherwise, the lower of the last two lows. Both come from the big picture chart.' },
         { id: 'owner-take-profit', name: 'Take some profit near a ceiling', job: 'advice', holds: ALL, does: 'Suggests selling a part when a rising price is within one typical move of a strong level above, and the owner is ahead by at least that much.' },
         { id: 'owner-add', name: 'Hold, or add more', job: 'advice', holds: ALL, does: 'Shown when a buy signal appears for a stock they already own.' },
+        { id: 'buy-parts', name: 'Buy in parts', job: 'advice', holds: ['medium', 'long'], why: 'The parts are a month apart.', does: 'Offered to anyone, owner or not, when a stock is going up overall: a third now, the rest a month apart, or sooner after a 10% fall. In our test it made a bad start hurt less, but earned slightly less on average.' },
         { id: 'owner-one-stock', name: 'Too much in one stock', job: 'advice', holds: ALL, does: 'Warns when one company is a large share of the stocks entered. Funds are left out.' },
       ] },
     ],

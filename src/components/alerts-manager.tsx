@@ -46,6 +46,42 @@ function PickedPrices() {
   );
 }
 
+type Plan = { id: string; symbol: string; parts_done: number; next_on: string; sent_at: string | null };
+
+/** "Buy in parts" plans started on Charts. Nothing is shown without any. */
+function BuyPlans() {
+  const [rows, setRows] = useState<Plan[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    createClient().from("buy_plans").select("id, symbol, parts_done, next_on, sent_at").order("symbol").then(({ data }) => { if (live && data) setRows(data as Plan[]); });
+    return () => { live = false; };
+  }, []);
+  async function stop(id: string) {
+    const { error } = await createClient().from("buy_plans").delete().eq("id", id);
+    setFailed(!!error);
+    if (!error) setRows((r) => r.filter((x) => x.id !== id));
+  }
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3>Buying in parts</h3>
+      <p className="muted">One email when the next part is due.</p>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 14 }}>
+        {rows.map((a) => (
+          <li key={a.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "4px 0" }}>
+            <Link href={`/charts?parts=1#${a.symbol}`}><b>{a.symbol}</b></Link>
+            <span>{a.parts_done} of 3 bought</span>
+            <span className="muted" style={{ flex: 1 }}>{a.sent_at ? `Time for part ${a.parts_done + 1}` : `Next ${new Date(`${a.next_on}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}</span>
+            <button type="button" style={SMALL} className="danger" onClick={() => stop(a.id)} aria-label={`Stop the ${a.symbol} plan`}>Stop</button>
+          </li>
+        ))}
+      </ul>
+      {failed && <p className="notice error" role="alert">Could not stop that. Try again.</p>}
+    </>
+  );
+}
+
 /** The member's email alerts, on the account page. */
 export function AlertsManager() {
   const [rows, setRows] = useState<Alert[] | null>(null);
@@ -121,6 +157,7 @@ export function AlertsManager() {
       )}
       {msg && <p className="notice error" role="alert">{msg}</p>}
       <PickedPrices />
+      <BuyPlans />
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { emailConfigured } from "@/lib/alerts/email";
 import { cronAuthorized } from "@/lib/cron";
 import { runPriceAlerts } from "@/lib/alerts/prices";
+import { runBuyPlans } from "@/lib/alerts/plans";
 import { runAlerts } from "@/lib/alerts/run";
 
 // The alert job. Called on a schedule with `Authorization: Bearer <CRON_SECRET>`:
@@ -20,8 +21,9 @@ async function handle(req: NextRequest) {
   const failed = (e: unknown) => ({ error: e instanceof Error ? e.message : "Alert job failed." });
   // The prices members picked first, as they are quick. One part failing must not stop the other.
   const prices = await runPriceAlerts(opts).catch(failed);
+  const plans = await runBuyPlans(opts).catch(failed);
   const signals = await runAlerts(opts).catch(failed);
-  return NextResponse.json({ ...signals, prices }, { status: "error" in signals || "error" in prices ? 500 : 200 });
+  return NextResponse.json({ ...signals, prices, plans }, { status: "error" in signals || "error" in prices || "error" in plans ? 500 : 200 });
 }
 
 export const GET = handle;

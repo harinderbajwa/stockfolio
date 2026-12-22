@@ -55,7 +55,7 @@ export function mountAlerts(box, ctx) {
         + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when it gets close</label>`;
     } else {
       h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> Email me when it is time to act</button></p>`
-        + `<p class="d">You get an email when ${pos?.owns ? `${esc(sym)} gets a warning, or it is time to take some profit or add more` : pos ? `it is a good time to buy ${esc(sym)}` : `${esc(sym)} turns into a buy signal or a warning`} (${r}).</p>`;
+        + `<p class="d">You get an email when ${pos?.owns ? `${esc(sym)} gets a warning, or it is time to take some profit or add more` : pos ? `${esc(sym)} turns into a buy signal` : `${esc(sym)} turns into a buy signal or a warning`} (${r}).</p>`;
     }
     const others = rows.filter(x => x.symbol === sym && x.role !== role && x.enabled).map(x => roleName(x.role));
     if (others.length) h += `<p class="d">Also on for ${esc(sym)} with: ${others.map(esc).join(', ')}.</p>`;

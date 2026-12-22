@@ -126,3 +126,24 @@ export function renderPriceAlert(a: { symbol: string; picked: number; price: num
 </div></body></html>`;
   return { subject, html, text };
 }
+
+/** The reminder that the next part of a "Buy in parts" plan is due. The member decides and places the order. */
+export function renderPartReminder(a: { symbol: string; part: number; why: "date" | "drop"; drop: number; price: number | null; amount: string | null; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
+  const subject = `Time for part ${a.part} of 3: ${a.symbol}`;
+  const lead = (a.why === "drop" ? `${a.symbol} fell to ${usd(a.drop)}, so your next part comes early.` : "It has been a month since your last part.")
+    + (a.price ? ` ${a.symbol} is now at ${usd(a.price)}.` : "");
+  const todo = `${a.amount ? `This part is ${a.amount}. ` : ""}Before you buy, check that you still want to own more of it. You can also stop the plan.`;
+  const fine = "Prices may be delayed. Not investment advice.", once = "We email you once for each part. You place the order yourself.";
+  const text = [lead, "", todo, "", `Open your plan: ${a.chartUrl}`, "", `${fine} ${once}`, `Manage alerts: ${a.manageUrl}`, `Stop this plan: ${a.unsubscribeUrl}`].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f5f6;font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#121212">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;padding:24px">
+<p style="margin:0 0 4px;color:#5b6770;font-size:13px">Stockfolio reminder</p>
+<h1 style="margin:0 0 12px;font-size:20px">${esc(subject)}</h1>
+<p style="margin:0 0 12px">${esc(lead)}</p>
+<p style="margin:0 0 20px">${esc(todo)}</p>
+<p style="margin:0 0 20px"><a href="${esc(a.chartUrl)}" style="display:inline-block;background:#121212;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px">Open your plan</a></p>
+<p style="margin:0;color:#5b6770;font-size:12px">${fine} ${once}<br>
+<a href="${esc(a.manageUrl)}" style="color:#5b6770">Manage alerts</a> · <a href="${esc(a.unsubscribeUrl)}" style="color:#5b6770">Stop this plan</a></p>
+</div></body></html>`;
+  return { subject, html, text };
+}
