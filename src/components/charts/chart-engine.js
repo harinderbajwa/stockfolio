@@ -234,7 +234,7 @@ export function mountChart(root, features = {}, hold = {}) {
     $('chart').innerHTML = '';
     chart = LC.createChart($('chart'), {
       autoSize: true,
-      layout: { background: { type: 'solid', color: T.bg }, textColor: T.mute, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
+      layout: { background: { type: 'solid', color: T.bg }, textColor: T.mute, fontFamily: getComputedStyle(root).fontFamily, fontSize: 12, panes: { separatorColor: T.rule, separatorHoverColor: T.rule, enableResize: true } },
       grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
       rightPriceScale: { borderVisible: false, mode: cmpData ? 2 : S.log ? 1 : 0 },
       timeScale: { borderVisible: false, rightOffset: 4, minBarSpacing: 0.5, timeVisible: TIMEFRAMES[tf].intraday === true },

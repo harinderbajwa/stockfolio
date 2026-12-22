@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Hanken_Grotesk, Unbounded } from "next/font/google";
 import Image, { getImageProps, type StaticImageData } from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -24,10 +23,8 @@ export const metadata: Metadata = {
 };
 
 // The page is one sea green world: hills cut from the real price histories of ten stocks, and a black ball
-// for where you stand. The pictures are made by scripts/home-images.py. The colors and fonts are the page's
-// own, so the color themes do not apply here.
-const text = Hanken_Grotesk({ variable: "--font-plain", subsets: ["latin"] });
-const wide = Unbounded({ variable: "--font-wide", subsets: ["latin"], weight: "300" });
+// for where you stand. The pictures are made by scripts/home-images.py. The colors are the page's own,
+// so the color themes do not apply here.
 
 // Made-up companies, so the page never looks like advice on a real stock. The signals and their
 // next steps are the app's own words.
@@ -113,7 +110,7 @@ export default async function Home() {
     <Link href="/login" className="btn primary">Log in</Link>
   );
   return (
-    <main className={`${styles.page} ${text.variable} ${wide.variable}`}>
+    <main className={styles.page}>
       <section className={styles.hero}>
         <Landscape />
         <div className="wrap">

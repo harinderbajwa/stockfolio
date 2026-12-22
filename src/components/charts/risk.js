@@ -1,5 +1,5 @@
-// The "How bumpy is it?" card: a calm-to-bumpy label and the prices the stock is likely to stay
-// between for a week, a month and three months. And the "Coming up" card: the next earnings report
+// "How bumpy is it?": a calm-to-bumpy label with a picture of the ground, and the prices the stock is
+// likely to stay between for a week, a month and three months. And "Coming up": the next earnings report
 // with its usual jump, and the US economic reports of the next seven days. The thinking and the test
 // results are in src/lib/chart-rules/risk.js and events.js; dates come from /api/earnings and
 // /api/economic.
@@ -14,12 +14,12 @@ const about = v => '$' + v.toLocaleString('en-US', v < 20 ? { minimumFractionDig
 const pct = v => `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`;
 
 /**
- * @param {HTMLElement} box the "How bumpy is it?" card
- * @param {HTMLElement} soon the "Coming up" card
+ * @param {HTMLElement} box the "How bumpy is it?" part of the page
+ * @param {HTMLElement} soon the "Coming up" part
  * @param {{ esc: (s: any) => string }} ctx
  */
 export function mountRisk(box, soon, ctx) {
-  const { esc } = ctx, card = box.closest('.card'), soonCard = soon.closest('.card');
+  const { esc } = ctx, card = box.closest('.risk'), soonCard = soon.closest('.risk');
   const got = {}; // symbol -> { past, next }, null when it could not be loaded, or 'loading'
   let x = null, shown = '', soonShown = '', disposed = false;
   let econ; // days with US reports, null when they could not be loaded, or 'loading'
@@ -43,22 +43,23 @@ export function mountRisk(box, soon, ctx) {
   }
 
   function rideBlock(r) {
-    return `<p class="stance"><b>${r.ride.name}</b></p><div class="ride" aria-hidden="true">${RIDES.map((_, i) => `<i class="${i <= r.step ? 'on' : ''}"></i>`).join('')}</div>`
-      + `<p class="lead1">${x.fund === false ? `About ${r.ride.odds} stocks like this fell 20% or more within six months.` : 'This is how much the price has jumped around over the past year.'}</p>`;
+    return `<div class="art ground" style="--pic: var(--ride-${r.step + 1})" aria-hidden="true"></div><div class="ridewords"><p class="stance"><b>${r.ride.name}</b></p><div class="ride" aria-hidden="true">${RIDES.map((_, i) => `<i class="${i <= r.step ? 'on' : ''}"></i>`).join('')}</div>`
+      + `<p class="lead1">${x.fund === false ? `About ${r.ride.odds} stocks like this fell 20% or more within six months.` : 'This is how much the price has jumped around over the past year.'}</p></div>`;
   }
-  /** One line of the price table. `note` says what the range takes into account. */
-  function row(name, r, note) {
-    return `<tr><th scope="row">${name}${note ? `<small>${note}</small>` : ''}</th><td><b>${about(r.low)}</b> to <b>${about(r.high)}</b>`
-      + (x.shares ? `<small>Yours: ${about(r.low * x.shares)} to ${about(r.high * x.shares)}</small>` : '') + '</td></tr>';
-  }
+  /** The prices for each time, as a table with a bar for each. The bars share one scale, so they widen from today's price. */
   function rangeBlock(r) {
     const g = got[x.sym], known = x.fund || (g && g !== 'loading');
     const short = (name, n) => {
       const s = known && readRange(x.daily, x.price, n, x.fund ? null : g);
-      return s ? row(name, s, s.report ? 'with an earnings report' : s.sure ? '' : 'if no earnings report comes') : '';
+      return s ? [name, s, s.report ? 'with an earnings report' : s.sure ? '' : 'if no earnings report comes'] : null;
     };
-    return `<h3>Likely price</h3><table class="spans"><tbody>${short('In a week', WEEK)}${short('In a month', MONTH)}${row('In three months', r, '')}</tbody></table>`
-      + `<p class="d">Now ${esc(x.money(x.price))}. Ranges like these have been right about 8 times in 10.</p>`;
+    const rows = [short('In a week', WEEK), short('In a month', MONTH), ['In three months', r, '']].filter(Boolean);
+    const lo = Math.min(...rows.map(([, s]) => s.low)), hi = Math.max(...rows.map(([, s]) => s.high)), at = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
+    const row = ([name, s, note]) => `<tr><th scope="row">${name}${note ? `<small>${note}</small>` : ''}</th>`
+      + `<td class="reach" aria-hidden="true"><span><i style="left:${at(s.low)}%;right:${(100 - at(s.high)).toFixed(1)}%"></i><b class="ball" style="left:${at(x.price)}%"></b></span></td>`
+      + `<td><b>${about(s.low)}</b> to <b>${about(s.high)}</b>${x.shares ? `<small>Yours: ${about(s.low * x.shares)} to ${about(s.high * x.shares)}</small>` : ''}</td></tr>`;
+    return `<div class="ranges"><h3>Likely price</h3><table class="spans"><tbody>${rows.map(row).join('')}</tbody></table>`
+      + `<p class="d">The ball is today’s price, ${esc(x.money(x.price))}. Ranges like these have been right about 8 times in 10.</p></div>`;
   }
   function earningsBlock() {
     if (x.fund !== false) return '';
@@ -83,7 +84,7 @@ export function mountRisk(box, soon, ctx) {
       + '<p class="d">These can move the whole market. In our tests they were not a reliable reason to expect a bigger day, so they do not change the price ranges.</p>';
   }
 
-  /** Puts new text in a card, leaving what they opened alone. */
+  /** Puts new text in one of the two, leaving what they opened alone. */
   function fill(el, h) {
     const open = !!el.querySelector('details[open]'), focus = el.contains(document.activeElement);
     el.innerHTML = h;
@@ -99,13 +100,13 @@ export function mountRisk(box, soon, ctx) {
       + `<p>We tested the shorter ranges on ${E.stocks} large US stocks, ${E.from} to ${E.to}. In weeks with an earnings report the price was inside ${E.week.report}% of the time. Without counting the report it would have been ${E.before}%. In 2008 it was ${E.crash}%.</p>`
       + '<p>The ranges say how far the price may move, not which way. Bumpy stocks can also rise fast. Companies that failed are missing from our tests, so big falls are likely a bit more common than shown.</p></details>';
     if (h !== shown) fill(box, shown = h);
-    const c = !x ? '' : earningsBlock() + economicBlock();
+    const e = x && earningsBlock(), c = !x ? '' : (e ? `<div>${e}</div>` : '') + `<div>${economicBlock()}</div>`;
     if (c !== soonShown) fill(soon, soonShown = c);
   }
 
   return {
     /**
-     * Shows the cards for this stock, or hides them with null. `fund` is null until we know.
+     * Shows both for this stock, or hides them with null. `fund` is null until we know.
      * @param {{ sym: string, daily: { t: string, c: number }[], price: number, shares: number | null, fund: boolean | null, money: (n: number) => string } | null} next
      */
     show(next) { x = next; paint(); if (x) loadEconomic(); if (x?.fund === false) loadReports(x.sym); },

@@ -69,7 +69,7 @@ export default async function AdminPage() {
       <h1 className={styles.title}>Admin</h1>
       <p className="muted">Only you, the site owner, can see this page.</p>
       <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
-      <h2 className={styles.section}>Members</h2>
+      <h2 className={styles.section} data-part="Members">Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (
           <div key={label}><b>{n}</b><span>{label}</span></div>
@@ -129,7 +129,7 @@ export default async function AdminPage() {
         </table>
       </div>
 
-      <h2 className={styles.section}>Features</h2>
+      <h2 className={styles.section} data-part="Features">Features</h2>
       <p className="muted">Switch parts of the app on or off for everyone. Changes apply straight away.</p>
       {features.length === 0 ? (
         <p className="notice error">Feature switches aren&apos;t set up yet. Run the second SQL file from the README in Supabase.</p>

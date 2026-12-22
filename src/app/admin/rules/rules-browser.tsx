@@ -59,7 +59,7 @@ export function RulesBrowser({ sections, reviews, holdings, steps, measured }: {
         </p>
       </div>
 
-      <section className={styles.overview} aria-labelledby="overview">
+      <section className={styles.overview} aria-labelledby="overview" data-part="Overview">
         <h2 id="overview">What stops a signal, by holding time</h2>
         <p className="muted">Out of 100 past checks. Every holding time uses the same rules, so the numbers are close. What changes is the charts they read.</p>
         <div className={styles.scroll}>
@@ -90,7 +90,7 @@ export function RulesBrowser({ sections, reviews, holdings, steps, measured }: {
         const groups = s.groups.map((g) => ({ ...g, rules: g.rules.filter(visible) })).filter((g) => g.rules.length);
         if (!groups.length) return null;
         return (
-          <section key={s.id} className={styles.section} aria-labelledby={`s-${s.id}`}>
+          <section key={s.id} className={styles.section} aria-labelledby={`s-${s.id}`} data-part={s.title}>
             <h2 id={`s-${s.id}`}>{s.title}</h2>
             <p className="muted">{s.intro}</p>
             {groups.map((g) => (

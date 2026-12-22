@@ -31,7 +31,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
   }, [plan.role]);
 
   return (
-    <div className="sf-charts" ref={root}>
+    <main className="sf-charts" ref={root}>
       <section className="head">
         <div className="wrap">
           <div className="lead">
@@ -58,8 +58,11 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
           </div>
           <HoldPicker plan={plan} viewing={viewing} onBack={() => engine.current?.backToPlan()} />
         </div>
+        <section className="wl" data-el="wl" aria-label="Your watchlists"><p className="empty">Loading your watchlists…</p></section>
 
-        <div className="layout">
+        {/* The signal and the chart side by side. The chart is as tall as the signal, up to the height of the
+            window, and stays in view while a longer signal is read. Everything else follows at full width. */}
+        <div className="layout" data-part="Signal and chart">
           <div className="main">
             <div className="chartarea">
               <div className="chartbar">
@@ -108,25 +111,32 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
               <div className="shape" data-el="shape" hidden />
               <p className="hint" data-el="hint" role="status" />
             </div>
-            <div className="below">
-              <div className="card facts"><h2>Key numbers</h2><div data-el="facts" /></div>
-              <div className="card"><h2>How it has done</h2><div className="rets" data-el="rets" /></div>
-              <div className="card trades" data-el="trades" hidden />
-              <div className="card" hidden={!features.price_levels}>
-                <h2>Your price lines</h2>
-                <ul className="levels" data-el="levels" />
-                <button type="button" data-el="draw" aria-pressed="false">Add a line</button>
-              </div>
-            </div>
           </div>
-          <aside>
-            <div className="card signal"><h2>Trade signal</h2><div className="own" data-el="own" /><div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div><div className="decide" data-el="decide" hidden /><div className="decide" data-el="parts" hidden /><div className="alertctl" data-el="alert" /></div>
-            <div className="card risk" hidden><h2>How bumpy is it?</h2><div data-el="risk" /></div>
-            <div className="card risk" hidden><h2>Coming up</h2><div data-el="coming" /></div>
-            <div className="card health"><h2>Chart health</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></div>
-            <div className="card watch"><h2>Watchlists</h2><div className="wl" data-el="wl"><p className="empty">Loading your watchlists…</p></div></div>
-          </aside>
+          <div className="card signal">
+            <h2>Trade signal</h2>
+            <div className="own" data-el="own" />
+            <div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div>
+            <div className="alertctl" data-el="alert" />
+          </div>
+          <div className="next">
+            <div className="decide" data-el="decide" data-part="Help me decide" hidden />
+            <div className="decide" data-el="parts" data-part="Buy in parts" hidden />
+          </div>
         </div>
+
+        <section className="sec risk" data-part="How bumpy" hidden><h2>How bumpy is it?</h2><div className="bumpy" data-el="risk" /></section>
+        <section className="sec risk" data-part="Coming up" hidden><h2>Coming up</h2><div className="pair" data-el="coming" /></section>
+        <section className="sec health" data-part="Chart health"><h2>Chart health</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></section>
+        <section className="sec facts" data-part="Key numbers"><h2>Key numbers</h2><div data-el="facts" /></section>
+        <section className="sec" data-part="How it has done"><h2>How it has done</h2><div className="rets" data-el="rets" /></section>
+        <section className="sec trades" data-part="Your trades" data-el="trades" hidden />
+        <section className="sec" data-part="Your price lines" hidden={!features.price_levels}>
+          <h2>Your price lines</h2>
+          <div>
+            <ul className="levels" data-el="levels" />
+            <button type="button" data-el="draw" aria-pressed="false">Add a line</button>
+          </div>
+        </section>
       </div>
 
       <footer>
@@ -138,6 +148,6 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
           </p>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }

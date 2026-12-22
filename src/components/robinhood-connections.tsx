@@ -59,7 +59,7 @@ export function RobinhoodConnections(p: Props) {
   const usable = (m: Method) => p.offer[m] === "ready" || linked.some((c) => c.method === m);
   const order = (["snaptrade", "csv", "helper"] as const).toSorted((a, b) => Number(usable(b)) - Number(usable(a)));
   return (
-    <section id="robinhood" style={{ marginTop: 32 }}>
+    <section id="robinhood" data-part="Robinhood">
       <h2>Robinhood</h2>
       <p className="muted">
         Connect your account to see everything you own on one page, with advice that fits. Pick any way. Stockfolio cannot trade for

@@ -117,10 +117,13 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
 
       {holdings.length === 0 ? <Empty /> : (
         <>
-          <section className={styles.summary} aria-labelledby="summary">
+          <section className={styles.summary} aria-labelledby="summary" data-part="Summary">
             <h2 id="summary" className="sr-only">Summary</h2>
-            <div className={styles.figures}>
+            <div className={styles.worthline}>
+              <div className={`art ${styles.hills}`} aria-hidden="true" />
               <p className={styles.hero}><span>Worth today</span><b>{!quotes ? "…" : totals.worth ? usd(totals.worth, 0) : "–"}</b></p>
+            </div>
+            <div className={styles.figures}>
               <Figure label="Since you bought" value={totals.gain} part={totals.gainPct} />
               <Figure label="Latest trading day" value={totals.day} part={totals.dayPct} />
               {outside && <Figure label={`${SESSION_NAMES[outside.session]}, ${extendedTime(outside.at)}`} value={outside.change} part={outside.part} />}
@@ -263,7 +266,7 @@ function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
   }).sort((a, b) => a.rank - b.rank || (b.l.worth ?? 0) - (a.l.worth ?? 0));
   if (!cards.length) return null;
   return (
-    <section aria-labelledby="look">
+    <section aria-labelledby="look" data-part="Needs a look">
       <h2 id="look">Needs a look</h2>
       <ul className={styles.cards}>
         {cards.slice(0, all ? undefined : 6).map((c) => <LookCard key={c.l.s + c.rank} c={c} />)}
@@ -280,9 +283,12 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   const y = (v: number) => (hi === lo ? H / 2 : H - 3 - ((v - lo) / (hi - lo)) * (H - 6));
   const d = data.map((v, i) => `${i ? "L" : "M"}${((i / (data.length - 1)) * W).toFixed(1)} ${y(v).toFixed(1)}`).join("");
   return (
-    <svg className={`${styles.spark} ${up ? "pos" : "neg"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <span className={styles.trace} aria-hidden="true">
+      <svg className={`${styles.spark} ${up ? "pos" : "neg"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <i className="ball" style={{ top: y(data[data.length - 1]) }} />
+    </span>
   );
 }
 
@@ -331,7 +337,7 @@ function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Sig
   const sorted = lines.toSorted(by[sort]);
   const top = Math.max(...lines.map((l) => l.part ?? 0));
   return (
-    <section aria-labelledby="stocks">
+    <section aria-labelledby="stocks" data-part="Your stocks">
       <div className={styles.listhead}>
         <h2 id="stocks">Your stocks <small>{lines.length}</small></h2>
         {lines.length > 1 && (
@@ -354,7 +360,7 @@ function Sold({ sold }: { sold: History["sold"] }) {
   const known = sold.filter((x) => x.gain != null), total = known.reduce((t, x) => t + x.gain!, 0);
   const sorted = sold.toSorted((a, b) => Math.abs(b.gain ?? 0) - Math.abs(a.gain ?? 0)), top = Math.max(...known.map((x) => Math.abs(x.gain!)), 1);
   return (
-    <details className={styles.sold}>
+    <details className={styles.sold} data-part="Already sold">
       <summary><h2>Already sold</h2>{known.length > 0 && <b className={side(total)}>{arrow(total)} {change(total)}</b>}</summary>
       <ul>
         {sorted.slice(0, all ? undefined : FEW).map((x) => (
