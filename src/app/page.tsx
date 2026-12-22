@@ -97,9 +97,9 @@ export default async function Home() {
 
       <section id="tests" className={styles.tests}>
         <div className={styles.intro}>
-          <h2>We tested our own signals. They did not beat the market.</h2>
+          <h2>We test our signals and show you the results</h2>
           <p>
-            So we don’t promise that they will. We ran our rules on past prices of 164 large US stocks, and this is what we found.
+            We ran our rules on past prices of 164 large US stocks. Signals help you read a chart. They do not predict the price.
           </p>
         </div>
         <dl>
