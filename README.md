@@ -12,7 +12,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 
 | Page | Who | What |
 | --- | --- | --- |
-| `/` | everyone | Landing page with sign-up and log-in buttons |
+| `/` | everyone | Home page: what the app does, an example with made-up companies, and what our tests of the signals showed (the figures are in `src/app/page.tsx`; update them when a rule is measured again) |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
 | `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
