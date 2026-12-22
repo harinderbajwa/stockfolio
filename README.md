@@ -42,7 +42,7 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 
 **Buy in parts** appears under the Trade signal when a stock is going up overall and the holding time is a month or more: a third now, the rest a month apart, or sooner if the price falls 10% below the last purchase. After buying the first part the member starts the plan, and gets one email when each next part is due. The rules and test results are in `src/lib/chart-rules/parts.js`, the panel in `src/components/charts/parts.js`. It says that this softens a bad start and does not earn more; keep it that way, because that is what the test showed. The wording of buy signals says the same: they did no better than other days. `/charts?parts=1#NKE` opens it directly.
 
-The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`.
+The **Colors** button in the top bar sets a color theme, saved in a cookie (`sf_theme`) for that browser. To add a theme, add its colors to `src/app/themes.css` and its name to `src/lib/themes.ts`. The home page keeps its own look (old broker order slips, in `src/app/home.module.css`), so the button is not shown there.
 
 ## Set up (one time, about 15 minutes)
 
