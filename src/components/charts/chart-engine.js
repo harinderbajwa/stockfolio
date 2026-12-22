@@ -539,7 +539,7 @@ export function mountChart(root, features = {}, hold = {}) {
 
     // level 0: the answer
     const X = explainSignal(V.title);
-    let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}</b>`
+    let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}${X?.short ? `<small>${esc(X.short)}</small>` : ''}</b>`
       + (X ? `<button type="button" class="ask" data-ask aria-expanded="false" aria-label="What does this mean?"><span aria-hidden="true">?</span></button><div class="tipbox" role="status"><p><b>What it means</b>${esc(X.means)}</p><p><b>What you can do</b>${esc(X.todo)}</p></div>` : '') + '</div>'
       + `<p class="sum">${esc(V.text)}</p>`;
     if (owns) h += ownerPrices(A, pos, fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close, row, f);

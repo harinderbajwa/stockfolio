@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 
-export type Tip = { means: string; todo: string };
+export type Tip = { means: string; todo: string; /** what to do in a few words, always shown */ short?: string };
 
 /**
  * Explains something in plain words without adding text to the page. With a mouse it opens
