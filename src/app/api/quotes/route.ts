@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchQuotes, TICKER_RE, TtlCache, type Quote } from "@/lib/yahoo";
 
-// Latest price and previous close for a watchlist: /api/quotes?s=AAPL,MSFT (at most 100).
+// Latest price and previous close, plus any pre-market or after-hours price while the market
+// is closed: /api/quotes?s=AAPL,MSFT (at most 100).
 // Prices come from Yahoo Finance, may be delayed, and are cached for a minute.
 const cache = new TtlCache<Quote>(60_000, 3000);
 

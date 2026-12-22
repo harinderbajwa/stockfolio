@@ -52,7 +52,7 @@
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows + button { margin-top: 12px; }
 .rows li { border-top: 1px solid var(--rule); }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 190px 120px 110px 160px; align-items: center; gap: 4px 24px; padding: 12px 8px; color: var(--ink); text-decoration: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 190px 200px 110px 160px; align-items: center; gap: 4px 24px; padding: 12px 8px; color: var(--ink); text-decoration: none; }
 .row:hover { background: var(--panel); }
 .row small { display: block; font-size: 13px; color: var(--mute); }
 .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -61,6 +61,7 @@
 .name { margin-left: 8px; color: var(--mute); font-size: 14px; }
 .spark { display: block; width: 100%; height: 32px; }
 .worth, .gain { text-align: right; }
+.ext { margin-top: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gain i { font-size: 12px; }
 .gain small { font-variant-numeric: tabular-nums; }
 .meter { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--slate) 18%, var(--bg)); }
@@ -95,6 +96,8 @@
   .figures { gap: 10px 28px; }
   .key span:first-child { width: 100%; }
   .name { display: none; }
+  .worth { max-width: 104px; }
+  .ext { white-space: normal; }
   .who small { white-space: normal; }
   .sold li a { grid-template-columns: 56px minmax(0, 1fr) 100px; }
   .sold li small { display: none; }

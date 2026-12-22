@@ -1,4 +1,5 @@
 import "server-only";
+import { latestExtended, type Extended } from "@/lib/session";
 
 // Server-side helpers for Yahoo Finance's public chart, spark and search endpoints.
 // Yahoo is unofficial and not licensed for redistribution: fine for the prototype,
@@ -89,17 +90,25 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
   return { name: res.meta.longName || res.meta.shortName || sym, rows };
 }
 
-export type Quote = { s: string; price: number; prev: number | null; /** an ETF, which already spreads money over many companies */ fund: boolean };
+export type Quote = { s: string; price: number; prev: number | null; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null };
 
-/** Latest price and previous close for up to 20 symbols in one request. */
+/**
+ * Latest regular price, previous close and any later pre-market or after-hours price, for up
+ * to 20 symbols in one request. The 5 minute candles are there for the last of these: they
+ * say when the trade was made, which Yahoo's own summary fields do not.
+ */
 export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
-  const url = `${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=1d`;
+  const url = `${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=5m&includePrePost=true`;
   const body = await getJson(url);
   const out: Quote[] = [];
   for (const r of body?.spark?.result ?? []) {
-    const m = r?.response?.[0]?.meta;
+    const res = r?.response?.[0], m = res?.meta;
     if (!m || typeof m.regularMarketPrice !== "number") continue;
-    out.push({ s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null, fund: m.instrumentType === "ETF" });
+    out.push({
+      s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null, fund: m.instrumentType === "ETF",
+      ext: m.hasPrePostMarketData && m.regularMarketTime
+        ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, m.currentTradingPeriod?.regular) : null,
+    });
   }
   return out;
 }
