@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { Hanken_Grotesk, Unbounded } from "next/font/google";
+import Image, { getImageProps, type StaticImageData } from "next/image";
 import Link from "next/link";
-import { Covered_By_Your_Grace, Special_Gothic, Special_Gothic_Expanded_One } from "next/font/google";
 import { redirect } from "next/navigation";
 import { emailConfigured } from "@/lib/alerts/email";
 import { getCurrentUser } from "@/lib/auth";
@@ -9,6 +10,12 @@ import { explainSignal } from "@/lib/chart-rules/plain.js";
 import { RISK_TEST } from "@/lib/chart-rules/risk.js";
 import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
+import calm from "./home/calm-or-bumpy.webp";
+import ending from "./home/ending.webp";
+import jump from "./home/jump.webp";
+import landscapeTall from "./home/landscape-tall.webp";
+import landscape from "./home/landscape.webp";
+import range from "./home/range.webp";
 
 export const metadata: Metadata = {
   title: { absolute: "Stockfolio: know what to do with the stocks you own" },
@@ -16,11 +23,11 @@ export const metadata: Metadata = {
     "See what each of your stocks is doing and what you can do next, in plain words. We test our signals on past prices and publish the results, including what failed.",
 };
 
-// The page looks like a pad of old broker order slips: pink, canary and white copies, printed in one
-// blue ink and filled in by hand. The colors and fonts are its own, so the color themes do not apply here.
-const text = Special_Gothic({ variable: "--font-slip", subsets: ["latin"] });
-const wide = Special_Gothic_Expanded_One({ variable: "--font-wide", subsets: ["latin"], weight: "400" });
-const pen = Covered_By_Your_Grace({ variable: "--font-pen", subsets: ["latin"], weight: "400" });
+// The page is one sea green world: hills cut from the real price histories of ten stocks, and a black ball
+// for where you stand. The pictures are made by scripts/home-images.py. The colors and fonts are the page's
+// own, so the color themes do not apply here.
+const text = Hanken_Grotesk({ variable: "--font-plain", subsets: ["latin"] });
+const wide = Unbounded({ variable: "--font-wide", subsets: ["latin"], weight: "300" });
 
 // Made-up companies, so the page never looks like advice on a real stock. The signals and their
 // next steps are the app's own words.
@@ -32,23 +39,29 @@ const EXAMPLES = [
 
 // What our own tests showed (Dec 2026). Buy signals, warnings and waiting: 2012 to 2026. Shapes: 1995 to 2026.
 // Update these when a signal rule changes and is measured again. The app's own notes are in plain.js.
-// `a` must be one of ANSWERS: the page prints all of them and circles that one.
-const ANSWERS = ["Yes", "A little", "Usually not", "No"] as const;
-const TESTS: { q: string; a: (typeof ANSWERS)[number]; text: string }[] = [
+// A test with a picture is shown large; the others follow in a list.
+type Test = { q: string; a: "Yes" | "A little" | "Usually not" | "No"; text: string; pic?: StaticImageData; alt?: string };
+const TESTS: Test[] = [
   // The first three: 320 other US stocks, 1995 to 2026. See src/lib/chart-rules/risk.js.
   {
     q: "Can we tell you which stocks are more likely to fall hard?",
     a: "Yes",
+    pic: calm,
+    alt: "A black ball on a smooth block, and another among jagged peaks.",
     text: "About 1 in 3 stocks we call very bumpy fell 20% or more within six months. For the ones we call calm, it was 1 in 12.",
   },
   {
     q: "Can we say how far a price may move?",
     a: "Yes",
+    pic: range,
+    alt: "A black ball in front of rings that grow wider and wider.",
     text: `The price three months later was inside our range ${RISK_TEST.inside}% of the time. In the 2008 crash it was ${RISK_TEST.crash}%. The range does not say which way the price will go.`,
   },
   {
     q: "Can we tell which stocks jump when they report earnings?",
     a: "Yes",
+    pic: jump,
+    alt: "A row of low, even blocks that suddenly steps up high, with a black ball on top.",
     text: "Of stocks that usually move 7% or more around earnings, about 1 in 4 moved over 10% the next time. Of those that usually move less than 2%, about 1 in 100 did.",
   },
   {
@@ -78,12 +91,18 @@ const TESTS: { q: string; a: (typeof ANSWERS)[number]; text: string }[] = [
   },
 ];
 
-/** A loop drawn with a pen around the chosen answer. */
-const Loop = () => (
-  <svg className={styles.loop} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M30 5C55-1 97 3 97 20c0 14-28 18-52 17C20 36 2 30 3 18 4 7 34 2 66 7" />
-  </svg>
-);
+/** The big picture: a tall crop for phones, a wide one for everything else. */
+function Landscape() {
+  const alt = "Soft green hills made of price charts, with a black ball resting on a slope.";
+  const { props: tall } = getImageProps({ src: landscapeTall, alt, sizes: "100vw" });
+  const { props: img } = getImageProps({ src: landscape, alt, sizes: "100vw", loading: "eager", fetchPriority: "high" });
+  return (
+    <picture>
+      <source media="(max-width: 700px)" srcSet={tall.srcSet} sizes="100vw" />
+      <img {...img} alt={alt} />
+    </picture>
+  );
+}
 
 export default async function Home() {
   if (await getCurrentUser()) redirect("/charts");
@@ -94,42 +113,36 @@ export default async function Home() {
     <Link href="/login" className="btn primary">Log in</Link>
   );
   return (
-    <main className={`${styles.page} ${text.variable} ${wide.variable} ${pen.variable}`}>
+    <main className={`${styles.page} ${text.variable} ${wide.variable}`}>
       <section className={styles.hero}>
-        <div className={`wrap ${styles.top}`}>
-          <div>
-            <h1>Know what to do with the stocks you own</h1>
-            <p className={styles.lede}>
-              Stockfolio shows what each stock is doing and what you can do next, in plain words. No trading experience needed.
-            </p>
-            <p className={styles.ctas}>
-              {join}
-              <a href="#tests" className="btn">See what we tested</a>
-            </p>
-            {!signups && <p className={styles.small}>New accounts are by invitation for now.</p>}
-          </div>
-          <figure className={styles.pad}>
-            <ul>
-              {EXAMPLES.map((x) => (
-                <li key={x.name}>
-                  <div className={styles.name}>
-                    <span>Stock</span>
-                    <b>{x.name}</b>
-                    <svg viewBox="0 0 120 36" aria-hidden="true"><polyline points={x.line} /></svg>
-                  </div>
-                  <p className={styles.own}>
-                    <span className={styles.box} data-on={x.owned || undefined} aria-hidden="true" />
-                    <span aria-hidden={!x.owned}>You own it</span>
-                    <span className={styles.box} data-on={!x.owned || undefined} aria-hidden="true" />
-                    <span aria-hidden={x.owned}>Thinking of buying</span>
-                  </p>
-                  <p className={styles.signal}>{x.signal}</p>
-                  <p>{explainSignal(x.signal)?.todo}</p>
-                </li>
-              ))}
-            </ul>
-            <figcaption>An example with made-up companies.</figcaption>
-          </figure>
+        <Landscape />
+        <div className="wrap">
+          <h1>Know what to do with the stocks you own</h1>
+          <p className={styles.lede}>See what each stock is doing and what you can do next, in plain words.</p>
+          <p className={styles.ctas}>
+            {join}
+            <a href="#tests">See what we tested</a>
+          </p>
+          {!signups && <p className={styles.small}>New accounts are by invitation for now.</p>}
+        </div>
+      </section>
+
+      <section className={styles.examples}>
+        <div className="wrap">
+          <ul>
+            {EXAMPLES.map((x) => (
+              <li key={x.name}>
+                <svg viewBox="-3 0 126 36" aria-hidden="true">
+                  <polyline points={x.line} />
+                  <circle cx="120" cy={x.line.split(",").at(-1)} r="3.4" />
+                </svg>
+                <p className={styles.small}>{x.name}, {x.owned ? "which you own" : "which you might buy"}</p>
+                <h2>{x.signal}</h2>
+                <p>{explainSignal(x.signal)?.todo}</p>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.small}>An example with made-up companies.</p>
         </div>
       </section>
 
@@ -139,16 +152,21 @@ export default async function Home() {
           <p className={styles.lede}>
             We ran our rules on past prices of hundreds of US stocks. We can tell you how rough the ride may be. We cannot tell you if a price will go up.
           </p>
-          <dl>
-            {TESTS.map((t) => (
+          <dl className={styles.seen}>
+            {TESTS.filter((t) => t.pic).map((t) => (
               <div key={t.q}>
                 <dt>{t.q}</dt>
-                <dd className={styles.answer}>
-                  <span className="sr-only">{t.a}</span>
-                  {ANSWERS.map((a) => (
-                    <span key={a} aria-hidden="true" data-on={a === t.a || undefined}>{a}{a === t.a && <Loop />}</span>
-                  ))}
-                </dd>
+                <dd className={styles.answer}>{t.a}</dd>
+                <dd>{t.text}</dd>
+                <dd className={styles.pic}><Image src={t.pic!} alt={t.alt ?? ""} sizes="(max-width: 860px) 100vw, 620px" /></dd>
+              </div>
+            ))}
+          </dl>
+          <dl className={styles.list}>
+            {TESTS.filter((t) => !t.pic).map((t) => (
+              <div key={t.q}>
+                <dt>{t.q}</dt>
+                <dd className={styles.answer}>{t.a}</dd>
                 <dd>{t.text}</dd>
               </div>
             ))}
@@ -194,15 +212,12 @@ export default async function Home() {
 
       <section className={styles.close}>
         <div className="wrap">
-          <div className={styles.stub}>
-            <div>
-              <h2>{signups ? "Start with one stock you own" : "Already a member?"}</h2>
-              <p>{signups ? "Look up any US stock or ETF. Every signal explains itself, and the technical details are there if you want them." : "Log in to see how your stocks are doing."}</p>
-            </div>
-            <p className={styles.ctas}>{join}</p>
-          </div>
-          <p className={styles.small}>For information only. Not investment advice. You can lose money in stocks.</p>
+          <h2>{signups ? "Start with one stock you own" : "Already a member?"}</h2>
+          <p className={styles.lede}>{signups ? "Look up any US stock or ETF. Every signal explains itself, and the technical details are there if you want them." : "Log in to see how your stocks are doing."}</p>
+          <p className={styles.ctas}>{join}</p>
         </div>
+        <Image src={ending} alt="" sizes="100vw" />
+        <p className={`wrap ${styles.fine}`}>For information only. Not investment advice. You can lose money in stocks.</p>
       </section>
     </main>
   );
