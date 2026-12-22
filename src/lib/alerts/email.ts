@@ -104,3 +104,25 @@ You get this because you turned on alerts for ${esc(a.symbol)} with the ${esc(a.
 </div></body></html>`;
   return { subject, html, text };
 }
+
+const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v);
+
+/** The one email about a price the member picked. It asks them to look again; it does not say to sell. */
+export function renderPriceAlert(a: { symbol: string; picked: number; price: number; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
+  const subject = `${a.symbol} fell to your price of ${usd(a.picked)}`;
+  const lead = `This is the price where you wanted to think again. ${a.symbol} is now at ${usd(a.price)}.`;
+  const todo = "It is not a reason to sell by itself. Check whether your reasons for owning it still hold, and how much more you could accept losing.";
+  const fine = "Prices may be delayed. Not investment advice.", once = "We email you once for each price you pick.";
+  const text = [lead, "", todo, "", `Go through the four questions again: ${a.chartUrl}`, "", `${fine} ${once}`, `Manage alerts: ${a.manageUrl}`, `Delete this price: ${a.unsubscribeUrl}`].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f5f6;font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#121212">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;padding:24px">
+<p style="margin:0 0 4px;color:#5b6770;font-size:13px">Stockfolio price alert</p>
+<h1 style="margin:0 0 12px;font-size:20px">${esc(subject)}</h1>
+<p style="margin:0 0 12px">${esc(lead)}</p>
+<p style="margin:0 0 20px">${esc(todo)}</p>
+<p style="margin:0 0 20px"><a href="${esc(a.chartUrl)}" style="display:inline-block;background:#121212;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px">Go through the four questions again</a></p>
+<p style="margin:0;color:#5b6770;font-size:12px">${fine} ${once}<br>
+<a href="${esc(a.manageUrl)}" style="color:#5b6770">Manage alerts</a> · <a href="${esc(a.unsubscribeUrl)}" style="color:#5b6770">Delete this price</a></p>
+</div></body></html>`;
+  return { subject, html, text };
+}

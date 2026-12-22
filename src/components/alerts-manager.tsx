@@ -10,6 +10,42 @@ type Alert = { id: string; symbol: string; role: string; notify_forming: boolean
 const SMALL = { minHeight: 32, padding: "0 10px", fontSize: 13 };
 const COLS = "id, symbol, role, notify_forming, enabled, last_sent_at";
 
+type Picked = { id: string; symbol: string; price: number; sent_at: string | null };
+
+/** Prices picked in "Help me decide" on Charts, each good for one email. Nothing is shown without any. */
+function PickedPrices() {
+  const [rows, setRows] = useState<Picked[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    createClient().from("price_alerts").select("id, symbol, price, sent_at").order("symbol").then(({ data }) => { if (live && data) setRows(data as Picked[]); });
+    return () => { live = false; };
+  }, []);
+  async function remove(id: string) {
+    const { error } = await createClient().from("price_alerts").delete().eq("id", id);
+    setFailed(!!error);
+    if (!error) setRows((r) => r.filter((x) => x.id !== id));
+  }
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3>Prices you picked</h3>
+      <p className="muted">One email when the stock falls to your price.</p>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 14 }}>
+        {rows.map((a) => (
+          <li key={a.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "4px 0" }}>
+            <Link href={`/charts#${a.symbol}`}><b>{a.symbol}</b></Link>
+            <span>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(a.price)}</span>
+            <span className="muted" style={{ flex: 1 }}>{a.sent_at ? `Emailed ${new Date(a.sent_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Waiting"}</span>
+            <button type="button" style={SMALL} className="danger" onClick={() => remove(a.id)} aria-label={`Delete the ${a.symbol} price`}>Delete</button>
+          </li>
+        ))}
+      </ul>
+      {failed && <p className="notice error" role="alert">Could not delete that. Try again.</p>}
+    </>
+  );
+}
+
 /** The member's email alerts, on the account page. */
 export function AlertsManager() {
   const [rows, setRows] = useState<Alert[] | null>(null);
@@ -84,6 +120,7 @@ export function AlertsManager() {
         </div>
       )}
       {msg && <p className="notice error" role="alert">{msg}</p>}
+      <PickedPrices />
     </section>
   );
 }

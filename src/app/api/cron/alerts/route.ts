@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { emailConfigured } from "@/lib/alerts/email";
 import { cronAuthorized } from "@/lib/cron";
+import { runPriceAlerts } from "@/lib/alerts/prices";
 import { runAlerts } from "@/lib/alerts/run";
 
 // The alert job. Called on a schedule with `Authorization: Bearer <CRON_SECRET>`:
@@ -15,12 +16,12 @@ async function handle(req: NextRequest) {
   if (!emailConfigured()) {
     return NextResponse.json({ error: "Email is not set up: add RESEND_API_KEY and ALERTS_FROM_EMAIL." }, { status: 503 });
   }
-  try {
-    const report = await runAlerts({ force: req.nextUrl.searchParams.get("force") === "1" });
-    return NextResponse.json(report);
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Alert job failed." }, { status: 500 });
-  }
+  const opts = { force: req.nextUrl.searchParams.get("force") === "1" };
+  const failed = (e: unknown) => ({ error: e instanceof Error ? e.message : "Alert job failed." });
+  // The prices members picked first, as they are quick. One part failing must not stop the other.
+  const prices = await runPriceAlerts(opts).catch(failed);
+  const signals = await runAlerts(opts).catch(failed);
+  return NextResponse.json({ ...signals, prices }, { status: "error" in signals || "error" in prices ? 500 : 200 });
 }
 
 export const GET = handle;

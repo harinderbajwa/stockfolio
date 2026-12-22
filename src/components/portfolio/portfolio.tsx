@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import { useTip, type Tip } from "@/components/explain";
+import { isFalling } from "@/lib/chart-rules/decide";
 import { explainSignal } from "@/lib/chart-rules/plain";
 import { shareWords, signalWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
@@ -24,6 +25,8 @@ const partOf = (v: number) => (v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`
 const arrow = (v: number) => (v < 0 ? "▼" : "▲");
 const side = (v: number) => (v < 0 ? "neg" : "pos");
 const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
+/** The chart with "Help me decide" open, for a falling stock. */
+const help = (s: string) => `/charts?help=1#${encodeURIComponent(s)}`;
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
 /** Symbols that every device can draw, also when small. */
@@ -227,7 +230,7 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
   );
 }
 
-type Card = { l: Line; tone: Tone; icon: string; text: string; tip: Tip | null; rank: number };
+type Card = { l: Line; tone: Tone; icon: string; text: string; tip: Tip | null; rank: number; /** opens "Help me decide" */ help?: boolean };
 const ONE_COMPANY: Tip = {
   means: "If this one company has bad news, a big part of your money drops with it.",
   todo: "Spreading money over more companies softens that. You can do it slowly, by putting new money elsewhere.",
@@ -238,8 +241,8 @@ function LookCard({ c }: { c: Card }) {
   const { area, ask } = useTip(`${c.l.s}: ${c.text}`, c.tip);
   return (
     <li {...area}>
-      <Link href={chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
-        <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}{c.tip?.short && <small>{c.tip.short}</small>}</span>
+      <Link href={c.help ? help(c.l.s) : chart(c.l.s)} prefetch={false} className={styles[c.tone]}>
+        <i aria-hidden="true">{c.icon}</i><span><b>{c.l.s}</b>{c.text}{c.help ? <em className={styles.help}>Help me decide ›</em> : c.tip?.short && <small>{c.tip.short}</small>}</span>
       </Link>
       {ask}
     </li>
@@ -252,7 +255,7 @@ function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
   const cards = lines.flatMap((l) => {
     const s = signal(l.s), out: Card[] = [];
     if (l.heavy) out.push({ l, tone: "wait", icon: "!", text: `${partOf(l.part!)} of your money in one company`, tip: ONE_COMPANY, rank: 0 });
-    if (s?.key === "warn") out.push({ l, tone: "down", icon: icon(s), text: s.title, tip: explainSignal(s.title), rank: 1 });
+    if (s?.key === "warn") out.push({ l, tone: "down", icon: icon(s), text: s.title, tip: explainSignal(s.title), rank: 1, help: true });
     if (s?.key === "trim") out.push({ l, tone: "wait", icon: icon(s), text: s.title, tip: explainSignal(s.title), rank: 2 });
     return out;
   }).sort((a, b) => a.rank - b.rank || (b.l.worth ?? 0) - (a.l.worth ?? 0));
@@ -287,7 +290,7 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
   const { area, ask } = useTip(ok ? `${l.s}: ${ok.title}` : "", tip, ok?.title);
   return (
     <li>
-      <Link href={chart(l.s)} prefetch={false} className={styles.row}>
+      <Link href={isFalling(ok) ? help(l.s) : chart(l.s)} prefetch={false} className={styles.row}>
         <span className={styles.who}>
           <b>{l.s}</b>{ok && ok.name !== l.s && <span className={styles.name}>{ok.name}</span>}
           <small>{[l.shares && shareWords(l.shares), l.paid && `paid ${usd(l.paid, 2)}`, since && `held ${heldFor(since)}`].filter(Boolean).join(" · ")}</small>
@@ -304,6 +307,7 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
             {ok ? <><i aria-hidden="true">{icon(ok)}</i> {signalWords(ok)}</> : s ? "Not checked" : "Checking…"}
           </span>
           {tip?.short && <small>{tip.short}</small>}
+          {isFalling(ok) && <em className={styles.help}>Help me decide ›</em>}
         </span>
       </Link>
       {ask}
