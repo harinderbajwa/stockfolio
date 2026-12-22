@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { readTrades } from "@/lib/brokers/csv";
+import { readAverages, readTrades } from "@/lib/brokers/csv";
 import { ownedFrom } from "@/lib/brokers/trades";
 import type { History } from "@/lib/portfolio";
 import { createClient } from "@/lib/supabase/server";
@@ -18,9 +18,10 @@ export async function GET() {
 
   try {
     const sold = new Map<string, History["sold"][number]>();
-    for (const [account, trades] of await readTrades(user.id, db)) {
+    const [byAccount, averages] = await Promise.all([readTrades(user.id, db), readAverages(user.id, db)]);
+    for (const [account, trades] of byAccount) {
       if (!on.includes(account)) continue;
-      const r = ownedFrom(trades);
+      const r = ownedFrom(trades, averages.get(account));
       for (const o of r.owned) if (!out.since[o.symbol] || o.since < out.since[o.symbol]) out.since[o.symbol] = o.since;
       for (const x of r.sales) {
         const gain = x.proceeds == null || x.cost == null ? null : x.proceeds - x.cost;

@@ -23,7 +23,7 @@ export function mountHoldings(box, ctx) {
   const { esc, on, onChange } = ctx;
   const db = createClient();
   const rows = {}; // what they typed: symbol -> { owns, paid, shares, budget }
-  let fromBroker = {}; // what their Robinhood account says: symbol -> { shares, paid }
+  let fromBroker = {}; // what their Robinhood account says: symbol -> { shares, paid, estimated }
   const quotes = {}; // symbol -> { price, fund }, for the stocks they own shares of
   let asked = '';
   const num = v => v == null ? null : +v;
@@ -51,8 +51,10 @@ export function mountHoldings(box, ctx) {
     onChange(); asked = ''; priceAll();
   }
   async function loadBroker() {
-    const { data, error } = await db.from('imported_positions').select('symbol, shares, paid').limit(1000);
-    if (!error) fromBroker = Object.fromEntries(data.map(r => [r.symbol, { shares: +r.shares, paid: num(r.paid) }]));
+    const read = columns => db.from('imported_positions').select(columns).limit(1000);
+    let { data, error } = await read('symbol, shares, paid, estimated');
+    if (error && NO_TABLE.includes(error.code)) ({ data, error } = await read('symbol, shares, paid')); // before the averages migration
+    if (!error) fromBroker = Object.fromEntries(data.map(r => [r.symbol, { shares: +r.shares, paid: num(r.paid), estimated: !!r.estimated }]));
   }
   /** An imported CSV chart is not the real stock, so the account has nothing to say about it. */
   const imported = s => s === sym && !saved ? null : fromBroker[s];
@@ -96,7 +98,8 @@ export function mountHoldings(box, ctx) {
     if (!ready || !sym) { box.innerHTML = ''; return; }
     if (box.contains(document.activeElement)) at = document.activeElement.dataset.a;
     const a = pos(sym), rh = imported(sym), dis = busy ? 'disabled' : '';
-    const known = rh ? `<div class="q"><span>You own ${esc(sym)}</span></div><p class="d">From Robinhood: ${esc(shareWords(rh.shares))}${rh.paid ? `, bought at ${esc(price(rh.paid))} on average` : ''}. <a href="/account#robinhood">Settings</a></p>` : '';
+    const known = rh ? `<div class="q"><span>You own ${esc(sym)}</span></div><p class="d">From Robinhood: ${esc(shareWords(rh.shares))}${rh.paid ? `, bought at ${esc(price(rh.paid))} on average` : ''}. <a href="/account#robinhood">Settings</a></p>`
+      + (rh.paid && rh.estimated ? '<p class="d">The average is an estimate, because you sold some. <a href="/account#averages">Enter the one Robinhood shows</a></p>' : '') : '';
     let h = known || `<div class="q"><span id="sf-own">Do you own ${esc(sym)}?</span><div class="seg" role="group" aria-labelledby="sf-own">`
       + `<button type="button" data-a="no" aria-pressed="${a?.owns === false}" ${dis}>No</button><button type="button" data-a="yes" aria-pressed="${a?.owns === true}" ${dis}>Yes</button></div></div>`;
     if (!a) h += '<p class="d">Optional. Your answer makes the advice fit you.</p>';

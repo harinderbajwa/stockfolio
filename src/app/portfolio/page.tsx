@@ -13,10 +13,11 @@ const NOT_SET_UP = ["42P01", "PGRST205", "42703"];
 export default async function PortfolioPage() {
   const user = await requireUser("/portfolio");
   const db = await createClient();
-  const [typed, imported, links] = await Promise.all([
+  const [typed, imported, links, guesses] = await Promise.all([
     db.from("holdings").select("symbol, owns, paid, shares").eq("owns", true).limit(1000),
     db.from("imported_positions").select("symbol, shares, paid").limit(1000),
     db.from("broker_connections").select("method, last_error").eq("active", true).maybeSingle(),
+    db.from("imported_positions").select("symbol", { count: "exact", head: true }).eq("estimated", true),
   ]);
   const failed = [typed.error, imported.error].some((e) => e && !NOT_SET_UP.includes(e.code));
 
@@ -28,5 +29,5 @@ export default async function PortfolioPage() {
     const p = mergePosition(mine.get(s), theirs.get(s))!;
     own.set(s, { s, shares: p.shares, paid: p.paid });
   }
-  return <Portfolio user={user.id} holdFor={user.holdFor} holdings={[...own.values()]} failed={failed} problem={links.data?.last_error ?? null} />;
+  return <Portfolio user={user.id} holdFor={user.holdFor} holdings={[...own.values()]} failed={failed} problem={links.data?.last_error ?? null} estimated={guesses.count ?? 0} />;
 }
