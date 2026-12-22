@@ -64,6 +64,9 @@ export function sumUp(holdings: Holding[], quotes: Record<string, Quote>): { lin
   };
 }
 
+/** From readMix in src/lib/chart-rules/risk.js, which says what each part means. */
+export type MixRisk = { low: number; high: number; fall: number; risk: { s: string; part: number; share: number }[]; left: string[] };
+
 export type Tile<T> = { item: T; x: number; y: number; w: number; h: number };
 
 /** Lays items out as tiles whose areas match their values, keeping each as square as it can (a squarified treemap). */

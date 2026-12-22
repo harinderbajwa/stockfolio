@@ -35,6 +35,9 @@ function variance(moves, n) {
   return a.reduce((t, x) => t + (x - mean) ** 2, 0) / (a.length - 1);
 }
 
+/** The size of a usual day's move: half the last three months, half the last year. Quick to notice a change, slow to forget one. */
+const spread = moves => Math.sqrt((variance(moves, QUARTER) + variance(moves, YEAR)) / 2);
+
 /**
  * How bumpy the ride has been and where the price may be in three months.
  * @param {{ c: number }[]} daily closed daily candles, oldest first
@@ -46,8 +49,7 @@ export function readRisk(daily, price) {
   if (!daily || daily.length <= YEAR || !(price > 0)) return null;
   const moves = daily.slice(-YEAR - 1).map((b, i, a) => i ? Math.log(b.c / a[i - 1].c) : 0).slice(1);
   if (!moves.every(isFinite)) return null;
-  // half the last three months, half the last year: quick to notice a change, slow to forget one
-  const s = Math.sqrt((variance(moves, QUARTER) + variance(moves, YEAR)) / 2);
+  const s = spread(moves);
   if (!(s > 0)) return null;
   const step = RIDES.findIndex(r => s <= r.max), wide = Math.exp(Z80 * s * Math.sqrt(QUARTER));
   return { ride: RIDES[step], step, low: price / wide, high: price * wide };
@@ -70,4 +72,53 @@ export function earningsMove(daily, reports) {
   }
   if (moves.length < MIN_REPORTS) return null;
   return { usual: moves.reduce((t, x) => t + x, 0) / moves.length, biggest: Math.max(...moves), count: moves.length };
+}
+
+/** The market fall in the "what if" on the portfolio page. */
+export const MARKET_FALL = 0.2;
+/**
+ * What testing showed for whole portfolios (Dec 2026: random mixes of 1 to 20 of the same 320 stocks,
+ * 1995 to 2026). `inside` is the three-month range. `again` is how often, in percent, the stock that
+ * carried the most risk did so again the next year. In 9 market falls of 15% or more since 1998,
+ * `close` had an average guess within 10 points of what happened; the 2000 to 2002 fall was far off.
+ */
+export const MIX_TEST = { inside: 80, again: 84, falls: 9, close: 8 };
+
+/**
+ * How rough a whole portfolio may get, with the parts it has today.
+ * @param {{ s: string, part: number, daily: { t: string, c: number }[] }[]} stocks part: its share of the money
+ * @param {{ t: string, c: number }[]} market daily candles of SPY
+ * @returns {{ low: number, high: number, fall: number, risk: { s: string, part: number, share: number }[], left: string[] } | null}
+ *   low, high: likely value in three months, where 1 is today. fall: what a market fall of MARKET_FALL may
+ *   do, as a negative part. risk: each stock's share of the ups and downs, biggest first. left: stocks with
+ *   too short a history. Null when those are more than a fifth of the money.
+ */
+export function readMix(stocks, market) {
+  const days = market.slice(-YEAR - 1);
+  if (days.length <= YEAR) return null;
+  const simple = closes => closes.slice(1).map((c, i) => c / closes[i] - 1);
+  const used = [], left = [];
+  for (const x of stocks) {
+    // the close on each market day, or the one before when a day is missing
+    const closes = []; let i = 0, last = null;
+    for (const d of days) { while (i < x.daily.length && x.daily[i].t <= d.t) last = x.daily[i++].c; closes.push(last); }
+    if (closes[0] > 0) used.push({ ...x, moves: simple(closes) }); else left.push(x.s);
+  }
+  const all = stocks.reduce((t, x) => t + x.part, 0), known = used.reduce((t, x) => t + x.part, 0);
+  if (!known || known < all * 0.8) return null;
+  const mix = days.slice(1).map((_, i) => used.reduce((t, x) => t + x.part / known * x.moves[i], 0));
+  const mean = a => a.reduce((t, x) => t + x, 0) / a.length;
+  const together = (a, b) => { const ma = mean(a), mb = mean(b); return a.reduce((t, x, i) => t + (x - ma) * (b[i] - mb), 0) / (a.length - 1); };
+  const own = together(mix, mix), spy = simple(days.map(d => d.c));
+  if (!(own > 0)) return null;
+  const wide = Math.exp(Z80 * spread(mix.map(x => Math.log1p(x))) * Math.sqrt(QUARTER));
+  // How it moves with the market, pulled a third of the way to 1 (the usual Blume adjustment): in a
+  // real crash calm stocks fall too, even ones that hardly followed the market in a quiet year.
+  const beta = together(mix, spy) / together(spy, spy) * 2 / 3 + 1 / 3;
+  return {
+    low: 1 / wide, high: wide,
+    fall: -Math.min(1, Math.max(0, beta) * MARKET_FALL),
+    risk: used.map(x => ({ s: x.s, part: x.part / known, share: x.part / known * together(x.moves, mix) / own })).sort((a, b) => b.share - a.share),
+    left,
+  };
 }

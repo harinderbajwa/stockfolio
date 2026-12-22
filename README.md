@@ -26,6 +26,8 @@ Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`)
 
 **How bumpy is it?** on `/charts` shows a calm-to-bumpy label, the prices a stock is likely to stay between for three months, and its usual move around earnings (`src/lib/chart-rules/risk.js`, dates from `/api/earnings/[symbol]`). It says how far a price may move, never which way. The label limits, the odds and `RISK_TEST` come from a test on 320 US stocks; measure again before changing them.
 
+**How rough could it get?** on `/portfolio` shows what a 20% market fall may cost, the likely worth in three months and which stocks carry most of the ups and downs (`readMix` in the same file, served by `/api/portfolio/risk`). `MIX_TEST` holds the test results.
+
 **Signal rules** (`/admin/rules`) is read-only for the rules themselves. It is put together from the files the signals are made from, all in `src/lib/chart-rules/`: `library.js` (technical text, videos, points), `settings.js` (every number the rules use), `catalog.js` (grouping, order, everyday wording, holding times) and `impact.js` (how often each rule matters, measured on past prices; measure again after changing a rule). A new rule needs a place in `catalog.js`; until then it shows under "Not sorted yet". Reviews and notes are kept in `public.rule_reviews`: run `supabase/migrations/20261222230000_rule_reviews.sql` to switch them on. When a reviewed rule or one of its numbers changes, the page says so.
 
 Access rules live in three places, so a mistake in one doesn't open the door:
