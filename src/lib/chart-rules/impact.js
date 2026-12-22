@@ -2,7 +2,7 @@
 //
 // Measured Dec 22 2026 on 50 large US stocks plus SPY and QQQ, by running the real rules at evenly
 // spaced past moments: 3,120 for each holding time (day: 5 weeks, short and medium: 1 year, long: 5 years)
-// and 5,200 for the health check. Measure again after changing a rule or a number in settings.js.
+// and 5,200 for each in the health check (long: about 5 years; medium the same). Measure again after changing a rule or a number in settings.js.
 // It says how often a rule comes into play, not whether it makes money.
 
 export const MEASURED = 'December 22, 2026';
@@ -35,25 +35,23 @@ export const BY_HOLDING = {
   'owner-add': { what: 'The advice owners got', day: 3, short: 2, medium: 4, long: 3 },
 };
 
-/** Health check: out of 100 checks, how many it added points to, and how many it changed the answer of. */
+/** Health check: rule id -> how many of 100 checks would have a different answer without it, by holding time. */
 export const HEALTH = {
-  'regime-sizing': { counts: 98, decides: 19 },
-  'top-down': { counts: 65, decides: 18 },
-  'choch-vs-mss': { counts: 49, decides: 18 },
-  'liquidity-sweep': { counts: 58, decides: 12 },
-  'trend-by-swings': { counts: 57, decides: 11 },
-  'break-of-structure': { counts: 50, decides: 10 },
-  'retest': { counts: 54, decides: 9 },
-  'order-block': { counts: 42, decides: 9 },
-  'displacement': { counts: 43, decides: 8 },
-  'breaker-block': { counts: 26, decides: 6 },
-  'mitigation-block': { counts: 46, decides: 5 },
-  'momentum-divergence': { counts: 11, decides: 2 },
-  'premium-discount': { counts: 20, decides: 2 },
-  'protected-level': { counts: 8, decides: 1 },
-  'double-top': { counts: 6, decides: 1 },
-  'volume-fade': { counts: 11, decides: 1 },
-  'double-bottom': { counts: 7, decides: 1 },
-  'big-candle-trap': { counts: 5, decides: 1 },
-  'candle-delta': { counts: 4, decides: 0 },
+  'choch-vs-mss': { day: 20, short: 19, medium: 19, long: 20 },
+  'top-down': { day: 22, short: 17, medium: 19, long: 18 },
+  'regime-sizing': { day: 18, short: 17, medium: 20, long: 17 },
+  'liquidity-sweep': { day: 10, short: 11, medium: 12, long: 9 },
+  'trend-by-swings': { day: 11, short: 8, medium: 12, long: 11 },
+  'retest': { day: 9, short: 9, medium: 10, long: 10 },
+  'break-of-structure': { day: 10, short: 8, medium: 11, long: 8 },
+  'order-block': { day: 8, short: 8, medium: 10, long: 10 },
+  'displacement': { day: 7, short: 8, medium: 8, long: 8 },
+  'breaker-block': { day: 4, short: 6, medium: 6, long: 6 },
+  'mitigation-block': { day: 3, short: 4, medium: 5, long: 5 },
+  'momentum-divergence': { day: 3, short: 3, medium: 2, long: 2 },
+  'protected-level': { day: 1, short: 2, medium: 2, long: 1 },
+  'premium-discount': { day: 2, short: 1, medium: 2, long: 2 },
+  'big-candle-trap': { day: 1, short: 0, medium: 1, long: 0 },
+  'volume-fade': { day: 0, short: 0, medium: 1, long: 1 },
+  'candle-delta': { day: 0, short: 0, medium: 0, long: 0 },
 };

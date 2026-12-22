@@ -31,9 +31,6 @@ export const JOBS = {
 /** @type {Hold[]} */
 const ALL = ['day', 'short', 'medium', 'long'];
 const LAST_DAY = 'It only looks at the last day.';
-const TWO_WEEKS = 'It looks at the last two weeks or less.';
-const SIX_WEEKS = 'It looks at the last six weeks.';
-const MONTHS = 'It looks at the last two to three months.';
 
 /** @type {{ id: string, title: string, intro: string, groups: { title: string, step?: 'direction'|'price'|'moment'|'risk', rules: Entry[] }[] }[]} */
 export const SECTIONS = [
@@ -84,32 +81,32 @@ export const SECTIONS = [
   },
   {
     id: 'health', title: 'Health check: looking strong, mixed or weak',
-    intro: 'Each rule adds points for good signs or takes them away for warning signs. This only changes the health card on Charts. It does not change signals or emails. It always reads daily and weekly prices, so everyone sees the same answer whatever holding time they pick. Rules from the first section marked "also in the health check" count here too.',
+    intro: 'Each rule adds points for good signs or takes them away for warning signs. This only changes the health card on Charts. It does not change signals or emails. It reads the main view and the big picture chart of the holding time someone picked, so the answer can differ between holding times. Rules from the first section marked "also in the health check" count here too.',
     groups: [
       { title: 'Adding it up', rules: [
-        { id: 'health-score', name: 'Points for strong or weak', job: 'feeds', holds: ['short', 'medium'], why: 'Most of what it adds up is from the last few weeks.', does: 'Adds up the points of every rule in the health check and turns the total into strong, mixed or weak.' },
+        { id: 'health-score', name: 'Points for strong or weak', job: 'feeds', holds: ALL, does: 'Adds up the points of every rule in the health check and turns the total into strong, mixed or weak.' },
       ] },
       { title: 'After the price breaks a level', rules: [
-        { id: 'retest', job: 'points', holds: ['short', 'medium'], why: SIX_WEEKS, does: 'After the price passes an old level, checks whether that level holds when the price comes back to it.' },
-        { id: 'breakout-is-a-question', job: 'info', holds: ['short', 'medium'], why: SIX_WEEKS, does: 'Says that a new break has not been tested yet.' },
-        { id: 'premium-discount', job: 'points', holds: ['short'], why: 'It only looks at the latest up or down move.', does: 'A good sign when a rising stock is in the cheaper half of its latest move. A warning when a falling one is in the pricier half.' },
+        { id: 'retest', job: 'points', holds: ALL, does: 'After the price passes an old level, checks whether that level holds when the price comes back to it.' },
+        { id: 'breakout-is-a-question', job: 'info', holds: ALL, does: 'Says that a new break has not been tested yet.' },
+        { id: 'premium-discount', job: 'points', holds: ALL, does: 'A good sign when a rising stock is in the cheaper half of its latest move. A warning when a falling one is in the pricier half.' },
       ] },
       { title: 'Strength of buying and selling', rules: [
-        { id: 'liquidity-sweep', job: 'points', holds: ['short'], why: TWO_WEEKS, does: 'The price pokes past an old high or low and comes straight back. That can be the start of a turn.' },
-        { id: 'displacement', job: 'points', holds: ['short'], why: TWO_WEEKS, does: 'A much bigger move than usual that keeps going the next day.' },
-        { id: 'big-candle-trap', job: 'points', holds: ['short'], why: 'It looks at the last few days.', does: 'A big move that was quickly taken back. It counts against the direction of the move.' },
-        { id: 'candle-delta', job: 'points', holds: ['day', 'short'], why: LAST_DAY, does: 'Checks whether the last rising day ended strong with lots of trading, or faded before the close.' },
-        { id: 'volume-fade', job: 'points', holds: ['medium'], why: MONTHS, does: 'A new high with clearly less trading than the last high is a warning sign.' },
-        { id: 'momentum-divergence', job: 'points', holds: ['medium'], why: MONTHS, does: 'The price makes a new high or low, but with less strength behind it than the last one.' },
+        { id: 'liquidity-sweep', job: 'points', holds: ALL, does: 'The price pokes past an old high or low and comes straight back. That can be the start of a turn.' },
+        { id: 'displacement', job: 'points', holds: ALL, does: 'A much bigger move than usual that keeps going afterwards.' },
+        { id: 'big-candle-trap', job: 'points', holds: ALL, does: 'A big move that was quickly taken back. It counts against the direction of the move.' },
+        { id: 'candle-delta', job: 'points', holds: ALL, does: 'Checks whether the last rise ended strong with lots of trading, or faded before the end. The strong half needs daily or weekly prices, so it counts only when holding for a month or more.' },
+        { id: 'volume-fade', job: 'points', holds: ['medium', 'long'], why: 'It compares trading volume, which is uneven within a day, so it is left out for shorter holding times.', does: 'A new high with clearly less trading than the last high is a warning sign.' },
+        { id: 'momentum-divergence', job: 'points', holds: ALL, does: 'The price makes a new high or low, but with less strength behind it than the last one.' },
       ] },
       { title: 'Price areas and shapes', rules: [
-        { id: 'breaker-block', job: 'points', holds: ['short', 'medium'], why: 'It uses the last four breaks.', does: 'An area that used to hold the price and then gave way after a new high (or low). It often works the other way afterwards.' },
-        { id: 'mitigation-block', job: 'points', holds: ['short', 'medium'], why: 'It uses the last four breaks.', does: 'The same, but without the new high (or low) first, so it is weaker evidence.' },
-        { id: 'double-top', job: 'points', holds: ['medium'], why: MONTHS, does: 'Stopped at the same high twice. It counts only once the price falls below the low in between.' },
-        { id: 'double-bottom', job: 'points', holds: ['medium'], why: MONTHS, does: 'Bounced off the same low twice. It counts only once the price rises above the high in between.' },
+        { id: 'breaker-block', job: 'points', holds: ALL, does: 'An area that used to hold the price and then gave way after a new high (or low). It often works the other way afterwards.' },
+        { id: 'mitigation-block', job: 'points', holds: ALL, does: 'The same, but without the new high (or low) first, so it is weaker evidence.' },
+        { id: 'double-top', job: 'info', holds: ALL, does: 'Stopped at the same high twice. Shown in the technical detail, but it adds no points: in our test on past prices it did not predict what came next.' },
+        { id: 'double-bottom', job: 'info', holds: ALL, does: 'Bounced off the same low twice. Shown in the technical detail, but it adds no points: in our test, stocks did slightly worse than others after it.' },
       ] },
       { title: 'The overall market', rules: [
-        { id: 'regime-sizing', job: 'points', holds: ['medium', 'long'], why: 'It looks at the last 200 days to a year.', does: 'A good sign when the 500 largest US companies are above their long-term average. A warning when they are below it or well off their high.' },
+        { id: 'regime-sizing', job: 'points', holds: ALL, does: 'A good sign when the 500 largest US companies are above their long-term average. A warning when they are below it or well off their high.' },
       ] },
     ],
   },

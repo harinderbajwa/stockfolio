@@ -4,9 +4,8 @@
 // elements by data-el, loads prices from /api/prices, and cleans up on unmount.
 /* eslint-disable */
 import * as LC from 'lightweight-charts';
-import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
-import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
+import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
@@ -329,7 +328,7 @@ export function mountChart(root, features = {}, hold = {}) {
     summary(daily, tf === '1d' ? sig : signals(daily));
     paintLive();
     if (!imported[S.sym] && !keepRange) live.refresh();
-    chartRead(daily, S.sym);
+    chartRead(S.sym);
     ladderRead(S.sym);
   }
   // ranges are in trading days; other time frames convert them to their own candle counts
@@ -467,28 +466,32 @@ export function mountChart(root, features = {}, hold = {}) {
   }
 
   /* ---------- chart read (rules library) ---------- */
-  async function chartRead(d, s) {
-    const MKT = 'SPY';
+  let readFor = '';
+  async function chartRead(s) {
+    const MKT = 'SPY', role = roleById[S.role], key = s + ':' + role.id;
+    if (readFor !== key) { readFor = key; readPaint = () => {}; $('read').innerHTML = '<p class="empty">Reading the chart…</p>'; }
     let market = null;
     if (s !== MKT && index.some(x => x.s === MKT)) { try { market = await load(MKT); } catch {} }
-    if (disposed || s !== S.sym) return;
-    const r = readChart(d, { fmt: v => money(v, s), market, marketName: MKT });
+    const src = {};
+    await Promise.all([...new Set([role.setup, role.bias].map(tf => TIMEFRAMES[tf].src))].map(async k => { try { src[k] = await loadSrc(s, k); } catch {} }));
+    if (disposed || s !== S.sym || role.id !== S.role) return;
+    const r = readHealth(role, src, { fmt: v => money(v, s), market, marketName: MKT });
     const videos = Object.values(SOURCES).filter(v => !v.duplicateOf).length;
-    readPaint = () => paintRead(r, videos);
+    readPaint = () => paintRead(r, videos, role);
     readPaint();
   }
   let readPaint = () => {};
   onDepth($('read'), 'health', () => readPaint());
-  function paintRead(r, videos) {
+  function paintRead(r, videos, role) {
     const box = $('read'), dp = S.depth.health;
-    if (!r.findings.length) { box.innerHTML = `<p class="empty">Not enough price history to judge yet.</p>`; return; }
+    if (!r?.findings.length) { box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
     const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
     const ctx = r.findings.filter(f => !f.dir);
-    const signs = d => [...new Set(ev.filter(f => f.dir * d > 0).map(plainSign))];
+    const signs = d => [...new Set(ev.filter(f => f.dir * d > 0).map(f => plainSign(f, role.id)))];
     const good = signs(1), bad = signs(-1), V = plainHealth(r);
     const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
-    let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p>`;
+    let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p><p class="d">If you hold for: ${esc(HOLD[role.id].toLowerCase())}</p>`;
     if (good.length + bad.length) h += `<div class="tally" aria-hidden="true">${good.length ? `<span class="g" style="flex:${good.length}"></span>` : ''}${bad.length ? `<span class="b" style="flex:${bad.length}"></span>` : ''}</div>`
       + `<p class="counts"><span class="pos">${good.length} good sign${good.length === 1 ? '' : 's'}</span><span class="neg">${bad.length} warning sign${bad.length === 1 ? '' : 's'}</span></p>`;
     if (lead && dp === 0) h += `<p class="lead1">${esc(lead)}</p>`;
@@ -503,7 +506,7 @@ export function mountChart(root, features = {}, hold = {}) {
       h += `<h3>Technical detail</h3><p class="d">${esc(r.stance)}: ${bulls} bullish and ${ev.length - bulls} bearish pieces of evidence, weighted score ${r.score > 0 ? '+' : ''}${r.score}.</p>`
         + `<ul class="sig rd">${ev.map(item).join('')}</ul>`
         + (ctx.length ? `<details><summary>Levels and plan (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
-        + `<p class="d">From ${RULES.length} rules learned from ${videos} charting lessons, on daily closes. News, earnings and analyst views are not in it yet.</p>`;
+        + `<p class="d">From ${RULES.length} rules learned from ${videos} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
     }
     box.innerHTML = h + depthBar('health', 'See the signs', 'Show technical detail');
   }

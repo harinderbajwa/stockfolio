@@ -264,7 +264,7 @@ export const RULES = [
   {
     id: 'top-down', name: 'Top-down: where, which way, the turn', category: 'timeframes', auto: 'partial', weight: 3,
     summary: 'The big chart gives the levels and the range (where), the middle chart gives the flow (which way), the small chart shows the turn. Act when all three agree.',
-    detect: 'On daily data the engine uses weekly candles as the bigger frame and daily as the working frame.',
+    detect: 'The signal reads the three charts of the holding time. The health check reads its main view, with the big picture chart above it.',
     read: 'A small-chart signal against the bigger trend is a pullback; with it, it carries weight.',
     invalidate: 'A bigger-frame body close beyond its protected level.',
     caveat: 'There is no single right pair of time frames; the bigger one should be several times bigger and checked first.',

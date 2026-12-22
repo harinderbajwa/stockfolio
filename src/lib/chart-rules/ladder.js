@@ -12,7 +12,7 @@
 // bars carry t as seconds since 1970 in exchange local time (so a chart drawn in UTC shows
 // New York hours).
 
-import { swings, trendOf, toWeekly, atrArr, structureBreaks, lastOpposite, smaArr } from './engine.js';
+import { readChart, swings, trendOf, toWeekly, atrArr, structureBreaks, lastOpposite, smaArr } from './engine.js';
 import { N } from './settings.js';
 
 export const LADDER_VERSION = 1;
@@ -72,6 +72,21 @@ export function barsFor(tf, src) {
   if (tf === '1mo') return toMonthly(base);
   if (tf === '4h') return to4h(base);
   return base;
+}
+
+/**
+ * The health check (readChart in engine.js) for a holding time. It reads that holding time's main
+ * view, with the big picture chart above it, so it looks at the same charts as the signal.
+ * @param {{ id: string, setup: string, bias: string }} role
+ * @param {Record<string, any[]>} src candles by source interval, as in barsFor
+ * @param {{ fmt?: (n: number) => string, market?: any, marketName?: string }} [opts]
+ * @returns {ReturnType<typeof readChart> | null} null when the prices it needs are missing
+ */
+export function readHealth(role, src, opts = {}) {
+  const d = barsFor(role.setup, src), bigger = barsFor(role.bias, src);
+  if (!d || !bigger) return null;
+  const name = tf => TIMEFRAMES[tf].label.toLowerCase().replace(' ', '-');
+  return readChart(d, { ...opts, bigger, names: { main: name(role.setup), bigger: name(role.bias) }, volume: !TIMEFRAMES[role.setup].intraday });
 }
 
 const emaArr = (v, n) => { const o = Array(v.length).fill(null), k = 2 / (n + 1); let e = null;

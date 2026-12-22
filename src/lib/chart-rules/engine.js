@@ -1,6 +1,6 @@
 // Stockfolio chart-reading engine.
 //
-// Applies the rules in library.js to daily OHLCV candles and returns findings, an overall
+// Applies the rules in library.js to OHLCV candles (daily unless told otherwise) and returns findings, an overall
 // chart read and a plan (invalidation, targets, reward to risk). It is technical only: the
 // read is one input to a buy, sell or hold view, to be combined later with news, earnings
 // and analyst ratings. Every check uses closed candles only, so nothing repaints.
@@ -169,17 +169,24 @@ export function zoneStatus(d, zone, dir, start) {
 
 /**
  * Read a chart.
- * @param {Bar[]} d daily candles, oldest first, closed candles only
- * @param {{ fmt?: (n: number) => string, market?: Bar[], marketName?: string }} [opts]
+ * @param {Bar[]} d candles, oldest first, closed candles only
+ * @param {{ fmt?: (n: number) => string, market?: Bar[], marketName?: string, bigger?: Bar[] | null, names?: { main: string, bigger: string }, volume?: boolean }} [opts]
+ *   market   daily candles of the index, whatever `d` is
+ *   bigger   candles of the chart above `d`; weekly candles built from `d` when left out
+ *   names    what to call the two charts in the text, in lower case
+ *   volume   false when volume cannot be compared from candle to candle: within the day most
+ *            trading is at the open and the close, so a busy candle there says little
  */
 export function readChart(d, opts = {}) {
   const fmt = opts.fmt || (n => n.toFixed(2));
+  const names = opts.names || { main: 'daily', bigger: 'weekly' }, volume = opts.volume !== false;
   const F = [];
   const add = (rule, dir, title, detail, extra = {}) => F.push({ rule, dir, title, detail, ...extra });
   if (!d || d.length < 60) return { version: LIBRARY_VERSION, findings: [], score: 0, stance: 'Not enough history', bias: 0, plan: null };
 
   const n = d.length - 1, last = d[n], c = last.c;
-  const date = i => d[i].t;
+  // intraday times are seconds, already in exchange time
+  const date = i => typeof d[i].t === 'number' ? new Date(d[i].t * 1000).toISOString().slice(0, 16).replace('T', ' ') : d[i].t;
   const atr = atrArr(d), A = atr[n] || (last.h - last.l);
   const z = swings(d);
   const H = z.filter(s => s.type === 'H'), L = z.filter(s => s.type === 'L');
@@ -252,7 +259,7 @@ export function readChart(d, opts = {}) {
       const wickAgainst = up(b) ? (b.h - b.c) / rng : (b.c - b.l) / rng;
       const next = d[i + 1], retrace = up(b) ? (b.c - next.c) / body(b) : (next.c - b.c) / body(b);
       if (wickAgainst > N.trapWick || retrace > N.trapBack) {
-        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was the biggest candle in two weeks but ${wickAgainst > N.trapWick ? 'closed far from its extreme' : 'the next candle went straight back into it'}. Not one to chase.`, { at: date(i) });
+        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was much bigger than the candles before it but ${wickAgainst > N.trapWick ? 'closed far from its extreme' : 'the next candle went straight back into it'}. Not one to chase.`, { at: date(i) });
         break;
       }
     }
@@ -263,7 +270,7 @@ export function readChart(d, opts = {}) {
   const volAt = i => { const s = d.slice(Math.max(0, i - 4), i + 1); return s.reduce((x, b) => x + b.v, 0) / s.length; };
   const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
   if (h1 && h2 && h2.p > h1.p && n - h2.i <= Math.max(N.fadeRecent, N.divergenceRecent)) {
-    if (n - h2.i <= N.fadeRecent && d[h2.i].v && volAt(h2.i) < N.fadeVolume * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`);
+    if (volume && n - h2.i <= N.fadeRecent && d[h2.i].v && volAt(h2.i) < N.fadeVolume * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`);
     if (n - h2.i <= N.divergenceRecent && rsi[h2.i] != null && rsi[h1.i] != null && rsi[h2.i] < rsi[h1.i] - N.divergencePoints) add('momentum-divergence', -1, 'Bearish divergence', `Price made a higher high at ${fmt(h2.p)} but RSI made a lower high (${rsi[h2.i].toFixed(0)} vs ${rsi[h1.i].toFixed(0)}). Acts only after a close below the last higher low${l2 ? ` (${fmt(l2.p)})` : ''}.`);
   }
   if (l1 && l2 && l2.p < l1.p && n - l2.i <= N.divergenceRecent && rsi[l2.i] != null && rsi[l1.i] != null && rsi[l2.i] > rsi[l1.i] + N.divergencePoints)
@@ -274,9 +281,9 @@ export function readChart(d, opts = {}) {
     const clv = b => (b.h === b.l ? 0 : ((b.c - b.l) - (b.h - b.c)) / (b.h - b.l));
     const avgV = d.slice(n - 20, n).reduce((s, b) => s + b.v, 0) / 20;
     if (last.v && up(last) && body(last) > 1.5 * (d.slice(n - 10, n).reduce((s, b) => s + body(b), 0) / 10) && clv(last) < 0.2)
-      add('candle-delta', -1, 'Green candle, weak close', 'The latest candle is green and large but closed in the lower part of its range: the daily stand-in for selling inside the candle.');
-    else if (last.v && up(last) && clv(last) > 0.6 && last.v > N.strongVolume * avgV)
-      add('candle-delta', 1, 'Green candle backed by volume', 'Closed near its high on volume about ' + Math.round(last.v / avgV * 100 - 100) + '% above the 20-day average.');
+      add('candle-delta', -1, 'Green candle, weak close', 'The latest candle is green and large but closed in the lower part of its range: a stand-in for selling inside the candle.');
+    else if (volume && last.v && up(last) && clv(last) > 0.6 && last.v > N.strongVolume * avgV)
+      add('candle-delta', 1, 'Green candle backed by volume', 'Closed near its high on volume about ' + Math.round(last.v / avgV * 100 - 100) + '% above the average of the 20 before.');
   }
 
   /* zones from the latest breaks: order block, breaker, mitigation */
@@ -309,18 +316,18 @@ export function readChart(d, opts = {}) {
   // the same candles can qualify twice (an order block that later becomes a breaker): keep the newest reading
   for (let a = zones.length - 1; a >= 0; a--) if (zones.slice(a + 1).some(y => y.from === zones[a].from && y.to === zones[a].to)) zones.splice(a, 1);
   const live = zones.filter(zn => zn.status !== 'failed').sort((a, b) => Math.abs((a.lo + a.hi) / 2 - c) - Math.abs((b.lo + b.hi) / 2 - c));
-  const names = { 'order-block': 'order block', 'breaker-block': 'breaker', 'mitigation-block': 'mitigation block' };
+  const zoneNames = { 'order-block': 'order block', 'breaker-block': 'breaker', 'mitigation-block': 'mitigation block' };
   for (const zn of live.slice(0, 2)) {
     const inside = c >= zn.lo && c <= zn.hi;
     const where = inside ? 'Price is inside it now' : zn.status === 'held' ? 'Retested and held' : 'Not retested yet';
     // a zone counts as evidence while price is in it or has just reacted from it
     const near = zn.dir > 0 ? c - zn.hi <= A : zn.lo - c <= A;
     const recent = d.slice(n - 9).some(b => b.l <= zn.hi && b.h >= zn.lo);
-    add(zn.kind, inside || (zn.status === 'held' && near && recent) ? zn.dir : 0, `${zn.dir > 0 ? 'Bullish' : 'Bearish'} ${names[zn.kind]} ${fmt(zn.lo)} to ${fmt(zn.hi)}`,
+    add(zn.kind, inside || (zn.status === 'held' && near && recent) ? zn.dir : 0, `${zn.dir > 0 ? 'Bullish' : 'Bearish'} ${zoneNames[zn.kind]} ${fmt(zn.lo)} to ${fmt(zn.hi)}`,
       `From ${date(zn.from)}. ${where}. Fails on a close ${zn.dir > 0 ? 'below ' + fmt(zn.lo) : 'above ' + fmt(zn.hi)}.`, { level: zn.dir > 0 ? zn.lo : zn.hi });
   }
   const failed = zones.filter(zn => zn.status === 'failed' && n - zn.i <= 10).pop();
-  if (failed) add(failed.kind, -failed.dir, `${names[failed.kind][0].toUpperCase() + names[failed.kind].slice(1)} failed`, `A close through ${fmt(failed.dir > 0 ? failed.lo : failed.hi)} on ${date(failed.i)} invalidated it.`);
+  if (failed) add(failed.kind, -failed.dir, `${zoneNames[failed.kind][0].toUpperCase() + zoneNames[failed.kind].slice(1)} failed`, `A close through ${fmt(failed.dir > 0 ? failed.lo : failed.hi)} on ${date(failed.i)} invalidated it.`);
 
   /* fair value gaps in the last 30 candles that are still open */
   const gaps = [];
@@ -355,29 +362,31 @@ export function readChart(d, opts = {}) {
     add('premium-discount', dir, `In ${zone}`, `Close sits ${Math.round(Math.max(0, Math.min(1, pos)) * 100)}% of the way up the ${fmt(bot)} to ${fmt(top)} swing (middle ${fmt(mid)}).${dir ? ' Good location for trades with the trend.' : ''}`);
   }
 
-  /* double top / double bottom */
+  /* double top / double bottom: shown, but they never count. In our test on 164 stocks (1995 to 2026)
+     neither had an edge, and stocks did slightly worse than others after a double bottom. */
   if (h1 && h2 && Math.abs(h2.p - h1.p) / h1.p < N.twinDistance && h2.i - h1.i >= N.twinGap && n - h2.i <= N.twinRecent) {
     const neck = Math.min(...d.slice(h1.i, h2.i + 1).map(b => b.l));
     const broke = d.slice(h2.i + 1).findIndex(b => b.c < neck);
-    add('double-top', broke >= 0 && c < neck ? -1 : 0, broke >= 0 ? (c < neck ? 'Double top confirmed' : 'Double top neckline reclaimed') : 'Possible double top',
+    add('double-top', 0, broke >= 0 ? (c < neck ? 'Double top confirmed' : 'Double top neckline reclaimed') : 'Possible double top',
       `Highs ${fmt(h1.p)} and ${fmt(h2.p)}, neckline ${fmt(neck)}. ${broke >= 0 ? (c < neck ? 'Closed below the neckline; the entry is a failed retest from underneath.' : 'Closed back above the neckline: the idea is invalid.') : 'Do not buy the second top; nothing is confirmed until a close below the neckline.'}`, { level: neck });
   }
   if (l1 && l2 && Math.abs(l2.p - l1.p) / l1.p < N.twinDistance && l2.i - l1.i >= N.twinGap && n - l2.i <= N.twinRecent) {
     const neck = Math.max(...d.slice(l1.i, l2.i + 1).map(b => b.h));
     const broke = d.slice(l2.i + 1).findIndex(b => b.c > neck);
-    add('double-bottom', broke >= 0 && c > neck ? 1 : 0, broke >= 0 ? (c > neck ? 'Double bottom completed' : 'Double bottom neckline lost') : 'Possible double bottom',
+    add('double-bottom', 0, broke >= 0 ? (c > neck ? 'Double bottom completed' : 'Double bottom neckline lost') : 'Possible double bottom',
       `Lows ${fmt(l1.p)} and ${fmt(l2.p)}, neckline ${fmt(neck)}. ${broke >= 0 ? (c > neck ? 'Closed above the neckline.' : 'Back below the neckline.') : 'Still a bounce until a close above the neckline.'} Line in the sand: ${fmt(Math.min(l1.p, l2.p))}.`, { level: neck });
   }
 
-  /* top-down: weekly frame */
-  const wk = toWeekly(d), wz = swings(wk, N.swingSideShort), wTrend = trendOf(wz);
+  /* top-down: the bigger chart */
+  const wk = opts.bigger || toWeekly(d), wz = swings(wk, N.swingSideShort), wTrend = trendOf(wz);
   const wDir = wTrend === 'up' ? 1 : wTrend === 'down' ? -1 : 0, dDir = effTrend === 'up' ? 1 : effTrend === 'down' ? -1 : 0;
   const tw = { up: 'uptrend', down: 'downtrend', range: 'range' };
-  add('top-down', wDir, `Weekly: ${tw[wTrend]}`,
-    wDir && dDir && wDir !== dDir ? `The daily ${tw[effTrend]} runs against the weekly ${tw[wTrend]}, so treat the daily move as a pullback until a weekly close says otherwise.`
-      : wDir && wDir === dDir ? 'Weekly and daily agree.'
-      : wDir ? `The daily chart is ranging inside a weekly ${tw[wTrend]}; the weekly direction carries more weight.`
-      : 'The weekly chart is ranging; it gives no direction.');
+  const Big = names.bigger[0].toUpperCase() + names.bigger.slice(1);
+  add('top-down', wDir, `${Big}: ${tw[wTrend]}`,
+    wDir && dDir && wDir !== dDir ? `The ${names.main} ${tw[effTrend]} runs against the ${names.bigger} ${tw[wTrend]}, so treat the ${names.main} move as a pullback until a ${names.bigger} close says otherwise.`
+      : wDir && wDir === dDir ? `${Big} and ${names.main} agree.`
+      : wDir ? `The ${names.main} chart is ranging inside a ${names.bigger} ${tw[wTrend]}; the ${names.bigger} direction carries more weight.`
+      : `The ${names.bigger} chart is ranging; it gives no direction.`);
 
   /* news-sized candle */
   if (n > 1 && (last.h - last.l > N.newsRange * (atr[n - 1] || A) || Math.abs(last.o - d[n - 1].c) > N.newsGap * (atr[n - 1] || A)))
@@ -405,7 +414,7 @@ export function readChart(d, opts = {}) {
     if (inval != null) {
       const risk = Math.abs(c - inval), rr = targets[0] != null ? Math.abs(targets[0] - c) / (risk || 1e-9) : null;
       plan = { side: bias, invalidation: inval, targets, rr };
-      add('invalidation-first', 0, 'Invalidation', `This read is wrong on a daily close ${bias > 0 ? 'below' : 'above'} ${fmt(inval)} (${(risk / c * 100).toFixed(1)}% away).`, { level: inval });
+      add('invalidation-first', 0, 'Invalidation', `This read is wrong on a ${names.main} close ${bias > 0 ? 'below' : 'above'} ${fmt(inval)} (${(risk / c * 100).toFixed(1)}% away).`, { level: inval });
       if (rr != null) add('reward-to-risk', 0, rr >= N.minReward ? `Reward to risk ${rr.toFixed(1)} to 1` : `Reward to risk only ${rr.toFixed(1)} to 1`,
         `Next pool ${fmt(targets[0])}${targets[1] != null ? `, then ${fmt(targets[1])}` : ''}. ${rr >= N.minReward ? 'Meets the two-to-one rule.' : 'Below two to one: wait for a better location.'}`);
       else add('reward-to-risk', 0, 'No clear target', `No untouched pool ${bias > 0 ? 'above' : 'below'} price in the loaded history (${bias > 0 ? 'at highs' : 'at lows'}).`);
