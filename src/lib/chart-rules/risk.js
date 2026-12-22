@@ -4,10 +4,11 @@
 // This is the part of our tests that held up: it says how far a price may move, never which way.
 // Measured in RISK_TEST; measure again after changing anything here. Pure functions, no I/O.
 
-/** Trading days in about three months and in a year. */
-const QUARTER = 63, YEAR = 252;
+/** Trading days in about three months, and in a year. */
+const QUARTER = 63;
+export const YEAR = 252;
 /** Leaves 1 case in 10 above the range and 1 in 10 below it, if prices moved by the textbook. */
-const Z80 = 1.28;
+export const Z80 = 1.28;
 /** Past earnings reports to average, and the fewest that say something. */
 export const REPORTS = 8, MIN_REPORTS = 6;
 
@@ -36,7 +37,7 @@ function variance(moves, n) {
 }
 
 /** The size of a usual day's move: half the last three months, half the last year. Quick to notice a change, slow to forget one. */
-const spread = moves => Math.sqrt((variance(moves, QUARTER) + variance(moves, YEAR)) / 2);
+export const spread = moves => Math.sqrt((variance(moves, QUARTER) + variance(moves, YEAR)) / 2);
 
 /**
  * How bumpy the ride has been and where the price may be in three months.
