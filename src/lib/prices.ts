@@ -51,20 +51,23 @@ export async function getDaily(sym: string): Promise<Daily> {
   }
 }
 
-export const INTRADAY_TTL: Record<string, number> = { "5m": 5 * 60_000, "15m": 10 * 60_000, "1h": 30 * 60_000 };
-const intraday = Object.fromEntries(Object.entries(INTRADAY_TTL).map(([k, ttl]) => [k, new TtlCache<IntradayRow[]>(ttl, 300)]));
+/** How often a new candle can close, in ms. Hours count from 9:30, so theirs close on the half hour. */
+export const INTRADAY_CLOSES: Record<string, number> = { "5m": 5 * 60_000, "15m": 15 * 60_000, "1h": 30 * 60_000 };
+const YAHOO_DELAY = 10_000; // time for Yahoo to have a candle that just closed
+type Bars = { rows: IntradayRow[]; /** which stretch between two closes they were fetched in */ slot: number };
+const intraday = Object.fromEntries(Object.keys(INTRADAY_CLOSES).map((k) => [k, new TtlCache<Bars>(30 * 60_000, 300)]));
 
-/** Closed intraday candles for one of the INTRADAY_TTL time frames. */
+/** Closed intraday candles for one of the INTRADAY_CLOSES time frames, fetched again once a new one may have closed. */
 export async function getIntraday(sym: string, tf: string): Promise<IntradayRow[]> {
-  const cache = intraday[tf], hit = cache.get(sym);
-  if (hit) return hit;
+  const cache = intraday[tf], hit = cache.get(sym), slot = Math.floor((Date.now() - YAHOO_DELAY) / INTRADAY_CLOSES[tf]);
+  if (hit?.slot === slot) return hit.rows;
   try {
     const rows = await fetchIntraday(sym, tf);
-    cache.set(sym, rows);
+    cache.set(sym, { rows, slot });
     return rows;
   } catch (e) {
     const old = cache.get(sym, true);
-    if (old) return old;
+    if (old) return old.rows;
     throw e;
   }
 }

@@ -10,6 +10,7 @@ import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, mark
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
+import { watchQuotes } from '@/lib/live-quotes';
 import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
@@ -111,11 +112,13 @@ export function mountChart(root, features = {}, hold = {}) {
     if (src === '1d') return load(sym);
     if (imported[sym]) throw new Error('No intraday data for imported files');
     const key = sym + ':' + src;
-    if (icache[key]) return icache[key];
+    return icache[key] ??= await fetchBars(sym, src);
+  }
+  async function fetchBars(sym, src) {
     const r = await fetch('/api/bars/' + encodeURIComponent(sym) + '?tf=' + src);
     if (!r.ok) throw new Error('No ' + src + ' data for ' + sym);
     const rows = await r.json();
-    return icache[key] = rows.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
+    return rows.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] || 0 }));
   }
   /** Candles for one time frame of the ladder. */
   async function loadTf(sym, tf) {
@@ -215,6 +218,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const T = themeOpts();
     const oldRange = keepRange && chart ? chart.timeScale().getVisibleLogicalRange() : null;
     if (chart) chart.remove();
+    liveLine = null; // it went with the old chart
     $('chart').innerHTML = '';
     chart = LC.createChart($('chart'), {
       autoSize: true,
@@ -319,7 +323,8 @@ export function mountChart(root, features = {}, hold = {}) {
     });
     showLegend();
     summary(daily, tf === '1d' ? sig : signals(daily));
-    paintExtended();
+    paintLive();
+    if (!imported[S.sym] && !keepRange) live.refresh();
     chartRead(daily, S.sym);
     ladderRead(S.sym);
   }
@@ -345,31 +350,76 @@ export function mountChart(root, features = {}, hold = {}) {
     return { c: c[n], prev: c[n-1], s50: s50[n], s200: s200[n], rsi: r[n], macd: m.h[n], atr: a[n], crosses, mx, hi, lo, pctB,
       squeeze: bwRecent.length > 60 && bw[n] <= Math.min(...bwRecent) * 1.05 };
   }
-  /** The latest pre-market or after-hours price, under the regular one. Signals never use it. */
-  async function paintExtended() {
-    const s = S.sym, el = $('ext');
-    if (el.dataset.sym !== s) { el.hidden = true; el.dataset.sym = s; }
-    if (imported[s]) { el.hidden = true; return; }
-    let q;
-    try { const r = await fetch('/api/quotes?s=' + encodeURIComponent(s)); if (!r.ok) return; [q] = await r.json(); } catch { return; }
+  /* ---------- live price ---------- */
+  const quotes = {};
+  const live = watchQuotes(() => index.length && !imported[S.sym] ? [S.sym] : [], got => {
+    const q = got[S.sym]; if (!q) return;
+    quotes[S.sym] = q; paintLive(); keepCandles(q);
+  });
+  cleanups.push(() => live.stop());
+  let lastClose = null, liveLine = null;
+  /** The big price: the latest one when we have it, else the last daily close. */
+  function paintNow() {
+    if (!lastClose) return;
+    const s = S.sym, q = imported[s] ? null : quotes[s], price = q ? q.price : lastClose.price, prev = q ? q.prev : lastClose.prev, ch = prev ? price / prev - 1 : 0;
+    const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : lastClose.day;
+    $('now').innerHTML = `<b>${esc(money(price, s))}</b><span class="chg ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span><small>${q?.open && q.at ? `today at ${esc(clock(q.at))}` : `at the close on ${esc(when(day))}`}</small>`;
+  }
+  const clock = at => new Date(at * 1000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' ET';
+  /** Marks the latest price on the chart while the market is open; the candles are closed ones only. */
+  function paintLine() {
+    const q = quotes[S.sym], show = main && q?.open && !imported[S.sym] && !S.cmp;
+    if (!show) { if (liveLine) { main.removePriceLine(liveLine); liveLine = null; } return; }
+    if (liveLine) liveLine.applyOptions({ price: q.price });
+    else liveLine = main.createPriceLine({ price: q.price, color: themeOpts().ink, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'now' });
+  }
+  function paintLive() { paintNow(); paintLine(); paintExtended(); }
+
+  // A 5 minute candle closes every 5 minutes. Once one has, get the new candles and read the signal again.
+  const slot = () => Math.floor((Date.now() / 1000 - 15) / 300); // 15 seconds for Yahoo to have it
+  const candleSlot = {}; let openSeen = 0, gettingCandles = false;
+  async function keepCandles(q) {
+    const s = S.sym;
+    if (q.open) openSeen = Date.now();
+    candleSlot[s] ??= slot();
+    // up to 10 minutes past the close, for the last candle of the day
+    if (candleSlot[s] === slot() || Date.now() - openSeen > 600_000 || drawing || gettingCandles) return;
+    gettingCandles = true;
+    const now = slot(), view = TIMEFRAMES[viewTf()].src;
+    let changed = false, viewChanged = false;
+    await Promise.all(['5m', '15m', '1h'].map(async src => {
+      const key = s + ':' + src, old = icache[key];
+      try {
+        const rows = await fetchBars(s, src);
+        if (old && rows.at(-1)?.t === old.at(-1)?.t) return;
+        icache[key] = rows; changed = true; if (src === view) viewChanged = true;
+      } catch {}
+    }));
+    gettingCandles = false; candleSlot[s] = now;
+    if (disposed || !changed) return;
+    delete frameCache[s];
+    if (s !== S.sym) return;
+    await frames(s); // so the signal card does not go blank while it is read again
     if (disposed || s !== S.sym) return;
+    if (viewChanged) render(true); else ladderRead(s);
+  }
+
+  /** The latest pre-market or after-hours price, under the regular one. Signals never use it. */
+  function paintExtended() {
+    const s = S.sym, el = $('ext'), q = imported[s] ? null : quotes[s];
     el.hidden = !q?.ext;
     if (!q?.ext) return;
     const { price, at, session } = q.ext, ch = price / q.price - 1;
     el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span> <small>from the ${esc(money(q.price, s))} close, ${esc(extendedTime(at))}. Not used in signals.</small>`;
   }
-  const refreshExtended = () => { if (!document.hidden && index.length) paintExtended(); };
-  const extTimer = setInterval(refreshExtended, 60_000);
-  cleanups.push(() => clearInterval(extTimer));
-  on(document, 'visibilitychange', refreshExtended);
 
   let factsPaint = () => {};
   onDepth($('facts'), 'facts', () => factsPaint());
   function summary(d, g) {
-    const s = S.sym, last = d[d.length - 1], ch = g.prev ? g.c / g.prev - 1 : 0, name = meta(s).n;
+    const s = S.sym, last = d[d.length - 1], name = meta(s).n;
     $('headline').textContent = `${s} ${plainTrend(g.c, g.s50, g.s200)}`;
     $('subline').textContent = name === s ? s : `${name} · ${s}`;
-    $('now').innerHTML = `<b>${esc(money(g.c, s))}</b><span class="chg ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span><small>at the close on ${esc(when(last.t))}</small>`;
+    lastClose = { price: g.c, prev: g.prev, day: last.t };
 
     // key numbers: [value, plain label, plain reading, technical name]
     const v200 = g.s200 ? g.c / g.s200 - 1 : null;

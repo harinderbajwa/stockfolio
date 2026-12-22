@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import { shareWords, signalWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
+import { watchQuotes } from "@/lib/live-quotes";
 import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import styles from "./portfolio.module.css";
@@ -81,23 +82,8 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
   const { signals, retry } = useSignals(symbols, plan.role);
 
   useEffect(() => {
-    let gone = false;
-    const load = async () => {
-      const list = symbols ? symbols.split(",") : [], out: Record<string, Quote> = {};
-      for (let i = 0; i < list.length; i += 100) {
-        try {
-          const r = await fetch(`/api/quotes?s=${list.slice(i, i + 100).map(encodeURIComponent).join(",")}`);
-          if (r.ok) for (const q of await r.json()) out[q.s] = q;
-        } catch { /* those stocks show no price */ }
-      }
-      if (!gone) setQuotes((old) => ({ ...old, ...out }));
-    };
-    load();
-    // Keep prices current, so a pre-market price does not stay up once the market opens.
-    const refresh = () => { if (!document.hidden) load(); };
-    const timer = setInterval(refresh, 60_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { gone = true; clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+    const list = symbols ? symbols.split(",") : [];
+    return watchQuotes(() => list, (got) => setQuotes((old) => ({ ...old, ...got }))).stop;
   }, [symbols]);
 
   useEffect(() => {
@@ -146,7 +132,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
           <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />
           {past.sold.length > 0 && <Sold sold={past.sold} />}
           <p className={styles.fine}>
-            Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices may be delayed.
+            Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
             {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
             Signals are based on price patterns only. Not financial advice.
           </p>

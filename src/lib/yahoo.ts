@@ -90,7 +90,7 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
   return { name: res.meta.longName || res.meta.shortName || sym, rows };
 }
 
-export type Quote = { s: string; price: number; prev: number | null; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null };
+export type Quote = { s: string; price: number; prev: number | null; /** when that price was made, in seconds since 1970 */ at: number | null; /** the market is open now */ open: boolean; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null };
 
 /**
  * Latest regular price, previous close and any later pre-market or after-hours price, for up
@@ -100,14 +100,16 @@ export type Quote = { s: string; price: number; prev: number | null; /** an ETF,
 export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
   const url = `${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=5m&includePrePost=true`;
   const body = await getJson(url);
-  const out: Quote[] = [];
+  const out: Quote[] = [], now = Date.now() / 1000;
   for (const r of body?.spark?.result ?? []) {
     const res = r?.response?.[0], m = res?.meta;
     if (!m || typeof m.regularMarketPrice !== "number") continue;
+    const hours = m.currentTradingPeriod?.regular;
     out.push({
       s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null, fund: m.instrumentType === "ETF",
+      at: m.regularMarketTime ?? null, open: !!hours && now >= hours.start && now < hours.end,
       ext: m.hasPrePostMarketData && m.regularMarketTime
-        ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, m.currentTradingPeriod?.regular) : null,
+        ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, hours, now) : null,
     });
   }
   return out;
