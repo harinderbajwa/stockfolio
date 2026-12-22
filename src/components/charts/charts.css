@@ -260,6 +260,16 @@
 .sf-charts .risk .span b { font-size: 20px; }
 .sf-charts .risk .track { position: relative; height: 10px; margin: 8px 0; border-radius: 5px; background: color-mix(in srgb, var(--slate) 30%, var(--bg)); }
 .sf-charts .risk .track i { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.sf-charts .risk h2 + div > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.sf-charts .risk .spans { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sf-charts .risk .spans th { padding: 7px 8px 7px 0; font-weight: 400; text-align: left; }
+.sf-charts .risk .spans td { padding: 7px 0; text-align: right; white-space: nowrap; }
+.sf-charts .risk .spans td b { font-size: 16px; }
+.sf-charts .risk .spans small { display: block; font-size: 13px; color: var(--mute); }
+.sf-charts .risk .spans tr + tr > * { border-top: 1px solid var(--rule); }
+.sf-charts .risk .days { margin: 0; font-size: 14px; line-height: 1.45; }
+.sf-charts .risk .days dt { margin-top: 8px; font-weight: 600; }
+.sf-charts .risk .days dd { margin: 0; }
 .sf-charts .risk details { margin-top: 10px; }
 .sf-charts .risk summary { display: flex; align-items: center; min-height: 36px; width: max-content; font-size: 14px; color: var(--slate); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 

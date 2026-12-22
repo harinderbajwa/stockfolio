@@ -188,6 +188,58 @@ export async function fetchReports(sym: string): Promise<{ past: string[]; next:
   return { past: days.filter((d) => d < today), next: days.find((d) => d >= today) ?? null };
 }
 
+/**
+ * US economic reports people follow, by how Yahoo names their main figure, in plain words. The
+ * order is the order on a day: the ones that say most about the whole economy first. Later
+ * revisions of a report ("R MM", "Revised") are left out.
+ */
+const REPORTS: [RegExp, string][] = [
+  [/^FOMC Decision/, "Fed interest rate decision"],
+  [/^Non-Farm Payrolls/, "Jobs report"],
+  [/^(Core )?CPI (MM|YY)/, "Inflation (CPI)"],
+  [/^Core PCE Price Index/, "Inflation the Fed watches (core PCE)"],
+  [/^(Personal Income|Consumption, Adjusted)/, "Personal income and spending"],
+  [/^GDP (Advance|2nd Estimate|Prelim|Final)/, "Economic growth (GDP)"],
+  [/^Retail Sales/, "Retail sales"],
+  [/^PPI Final Demand/, "Prices companies charge (PPI)"],
+  [/^Durable Goods(?!, R)/, "Durable goods orders"],
+  [/^Initial Jobless Clm/, "Weekly jobless claims"],
+  [/^JOLTS/, "Job openings (JOLTS)"],
+  [/^ADP National Employment/, "Private jobs (ADP)"],
+  [/^ISM Manufacturing PMI/, "Factory survey (ISM)"],
+  [/^ISM N-Mfg PMI/, "Services survey (ISM)"],
+  [/^New Home Sales/, "New home sales"],
+  [/^Existing Home Sales/, "Existing home sales"],
+  [/^Pending (Homes|Sales)/, "Pending home sales"],
+  [/^Housing Starts/, "Housing starts"],
+  [/^(Mortgage Market Index|MBA )/, "Mortgage applications (MBA)"],
+  [/^Consumer Confidence/, "Consumer confidence"],
+  [/^U Mich Sentiment/, "Consumer sentiment (Michigan)"],
+  [/^Industrial Production/, "Factory output"],
+  [/^Factory Orders/, "Factory orders"],
+  [/^Construction Spending/, "Construction spending"],
+  [/^International Trade/, "Foreign trade"],
+];
+
+export type EconDay = { day: string; names: string[] };
+
+/** The US economic reports due from today to a week ahead, day by day. */
+export async function fetchEconomic(): Promise<EconDay[]> {
+  const now = Date.now(), day = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=economicEvents&lang=en-US&region=US&startDate=${now - DAY}&endDate=${now + 8 * DAY}&countPerDay=100&economicEventsHighImportanceOnly=false&economicEventsRegionFilter=US`);
+  const days = body?.finance?.result?.economicEvents;
+  if (!Array.isArray(days)) throw new Error("no calendar");
+  const first = day(now), last = day(now + 7 * DAY);
+  return days
+    .filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.timestampString) && d.timestampString >= first && d.timestampString <= last)
+    .map((d) => {
+      const events: string[] = (d.records ?? []).filter((r: { countryCode?: string }) => r.countryCode === "US").map((r: { event?: string }) => String(r.event ?? ""));
+      return { day: d.timestampString as string, names: REPORTS.filter(([re]) => events.some((e) => re.test(e))).map(([, name]) => name) };
+    })
+    .filter((d) => d.names.length)
+    .sort((a, b) => (a.day < b.day ? -1 : 1));
+}
+
 /** How many shares one share has become since a moment, because of stock splits. 1 without any. */
 export async function splitsSince(sym: string, since: Date): Promise<number> {
   const res = await fetchChart(sym, "5y", "1d", "split");

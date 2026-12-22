@@ -103,7 +103,7 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => decide.dispose());
   const parts = mountParts($('parts'), { esc, on });
   cleanups.push(() => parts.dispose());
-  const risk = mountRisk($('risk'), { esc });
+  const risk = mountRisk($('risk'), $('coming'), { esc });
   cleanups.push(() => risk.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
@@ -667,7 +667,7 @@ export function mountChart(root, features = {}, hold = {}) {
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
   }
-  /** The "How bumpy is it?" card. It was tested on US stocks only, so not for imported prices or crypto. */
+  /** The "How bumpy is it?" and "Coming up" cards. They were tested on US stocks only, so not for imported prices or crypto. */
   async function riskRead(sym) {
     const daily = imported[sym] || sym.endsWith('-USD') ? null : await load(sym).catch(() => null);
     if (disposed || sym !== S.sym) return;
