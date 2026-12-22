@@ -17,6 +17,7 @@ import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
 import { mountDecide } from './decide';
 import { mountParts } from './parts';
+import { mountRisk } from './risk';
 import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 
@@ -102,6 +103,8 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => decide.dispose());
   const parts = mountParts($('parts'), { esc, on });
   cleanups.push(() => parts.dispose());
+  const risk = mountRisk($('risk'), { esc });
+  cleanups.push(() => risk.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', { ...S, role: plan }); };
@@ -395,7 +398,7 @@ export function mountChart(root, features = {}, hold = {}) {
   const quotes = {};
   const live = watchQuotes(() => index.length && !imported[S.sym] ? [S.sym] : [], got => {
     const q = got[S.sym]; if (!q) return;
-    quotes[S.sym] = q; paintLive(); keepCandles(q);
+    quotes[S.sym] = q; paintLive(); keepCandles(q); riskRead(S.sym);
   });
   cleanups.push(() => live.stop());
   let lastClose = null, liveLine = null;
@@ -646,6 +649,7 @@ export function mountChart(root, features = {}, hold = {}) {
     decideRead(sym, A, pos, fr, role);
     const price = quotes[sym]?.price ?? fr[role.trigger]?.close;
     parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: offerParts(L, A, role.id) });
+    riskRead(sym);
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
@@ -662,6 +666,13 @@ export function mountChart(root, features = {}, hold = {}) {
       planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
+  }
+  /** The "How bumpy is it?" card. It was tested on US stocks only, so not for imported prices or crypto. */
+  async function riskRead(sym) {
+    const daily = imported[sym] || sym.endsWith('-USD') ? null : await load(sym).catch(() => null);
+    if (disposed || sym !== S.sym) return;
+    const q = quotes[sym], pos = holdings.get(sym);
+    risk.show(!daily?.length ? null : { sym, daily, price: q?.price ?? daily[daily.length - 1].c, shares: pos?.owns && pos.shares || null, fund: q ? q.fund : null, money: v => money(v, sym) });
   }
   /** Offers "Help me decide" when a stock they own is falling, and keeps its figures up to date. */
   async function decideRead(sym, A, pos, fr, role) {

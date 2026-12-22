@@ -162,17 +162,30 @@ export async function fetchNews(sym: string, name: string): Promise<Headline[]> 
   return out.sort((a, b) => b.at - a.at).slice(0, 3);
 }
 
-/**
- * Days ("2027-01-28") a company reports earnings, from two weeks ago to about three months
- * ahead. Yahoo lists a coming report only once the company has set the date, so an empty
- * list does not mean that none is close.
- */
-export async function fetchEarnings(sym: string): Promise<string[]> {
-  const now = Date.now(), day = 86_400_000;
-  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=earnings&lang=en-US&region=US&startDate=${now - 14 * day}&endDate=${now + 100 * day}&countPerDay=25&tickersFilter=${encodeURIComponent(sym)}`);
+const DAY = 86_400_000;
+
+/** Days ("2027-01-28") a company reports earnings between two moments, at most a year apart. */
+async function reportDays(sym: string, from: number, to: number): Promise<string[]> {
+  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=earnings&lang=en-US&region=US&startDate=${from}&endDate=${to}&countPerDay=25&tickersFilter=${encodeURIComponent(sym)}`);
   const days = body?.finance?.result?.earnings;
   if (!Array.isArray(days)) throw new Error("no calendar");
   return days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.timestampString) && d.records?.some((r: { ticker?: string }) => r.ticker === sym)).map((d) => d.timestampString);
+}
+
+/**
+ * Days a company reports earnings, from two weeks ago to about three months ahead. Yahoo lists
+ * a coming report only once the company has set the date, so an empty list does not mean that
+ * none is close.
+ */
+export const fetchEarnings = (sym: string) => reportDays(sym, Date.now() - 14 * DAY, Date.now() + 100 * DAY);
+
+/** The past reports of about two and a half years, oldest first, and the next one if its date is set. */
+export async function fetchReports(sym: string): Promise<{ past: string[]; next: string | null }> {
+  const now = Date.now(), today = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  // Yahoo answers for at most a year at a time
+  const parts = await Promise.all([[-900, -600], [-600, -300], [-300, 0], [0, 100]].map(([a, b]) => reportDays(sym, now + a * DAY, now + b * DAY)));
+  const days = [...new Set(parts.flat())].sort();
+  return { past: days.filter((d) => d < today), next: days.find((d) => d >= today) ?? null };
 }
 
 /** How many shares one share has become since a moment, because of stock splits. 1 without any. */
