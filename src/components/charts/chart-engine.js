@@ -9,6 +9,7 @@ import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
+import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
@@ -318,6 +319,7 @@ export function mountChart(root, features = {}, hold = {}) {
     });
     showLegend();
     summary(daily, tf === '1d' ? sig : signals(daily));
+    paintExtended();
     chartRead(daily, S.sym);
     ladderRead(S.sym);
   }
@@ -343,6 +345,24 @@ export function mountChart(root, features = {}, hold = {}) {
     return { c: c[n], prev: c[n-1], s50: s50[n], s200: s200[n], rsi: r[n], macd: m.h[n], atr: a[n], crosses, mx, hi, lo, pctB,
       squeeze: bwRecent.length > 60 && bw[n] <= Math.min(...bwRecent) * 1.05 };
   }
+  /** The latest pre-market or after-hours price, under the regular one. Signals never use it. */
+  async function paintExtended() {
+    const s = S.sym, el = $('ext');
+    if (el.dataset.sym !== s) { el.hidden = true; el.dataset.sym = s; }
+    if (imported[s]) { el.hidden = true; return; }
+    let q;
+    try { const r = await fetch('/api/quotes?s=' + encodeURIComponent(s)); if (!r.ok) return; [q] = await r.json(); } catch { return; }
+    if (disposed || s !== S.sym) return;
+    el.hidden = !q?.ext;
+    if (!q?.ext) return;
+    const { price, at, session } = q.ext, ch = price / q.price - 1;
+    el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span> <small>from the ${esc(money(q.price, s))} close, ${esc(extendedTime(at))}. Not used in signals.</small>`;
+  }
+  const refreshExtended = () => { if (!document.hidden && index.length) paintExtended(); };
+  const extTimer = setInterval(refreshExtended, 60_000);
+  cleanups.push(() => clearInterval(extTimer));
+  on(document, 'visibilitychange', refreshExtended);
+
   let factsPaint = () => {};
   onDepth($('facts'), 'facts', () => factsPaint());
   function summary(d, g) {

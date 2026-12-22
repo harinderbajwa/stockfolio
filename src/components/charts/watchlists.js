@@ -2,6 +2,7 @@
 // Supabase (table public.watchlists, row level security limits rows to their owner).
 // Renders into the Watchlists card and drives the Watch button beside the ticker box.
 import { createClient } from '@/lib/supabase/client';
+import { SESSION_NAMES } from '@/lib/session';
 
 const MAX_SYMBOLS = 100;
 
@@ -116,7 +117,8 @@ export function mountWatchlists(box, star, ctx) {
         const q = quotes[s], ch = q && q.prev ? q.price / q.prev - 1 : null;
         return `<li${s === current ? ' class="cur"' : ''}><button type="button" class="go" data-go="${esc(s)}" ${s === current ? 'aria-current="true"' : ''}><b>${esc(s)}</b><span>${esc(ctx.name(s) === s ? '' : ctx.name(s))}</span></button>`
           + `<span class="px">${q ? esc(ctx.money(q.price, s)) : '–'}</span><span class="chg ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pct(ch)}</span>`
-          + `<button type="button" class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}" title="Remove ${esc(s)}" ${busy ? 'disabled' : ''}>×</button></li>`;
+          + `<button type="button" class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}" title="Remove ${esc(s)}" ${busy ? 'disabled' : ''}>×</button>`
+          + (q?.ext ? `<p class="out">${SESSION_NAMES[q.ext.session]} ${esc(ctx.money(q.ext.price, s))} <span class="chg ${q.ext.price >= q.price ? 'up' : 'down'}">${pct(q.ext.price / q.price - 1)}</span></p>` : '') + '</li>';
       }).join('') + '</ul>';
     }
     if (l && mode === 'delete') {

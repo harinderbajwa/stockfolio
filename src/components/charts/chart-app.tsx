@@ -39,7 +39,10 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
             <h1 data-el="headline">Loading price history…</h1>
             <details className="regime" data-el="regime" hidden />
           </div>
-          <div className="now" data-el="now" />
+          <div>
+            <div className="now" data-el="now" />
+            <p className="ext" data-el="ext" hidden />
+          </div>
         </div>
       </section>
 
@@ -125,7 +128,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
 
       <footer>
         <div className="wrap">
-          <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
+          <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist, pre-market and after-hours prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
           <p hidden={!features.csv_import}>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).

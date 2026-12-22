@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import { shareWords, signalWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
-import { heldFor, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
+import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
+import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import styles from "./portfolio.module.css";
 
 // Everything the member owns on one page: the summary, what needs a look, and each stock
@@ -81,7 +82,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
 
   useEffect(() => {
     let gone = false;
-    (async () => {
+    const load = async () => {
       const list = symbols ? symbols.split(",") : [], out: Record<string, Quote> = {};
       for (let i = 0; i < list.length; i += 100) {
         try {
@@ -89,9 +90,14 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
           if (r.ok) for (const q of await r.json()) out[q.s] = q;
         } catch { /* those stocks show no price */ }
       }
-      if (!gone) setQuotes(out);
-    })();
-    return () => { gone = true; };
+      if (!gone) setQuotes((old) => ({ ...old, ...out }));
+    };
+    load();
+    // Keep prices current, so a pre-market price does not stay up once the market opens.
+    const refresh = () => { if (!document.hidden) load(); };
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { gone = true; clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [symbols]);
 
   useEffect(() => {
@@ -103,6 +109,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
   }, [router]);
 
   const { lines, totals } = useMemo(() => sumUp(holdings, quotes ?? {}), [holdings, quotes]);
+  const outside = useMemo(() => outsideHours(lines, quotes ?? {}), [lines, quotes]);
   const signal = (s: string) => { const x = signals[s]; return x === "failed" ? undefined : x; };
   const missed = Object.values(signals).filter((x) => x === "failed").length;
 
@@ -124,6 +131,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
               <p className={styles.hero}><span>Worth today</span><b>{!quotes ? "…" : totals.worth ? usd(totals.worth, 0) : "–"}</b></p>
               <Figure label="Since you bought" value={totals.gain} part={totals.gainPct} />
               <Figure label="Latest trading day" value={totals.day} part={totals.dayPct} />
+              {outside && <Figure label={`${SESSION_NAMES[outside.session]}, ${extendedTime(outside.at)}`} value={outside.change} part={outside.part} />}
             </div>
             {quotes && totals.worth > 0 && <StockMap lines={lines} signal={signal} />}
             {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (
@@ -135,10 +143,11 @@ export function Portfolio({ user, holdFor, holdings, failed, problem }: Props) {
 
           <Look lines={lines} signal={signal} />
           {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
-          <Stocks lines={lines} signals={signals} quoted={!!quotes} since={past.since} />
+          <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />
           {past.sold.length > 0 && <Sold sold={past.sold} />}
           <p className={styles.fine}>
             Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices may be delayed.
+            {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
             Signals are based on price patterns only. Not financial advice.
           </p>
         </>
@@ -263,7 +272,7 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   );
 }
 
-function Stocks({ lines, signals, quoted, since }: { lines: Line[]; signals: Signals; quoted: boolean; since: History["since"] }) {
+function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Signals; quotes: Record<string, Quote> | null; since: History["since"] }) {
   const [sort, setSort] = useState<Sort>("worth");
   const [all, setAll] = useState(false);
   const rank = (l: Line) => { const s = signals[l.s]; return s && s !== "failed" ? URGENT.indexOf(s.key) : URGENT.length; };
@@ -289,6 +298,7 @@ function Stocks({ lines, signals, quoted, since }: { lines: Line[]; signals: Sig
       <ul className={styles.rows}>
         {sorted.slice(0, all ? undefined : FEW).map((l) => {
           const s = signals[l.s], ok = s && s !== "failed" ? s : null;
+          const q = quotes?.[l.s], ext = q?.ext, moved = ext ? ext.price / q.price - 1 : 0;
           return (
             <li key={l.s}>
               <Link href={chart(l.s)} prefetch={false} className={styles.row}>
@@ -299,7 +309,8 @@ function Stocks({ lines, signals, quoted, since }: { lines: Line[]; signals: Sig
                 <span className={styles.line}>{ok && <Spark data={ok.spark} up={ok.spark[ok.spark.length - 1] >= ok.spark[0]} />}</span>
                 <span className={styles.worth}>
                   {l.worth != null ? <><b>{usd(l.worth)}</b><span className={styles.meter} title={`${partOf(l.part!)} of your money`}><i style={{ width: `${(l.part! / top) * 100}%` }} /></span></>
-                    : quoted && <small>{l.shares ? "No price" : "Add your shares"}</small>}
+                    : quotes && <small>{l.shares ? "No price" : "Add your shares"}</small>}
+                  {ext && <small className={styles.ext} title={`${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
                 </span>
                 <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
                 <span className={`${styles.pill} ${ok ? styles[ok.tone] : ""}`} title={ok?.title}>

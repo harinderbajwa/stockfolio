@@ -6,7 +6,7 @@ Stock charts and technical analysis for members. Visitors must create an account
 - **Supabase** for sign-up, login, email confirmation, password reset and the member database
 - **lightweight-charts 5** for the chart workstation (candles, volume, SMA/EMA, Bollinger, RSI, MACD, stochastics, compare, price levels, CSV import)
 
-Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). Licensed live data comes later.
+Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five years, 11 tickers). Members can type any other US stock or ETF ticker, or search by company name; those prices are fetched from Yahoo Finance on demand and cached on the server. All price data is served only to signed-in users. Each member can keep their own watchlists (table `public.watchlists`). While the market is closed, `/portfolio` and `/charts` also show the latest pre-market or after-hours price, labeled with its time (`src/lib/session.ts`). Signals, alerts, charts and portfolio totals use regular trading hours only, because few shares trade outside them. Licensed live data comes later.
 
 ## What's in the app
 
@@ -153,13 +153,14 @@ src/app/admin/               Admin area
 src/app/api/prices/[symbol]/ Daily prices for signed-in users (Yahoo, else the snapshot)
 src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
-src/app/api/quotes/          Latest prices for watchlists
+src/app/api/quotes/          Latest prices, with pre-market and after-hours
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
 src/app/api/helper/          What the Robinhood helper talks to
 src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
+src/lib/session.ts           Pre-market and after-hours prices
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
 supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
 ```

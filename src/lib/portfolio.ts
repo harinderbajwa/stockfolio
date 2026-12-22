@@ -1,5 +1,6 @@
 // The sums and shapes behind the portfolio page. Pure, so it is easy to test.
 import { HEAVY } from "@/lib/chart-rules/position";
+import type { Extended, Session } from "@/lib/session";
 
 /** One stock the member owns. Shares and price paid are optional when they typed it in. */
 export type Holding = { s: string; shares: number | null; paid: number | null };
@@ -14,7 +15,7 @@ export type History = {
   /** Everything sold, by stock. Gain and cost are null when some price is not known. */
   sold: { s: string; gain: number | null; cost: number | null; last: string }[];
 };
-export type Quote = { price: number; prev: number | null; fund: boolean };
+export type Quote = { price: number; prev: number | null; fund: boolean; ext?: Extended | null };
 
 export type Line = Holding & {
   worth: number | null;
@@ -26,6 +27,18 @@ export type Line = Holding & {
 };
 
 export type Totals = { worth: number; gain: number | null; gainPct: number | null; day: number | null; dayPct: number | null; /** stocks left out of the gain, as the price paid is not known */ unpaid: number; /** stocks left out of every total */ unpriced: number };
+
+/**
+ * What everything has gained or lost since the last close, from pre-market or after-hours
+ * trades. Only the newest session counts; a stock without a trade in it has not moved.
+ */
+export function outsideHours(lines: Line[], quotes: Record<string, Quote>): { session: Session; at: number; change: number; part: number } | null {
+  const traded = lines.flatMap((l) => { const ext = quotes[l.s]?.ext; return ext && l.worth != null ? [{ l, ext }] : []; });
+  if (!traded.length) return null;
+  const last = traded.reduce((a, b) => (b.ext.at > a.ext.at ? b : a)).ext;
+  const change = traded.filter((x) => x.ext.session === last.session).reduce((t, { l, ext }) => t + l.shares! * (ext.price - quotes[l.s].price), 0);
+  return { session: last.session, at: last.at, change, part: change / lines.reduce((t, l) => t + (l.worth ?? 0), 0) };
+}
 
 /** Adds everything up. Stocks without a share count or a price stay in the list but not in the totals. */
 export function sumUp(holdings: Holding[], quotes: Record<string, Quote>): { lines: Line[]; totals: Totals } {
