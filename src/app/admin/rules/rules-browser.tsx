@@ -135,11 +135,16 @@ function Rule({ r, section, review, canReview, holdings, hold }: {
                 {r.measured && (
                   <>
                     <p>{r.measured.what}, out of 100 past checks:</p>
-                    <dl className={styles.quad}>{holdings.map((h) => <div key={h.id} data-on={hold === h.id || undefined}><dt>{h.name}</dt><dd>{r.measured![h.id]}</dd></div>)}</dl>
+                    <Quad values={r.measured} holdings={holdings} hold={hold} />
                   </>
                 )}
-                {r.why && <p>{section === "off" ? "Would fit" : "Says most about"} {fits.toLowerCase()}. {r.why} It counts the same for every holding time today.</p>}
-                {r.health && <p>In the health check it adds or takes away {r.points} {r.points === 1 ? "point" : "points"}. It counted in {r.health.counts} of 100 past checks and changed the answer in {r.health.decides || "fewer than 1"}.</p>}
+                {r.why && <p>{section === "off" ? "Would fit" : "Says most about"} {fits.toLowerCase()}. {r.why}</p>}
+                {r.health && (
+                  <>
+                    <p>In the health check it adds or takes away {r.points} {r.points === 1 ? "point" : "points"}. Out of 100 past checks, this many would have a different answer without it:</p>
+                    <Quad values={r.health} holdings={holdings} hold={hold} />
+                  </>
+                )}
               </>
             )}
             {r.numbers.length > 0 && (
@@ -164,6 +169,10 @@ function Rule({ r, section, review, canReview, holdings, hold }: {
       </details>
     </li>
   );
+}
+
+function Quad({ values, holdings, hold }: { values: Record<RoleId, number>; holdings: Holding[]; hold: RoleId | null }) {
+  return <dl className={styles.quad}>{holdings.map((h) => <div key={h.id} data-on={hold === h.id || undefined}><dt>{h.name}</dt><dd>{values[h.id]}</dd></div>)}</dl>;
 }
 
 function ReviewForm({ r, review, status }: { r: RuleView; review: Review | undefined; status: Status }) {

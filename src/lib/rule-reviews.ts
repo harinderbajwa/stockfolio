@@ -21,7 +21,8 @@ export type RuleView = {
   why: string | null;
   /** points it adds to the health check, when it counts there */
   points: number | null;
-  health: { counts: number; decides: number } | null;
+  /** out of 100 health checks, how many would have a different answer without it */
+  health: Record<RoleId, number> | null;
   measured: ({ what: string } & Record<RoleId, number>) | null;
   numbers: { label: string; value: string }[];
   technical: { label: string; text: string }[];
@@ -60,7 +61,7 @@ function view(e: Entry): RuleView {
     holds: e.holds as RoleId[],
     why: e.why ?? null,
     points: counts ? (lib?.weight ?? 1) : null,
-    health: counts ? ((HEALTH as Record<string, { counts: number; decides: number }>)[e.id] ?? null) : null,
+    health: counts ? ((HEALTH as Record<string, Record<RoleId, number>>)[e.id] ?? null) : null,
     measured: (BY_HOLDING as Record<string, { what: string } & Record<RoleId, number>>)[e.id] ?? null,
     numbers: settings.map((s) => ({ label: s.label, value: shown(s.value, s.unit) })),
     technical,
