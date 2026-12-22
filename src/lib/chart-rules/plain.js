@@ -17,6 +17,12 @@ import { N } from './settings.js';
 export const WARNING_CAVEAT = 'In our tests, stocks did about as well after this warning as at other times, so it is not a reason to sell by itself.';
 
 /**
+ * The same for buy signals (Dec 2026, same stocks and years, medium and long holding times; the
+ * shorter ones were not tested): returns after them matched other stocks on the same days.
+ */
+export const BUY_CAVEAT = 'In our tests on longer holding times, stocks did no better after this signal than other stocks did, so first be sure you want to own it.';
+
+/**
  * The verdict for a ladder result (readLadder in ladder.js).
  * @param {any} L
  * @returns {{ tone: 'up'|'down'|'wait'|'off', icon: string, title: string, text: string }}
@@ -26,7 +32,7 @@ export function plainVerdict(L) {
   switch (L.state) {
     case 'signal':
       return buy
-        ? { tone: 'up', icon: '▲', title: 'Buy signal', text: 'All four checks passed and the price is starting to move up.' }
+        ? { tone: 'up', icon: '▲', title: 'Buy signal', text: 'All four checks passed and the price is starting to move up. ' + BUY_CAVEAT }
         : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: 'It is going down overall, and the price has started to move down again. ' + WARNING_CAVEAT };
     case 'poor-rr':
       return { tone: 'off', icon: '✕', title: 'Skip this one', text: L.plan?.rr == null
@@ -38,8 +44,8 @@ export function plainVerdict(L) {
         ? 'The price is in a good area to buy, but it has not started to turn up yet.'
         : 'It is going down overall. It has bounced to a price where sellers stepped in before.' };
     case 'wait-pullback':
-      return { tone: 'wait', icon: '◷', title: buy ? 'Wait for a lower price' : 'Wait, do not buy yet', text: buy
-        ? 'It is going up overall, but this is not a good price to buy at.'
+      return { tone: 'wait', icon: '◷', title: buy ? 'Going up, but not cheap today' : 'Wait, do not buy yet', text: buy
+        ? 'It is going up overall, but the price has run ahead. It may dip, or it may keep going without you.'
         : 'It is going down overall.' };
     case 'stand-aside':
       return { tone: 'off', icon: '–', title: 'Stay out for now', text: 'The price has no clear direction, up or down.' };
@@ -156,6 +162,7 @@ export const HOLD = { day: 'Within a day', short: 'Days to weeks', medium: '1 to
 
 const NOT_SELL = 'Check if your reasons for owning it still hold. The warning is not a reason to sell by itself.';
 const REVIEW = 'Check why you own it';
+const BUY_TODO = 'If you already wanted to own it, you could buy, all at once or in parts. It can still fall, so only use money you can leave in.';
 const WAIT = 'Nothing for now. If you want to buy it, look again in a few days.';
 // The title of a signal -> [what it means, what you can do, the same in a few words], for someone new
 // to investing. The last one is always on the page, so only titles that do not say what to do have it.
@@ -168,14 +175,14 @@ const EXPLAIN = {
   'Falling overall': ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Don\'t buy more, no rush to sell'],
   'Consider taking some profit': ['The price is still climbing, but it is close to a level where it has turned back before.', 'If you are ahead, you could sell a part to keep some of the gain. There is no need to sell it all.'],
   'Hold, do not add': ['The price is moving sideways, so the chart does not show where it goes next.', 'Keep what you have. Wait for a clear direction before buying more.'],
-  'Hold': ['The price is climbing overall, but right now is not a good moment to buy more.', 'Keep what you have. Nothing else to do for now.'],
+  'Hold': ['The price is climbing overall, but there is no signal to buy more right now.', 'Keep what you have. Nothing else to do for now.'],
   'Hold, or add more': ['The price is climbing overall, and after a pause it has started to go up again.', 'Keep what you have. If you planned to buy more, the chart supports it, but it can still fall.'],
   // for everyone else
-  'Good time to buy': ['The price is climbing overall, and after a pause it has started to go up again.', 'If you planned to buy, the chart supports it. It can still fall, so only use money you can leave in.'],
-  'Buy signal': ['The price is climbing overall, and after a pause it has started to go up again.', 'If you planned to buy, the chart supports it. It can still fall, so only use money you can leave in.'],
+  'The chart looks good': ['The price is climbing overall, and after a pause it has started to go up again. It does not tell you how the stock will do next.', BUY_TODO, 'Buy only if you already wanted it'],
+  'Buy signal': ['The price is climbing overall, and after a pause it has started to go up again. It does not tell you how the stock will do next.', BUY_TODO],
   'Skip this one': ['The price has started to move, but there is little to gain compared with what you could lose.', WAIT],
   'Wait, it is close': ['The price is climbing overall and has dipped to a good level, but it has not turned back up yet.', 'Wait until it starts to rise again before you buy.'],
-  'Wait for a lower price': ['The price is climbing overall, but it has run up a lot. Prices often dip before they go on.', 'Wait for a dip instead of buying at a high price.'],
+  'Going up, but not cheap today': ['The price is climbing overall, but it is well above the area where buyers stepped in before. In our tests it came back there within three months only about half the time, and people who waited paid 1 to 2% more on average.', 'If you want to own it, you could buy a part now instead of waiting for a dip that may not come.', 'Buy a part, or wait for a dip'],
   'Wait, do not buy yet': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
   'Avoid for now': ['The price is going down in steps: each bounce stops lower than the last one.', 'Wait until it turns around before you buy.'],
   'Stay out for now': ['The price is moving sideways, so the chart does not show where it goes next.', WAIT],

@@ -88,7 +88,7 @@ export function adviseFor(L, R, pos, fmt) {
 function buyerAdvice(L) {
   const V = plainVerdict(L), base = { ...V, state: L.state, exit: null, aim: null, gain: null, note: '' };
   if (L.state === 'no-data') return { ...base, key: 'none' };
-  if (L.side > 0) return L.state === 'signal' ? { ...base, key: 'buy', title: 'Good time to buy' } : { ...base, key: 'wait' };
+  if (L.side > 0) return L.state === 'signal' ? { ...base, key: 'buy', title: 'The chart looks good' } : { ...base, key: 'wait' };
   if (L.side < 0) return { ...base, key: 'avoid', tone: 'down', icon: '✕', title: 'Avoid for now',
     text: L.state === 'signal' ? 'It is going down overall, and another fall is starting.' : 'It is going down overall. Wait until it turns around before you buy.' };
   return { ...base, key: 'avoid' };
@@ -132,7 +132,8 @@ function ownerAdvice(L, R, pos, fmt) {
     `It is close to ${fmt(top)}, a price where it has turned back before. ${gain == null ? 'If you are ahead, selling' : 'Selling'} a part locks in some gain.`,
     'It is still going up overall, so there is no need to sell everything. ' + exitNote, { ...more, aim: top });
   if (L.state === 'wait-trigger') return out('hold', 'up', '●', 'Hold', 'It is going up overall. If you want more, wait until the price starts to turn up.', exitNote, { ...more, state: 'own-hold-close' });
-  return out('hold', 'up', '●', 'Hold', 'It is going up overall, but this is not a good price to buy more at.', exitNote, more);
+  return out('hold', 'up', '●', 'Hold', L.state === 'wait-pullback' ? 'It is going up overall, but the price has run ahead. If you want more, you could buy in parts.'
+    : 'It is going up overall, but this is not a good price to buy more at.', exitNote, more);
 }
 
 /** An owner's advice in a word or two, for lists. The full title is on the chart page. */
@@ -161,9 +162,10 @@ export function budgetAdvice(L, A, pos, fmt) {
   if (L.side <= 0 || !['buy', 'wait', 'add', 'hold'].includes(A.key)) return keep;
   const buys = price => { const n = Math.floor(pos.budget / price); return n ? `buys about ${shareWords(n)}` : 'buys less than one share, which only some brokers allow'; };
   if (L.state === 'wait-pullback') {
-    if (!L.poi) return keep;
+    const start = `You do not have to put in all ${money} at once: you could start with a part.`;
+    if (!L.poi) return start;
     const at = Math.min(L.poi.hi, L.plan?.entry ?? L.poi.hi);
-    return `Keep your ${money} for now. If the price comes down to ${fmt(at)}, it ${buys(at)}.`;
+    return `${start} If the price comes down to ${fmt(at)}, ${money} ${buys(at)}, but it may not get there.`;
   }
   if (!L.plan || !['signal', 'wait-trigger'].includes(L.state)) return keep;
   const { entry, invalidation } = L.plan, n = Math.floor(pos.budget / entry) || pos.budget / entry;

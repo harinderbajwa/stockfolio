@@ -16,6 +16,8 @@ import { mountWatchlists } from './watchlists';
 import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
 import { mountDecide } from './decide';
+import { mountParts } from './parts';
+import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 
 /**
@@ -98,6 +100,8 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => holdings.dispose());
   const decide = mountDecide($('decide'), { esc, on });
   cleanups.push(() => decide.dispose());
+  const parts = mountParts($('parts'), { esc, on });
+  cleanups.push(() => parts.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', { ...S, role: plan }); };
@@ -587,7 +591,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (A && !owns && !buy) { /* nothing to buy, so no prices to act on */ }
     else if (owns && L.state !== 'wait-pullback' && L.state !== 'wait-trigger') { /* the owner's own prices say it all */ }
     else if (L.state === 'signal' && p) h += prices();
-    else if (buy && L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state)) h += '<dl class="prices">' + row(`Better price to ${owns ? 'buy more' : 'buy'}`, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
+    else if (buy && L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state)) h += '<dl class="prices">' + row(L.state === 'wait-pullback' ? 'Lower price, if it dips' : `Better price to ${owns ? 'buy more' : 'buy'}`, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
     const buyLine = budgetAdvice(L, A, pos, f), W = owns ? weightAdvice(S.sym, holdings.weight(S.sym)) : null;
     if (buyLine) h += `<p class="say">${esc(buyLine)}</p>`;
     if (W) h += W.heavy ? `<p class="say warn"><b>Check your mix.</b> ${esc(W.text)}</p>` : `<p class="d">${esc(W.text)}</p>`;
@@ -640,6 +644,8 @@ export function mountChart(root, features = {}, hold = {}) {
     ladderPaint = () => paintLadder(L, role, fr, sg, showPlan, f, A, pos);
     ladderPaint();
     decideRead(sym, A, pos, fr, role);
+    const price = quotes[sym]?.price ?? fr[role.trigger]?.close;
+    parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: offerParts(L, A, role.id) });
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
@@ -799,6 +805,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
     if (qr && roleById[qr]) S.role = qr;
     if (new URLSearchParams(location.search).has('help')) decide.openFor(S.sym); // links from the portfolio and price emails
+    if (new URLSearchParams(location.search).has('parts')) parts.openFor(S.sym); // links in part reminders
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
     if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';

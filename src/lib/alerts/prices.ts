@@ -22,6 +22,26 @@ export function lowestSince(q: Pick<Quote, "price" | "low">, setAt: Date): numbe
   return q.low && setAt.getTime() < q.low.since * 1000 ? Math.min(q.low.price, q.price) : q.price;
 }
 
+/** Latest prices by symbol. A failed batch is reported and left out, to try again next pass. */
+export async function loadQuotes(list: string[], errors: string[]): Promise<Map<string, Quote>> {
+  const symbols = [...new Set(list)], quotes = new Map<string, Quote>();
+  for (let i = 0; i < symbols.length; i += BATCH) {
+    try {
+      for (const q of await fetchQuotes(symbols.slice(i, i + BATCH))) quotes.set(q.s, q);
+    } catch (e) {
+      errors.push(`prices: ${e instanceof Error ? e.message : "unavailable"}`);
+    }
+  }
+  return quotes;
+}
+
+/** A member's email address, or null when the account is gone or suspended. */
+export async function activeEmail(db: ReturnType<typeof createAdminClient>, userId: string, now: Date): Promise<string | null> {
+  const { data } = await db.auth.admin.getUserById(userId);
+  const until = (data?.user as { banned_until?: string } | undefined)?.banned_until;
+  return !data?.user?.email || (until && Date.parse(until) > now.getTime()) ? null : data.user.email;
+}
+
 export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {}): Promise<PriceReport> {
   const now = opts.now ?? new Date(), report: PriceReport = { waiting: 0, sent: 0, errors: [] };
   if (!opts.force && marketWindow(now) === "closed") return report;
@@ -38,15 +58,7 @@ export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {})
   }
   report.waiting = rows.length;
 
-  const symbols = [...new Set(rows.map((r) => r.symbol))], quotes = new Map<string, Quote>();
-  for (let i = 0; i < symbols.length; i += BATCH) {
-    try {
-      for (const q of await fetchQuotes(symbols.slice(i, i + BATCH))) quotes.set(q.s, q);
-    } catch (e) {
-      report.errors.push(`prices: ${e instanceof Error ? e.message : "unavailable"}`); // try again next pass
-    }
-  }
-
+  const quotes = await loadQuotes(rows.map((r) => r.symbol), report.errors);
   const site = siteUrl();
   for (const a of rows) {
     const q = quotes.get(a.symbol), price = Number(a.price);
@@ -58,9 +70,8 @@ export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {})
         await db.from("price_alerts").update({ price: price / split }).eq("id", a.id);
         continue;
       }
-      const { data } = await db.auth.admin.getUserById(a.user_id);
-      const until = (data?.user as { banned_until?: string } | undefined)?.banned_until;
-      if (!data?.user?.email || (until && Date.parse(until) > now.getTime())) continue;
+      const to = await activeEmail(db, a.user_id, now);
+      if (!to) continue;
 
       // Claim it first, so that two overlapping passes cannot both send it.
       const { data: claimed } = await db.from("price_alerts").update({ sent_at: now.toISOString() }).eq("id", a.id).eq("price", a.price).is("sent_at", null).select("id");
@@ -68,7 +79,7 @@ export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {})
       const unsubscribeUrl = `${site}/alerts/unsubscribe?t=${a.unsubscribe_token}`;
       const mail = renderPriceAlert({ symbol: a.symbol, picked: price, price: q.price, chartUrl: `${site}/charts?help=1#${encodeURIComponent(a.symbol)}`, manageUrl: `${site}/account#alerts`, unsubscribeUrl });
       try {
-        await sendMail({ to: data.user.email, ...mail, unsubscribeUrl, oneClickUrl: `${site}/api/alerts/unsubscribe?t=${a.unsubscribe_token}` });
+        await sendMail({ to, ...mail, unsubscribeUrl, oneClickUrl: `${site}/api/alerts/unsubscribe?t=${a.unsubscribe_token}` });
         report.sent++;
       } catch (e) {
         await db.from("price_alerts").update({ sent_at: null }).eq("id", a.id); // so the next pass tries again
