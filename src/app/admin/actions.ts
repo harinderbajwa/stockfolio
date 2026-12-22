@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
+import { removeSnaptrade } from "@/lib/brokers/snaptrade";
 
 export type AdminState = { error?: string; message?: string } | undefined;
 
@@ -36,6 +37,7 @@ export async function setSuspended(form: FormData) {
 
 export async function deleteUser(form: FormData) {
   const id = await target(form);
+  await removeSnaptrade(id); // ends its access to their Robinhood account, and our bill for it
   const { error } = await createAdminClient().auth.admin.deleteUser(id);
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
