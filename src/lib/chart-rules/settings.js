@@ -70,6 +70,19 @@ const DEFS = /** @type {const} */ ({
   timingAverage: { rule: 'index-timing', value: 21, unit: 'days', label: 'Length of the average' },
   timingDays: { rule: 'index-timing', value: 2, unit: 'days', label: 'Closes in a row on the same side' },
   clarityHold: { rule: 'structure-clarity', value: 5, unit: 'candles', label: 'A break must hold this long to count as clean' },
+
+  /* shapes drawn on the chart (shapes.js) */
+  shapeSwing: { rule: 'chart-shapes', value: 3, unit: 'candles', label: 'Candles on each side that must be lower (or higher) for a turning point' },
+  shapeMin: { rule: 'chart-shapes', value: 20, unit: 'candles', label: 'Shortest shape' },
+  shapeLevel: { rule: 'chart-shapes', value: 1.2, unit: 'x', label: 'Turning points this close count as the same price, in typical candle sizes (half of it for equal highs and lows)' },
+  shapeHeight: { rule: 'chart-shapes', value: 3, unit: 'x', label: 'Smallest height of a range, in typical candle sizes (the other shapes must be taller)' },
+  shapeSqueeze: { rule: 'chart-shapes', value: 0.6, unit: '%', label: 'A triangle must narrow to this share of its first height, or less' },
+  shapeBreak: { rule: 'chart-shapes', value: 0.25, unit: 'x', label: 'How far past the line it must close to leave the shape, in typical candle sizes' },
+  shapeRecent: { rule: 'chart-shapes', value: 15, unit: 'candles', label: 'How long a shape stays on the chart after the price leaves it' },
+  shapeStale: { rule: 'chart-shapes', value: 40, unit: 'candles', label: 'A shape is dropped when its last turning point is older than this' },
+  equalApart: { rule: 'chart-shapes', value: 15, unit: 'candles', label: 'Fewest candles between equal highs (or lows)' },
+  cupShortest: { rule: 'chart-shapes', value: 35, unit: 'candles', label: 'Shortest cup' },
+  cupLongest: { rule: 'chart-shapes', value: 250, unit: 'candles', label: 'Longest cup' },
 });
 
 /** @typedef {keyof typeof DEFS} SettingKey */

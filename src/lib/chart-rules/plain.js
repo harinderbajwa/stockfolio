@@ -182,3 +182,49 @@ export function explainSignal(title) {
   const e = Object.hasOwn(EXPLAIN, title) ? EXPLAIN[title] : null;
   return e && { means: e[0], todo: e[1], short: e[2] ?? '' };
 }
+
+/* ---------- shapes drawn on the chart (shapes.js) ---------- */
+
+/** What testing showed about these shapes (Dec 2026: 164 large US stocks, daily prices 1995 to 2026). */
+export const SHAPE_CAVEAT = 'This helps you read the chart. It does not tell you what comes next: in our tests, stocks did no better after a shape like this than at other times.';
+
+// kind -> [title, what traders call it, what it means]
+const SHAPES = {
+  'range': ['Stuck between two prices', 'a range, or rectangle', 'Buyers keep stepping in near the bottom line and sellers near the top line. Neither side is winning yet.'],
+  'triangle-rising': ['Getting squeezed under a ceiling', 'an ascending triangle', 'Sellers keep stepping in at the same price, but each dip stops higher than the last one. The price is running out of room.'],
+  'triangle-falling': ['Getting squeezed onto a floor', 'a descending triangle', 'Buyers keep stepping in at the same price, but each bounce stops lower than the last one. The price is running out of room.'],
+  'triangle-even': ['The swings are getting smaller', 'a symmetrical triangle', 'Each bounce stops lower and each dip stops higher. Buyers and sellers are closing in on one price, and it can leave either way.'],
+  'head-top': ['Three peaks, the middle one highest', 'head and shoulders', 'The price climbed to a new high, but the next climb stopped lower. The line under the dips is the one people watch.'],
+  'head-bottom': ['Three dips, the middle one lowest', 'an upside-down head and shoulders', 'The price fell to a new low, but the next fall stopped higher. The line over the bounces is the one people watch.'],
+  'cup': ['A long dip, then back to the old high', 'a cup with a handle', 'The price sank slowly, climbed back to where it started, then paused. The old high is the line people watch.'],
+  'equal-highs': ['It keeps stopping at the same high', 'a double top', 'Sellers stepped in at about this price each time, so people watch whether it can get past it.'],
+  'equal-lows': ['It keeps bouncing off the same low', 'a double bottom', 'Buyers stepped in at about this price each time, so people watch whether it holds.'],
+};
+
+/**
+ * A shape in plain words.
+ * @param {import('./shapes.js').Shape} s
+ * @param {(price: number) => string} f
+ * @param {(candle: number) => string} day the date of a candle
+ * @returns {{ title: string, text: string, term: string, means: string, watch: { label: string, price: number }[] }}
+ */
+export function plainShape(s, f, day) {
+  let [title, term, means] = SHAPES[s.kind];
+  const turns = s.touches.length === 3 ? 'three times' : 'twice', line = s.broke > 0 ? s.above : s.below;
+  if (s.kind === 'equal-highs') { title = `It stopped at the same high ${turns}`; if (s.touches.length === 3) term = 'a triple top'; }
+  if (s.kind === 'equal-lows') { title = `It bounced off the same low ${turns}`; if (s.touches.length === 3) term = 'a triple bottom'; }
+  if (s.state === 'up' || s.state === 'down') {
+    if (s.kind === 'range') title = `It ${s.broke > 0 ? 'rose' : 'fell'} out of its range`;
+    if (s.kind.startsWith('triangle')) title = `The squeeze ended with a move ${s.state}`;
+  }
+  const since = `since ${day(s.from)}`;
+  const text = s.state === 'up' || s.state === 'down' ? `On ${day(s.brokeAt)} it closed ${s.broke > 0 ? 'above' : 'below'} the line, which is now near ${f(line)}.`
+    : s.state === 'back' ? `It closed ${s.broke > 0 ? 'above' : 'below'} the line on ${day(s.brokeAt)}, but has come back since. The line is near ${f(line)}.`
+      : s.kind === 'range' ? `It has gone back and forth ${since}.`
+        : s.kind.startsWith('triangle') ? `It has been moving between two lines that are closing in ${since}.`
+          : s.kind === 'equal-highs' ? `The high is near ${f(s.above)}. The first time was ${day(s.from)}.`
+            : s.kind === 'equal-lows' ? `The low is near ${f(s.below)}. The first time was ${day(s.from)}.`
+              : `It has been forming ${since}.`;
+  const watch = s.state === 'forming' ? [s.above != null && { label: 'It leaves the shape above', price: s.above }, s.below != null && { label: s.above != null ? 'or below' : 'It leaves the shape below', price: s.below }].filter(x => !!x) : [];
+  return { title, text, term, means, watch };
+}

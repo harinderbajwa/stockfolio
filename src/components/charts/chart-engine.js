@@ -7,8 +7,9 @@ import * as LC from 'lightweight-charts';
 import { readChart } from '@/lib/chart-rules/engine';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
+import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
@@ -74,6 +75,7 @@ export function mountChart(root, features = {}, hold = {}) {
   const DEPTH_CARDS = ['signal', 'health', 'facts'];
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
+  S.shape = S.shape !== false; // whether a shape is drawn on the chart
   let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
   S.role = plan;
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
@@ -204,7 +206,7 @@ export function mountChart(root, features = {}, hold = {}) {
   /* ---------- chart ---------- */
   function themeOpts() {
     const [bg, ink, mute, rule, up, down, accent] = ['--bg', '--ink', '--mute', '--rule', '--up', '--down', '--slate'].map(cssColor);
-    return { bg: rgba(bg), ink: rgba(ink), mute: rgba(mute), rule: rgba(rule), grid: rgba(rule, 0.45), accent: rgba(accent),
+    return { shape: rgba(accent, 0.85), bg: rgba(bg), ink: rgba(ink), mute: rgba(mute), rule: rgba(rule), grid: rgba(rule, 0.45), accent: rgba(accent),
       up: rgba(up), down: rgba(down), upSoft: rgba(up, 0.3), downSoft: rgba(down, 0.3), upMid: rgba(up, 0.6), downMid: rgba(down, 0.6) };
   }
   const line = (pane, color, extra = {}) => chart.addSeries(LC.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
@@ -296,6 +298,8 @@ export function mountChart(root, features = {}, hold = {}) {
     // levels
     if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
 
+    drawShape(cmpData || S.ctype === 'ha' ? null : data, tf, T);
+
     // range
     if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data, tf);
 
@@ -332,6 +336,36 @@ export function mountChart(root, features = {}, hold = {}) {
     chartRead(daily, S.sym);
     ladderRead(S.sym);
   }
+  /** Draws the one shape the chart shows today, if any, and explains it under the chart. */
+  let shapeOpen = false, shapePaint = () => {};
+  function drawShape(data, tf, T) {
+    const box = $('shape'), s = data && findShape(data);
+    box.hidden = !s; box.innerHTML = '';
+    shapePaint = () => {};
+    if (!s) return;
+    if (S.shape) {
+      s.lines.forEach(pts => { const l = line(0, T.shape, { lineWidth: 3, lastValueVisible: false }); l.setData(pts.map(p => ({ time: data[p.i].t, value: p.p }))); });
+      const dots = line(0, T.shape, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 5 });
+      dots.setData(s.touches.map(p => ({ time: data[p.i].t, value: p.p })));
+    }
+    const f = v => money(v, S.sym), X = plainShape(s, f, i => { const t = data[i].t;
+      return typeof t === 'number' || t.slice(0, 4) === data[data.length - 1].t.slice(0, 4) ? when(t) : longDate(t); });
+    shapePaint = () => {
+      let h = `<div class="top"><div><h2><span class="sw" aria-hidden="true"></span>${esc(X.title)}</h2><p>${esc(X.text)}</p>`
+        + (X.watch.length ? `<p class="watchline">${X.watch.map(w => `${esc(w.label)} <b>${esc(f(w.price))}</b>`).join(' ')}</p>` : '') + '</div>'
+        + `<button type="button" data-shape="show">${S.shape ? 'Hide from chart' : 'Show on chart'}</button></div>`;
+      if (shapeOpen) h += `<div class="more"><p>${esc(X.means)}</p>`
+        + (s.broke ? `<p>${tf === '1d' ? 'After a shape like this breaks, the price often comes back to the line. In our tests it did so within a month about 8 times in 10, so there is no need to rush.' : 'After a shape like this breaks, the price often comes back to the line, so there is no need to rush.'}</p>` : '')
+        + `<p>${esc(SHAPE_CAVEAT)}</p><p class="d">Traders call this ${esc(X.term)}. It does not change the trade signal or the chart health.</p></div>`;
+      box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
+    };
+    shapePaint();
+  }
+  on($('shape'), 'click', e => {
+    const what = e.target.closest('button')?.dataset.shape; if (!what) return;
+    if (what === 'more') { shapeOpen = !shapeOpen; shapePaint(); $('shape').querySelector('[data-shape="more"]')?.focus({ preventScroll: true }); }
+    else { S.shape = !S.shape; save(); render(true).then(() => $('shape').querySelector('[data-shape="show"]')?.focus({ preventScroll: true })); }
+  });
   // ranges are in trading days; other time frames convert them to their own candle counts
   const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
   function applyRange(data, tf = viewTf()) {

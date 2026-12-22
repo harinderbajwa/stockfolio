@@ -89,6 +89,20 @@
   .sf-charts .seg small { font-size: 11px; }
 }
 
+/* the shape drawn on the chart, explained under it */
+.sf-charts .shape { margin-top: 10px; padding: 12px 16px; border-left: 4px solid var(--slate); border-radius: 0 10px 10px 0; background: var(--panel); }
+.sf-charts .shape .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.sf-charts .shape h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 2px; font-size: 19px; }
+.sf-charts .shape h2 .sw { width: 18px; background: var(--slate); }
+.sf-charts .shape p { margin: 0; font-size: 15px; line-height: 1.45; }
+.sf-charts .shape .watchline { margin-top: 6px; font-variant-numeric: tabular-nums; }
+.sf-charts .shape .more { max-width: 68ch; margin-top: 8px; }
+.sf-charts .shape .more p + p { margin-top: 8px; }
+.sf-charts .shape .d { font-size: 13px; }
+.sf-charts .shape button { flex: none; min-height: 40px; font-size: 14px; }
+.sf-charts .shape .quiet { min-height: 36px; margin-top: 4px; padding: 0; }
+@media (max-width: 600px) { .sf-charts .shape .top { flex-direction: column; } }
+
 /* key numbers, returns, price lines */
 .sf-charts .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 20px; }
 .sf-charts .fig { font-size: 13px; }
