@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   // Make sure they ship with the serverless function that serves them.
   outputFileTracingIncludes: {
     "/api/prices/[symbol]": ["./data/prices/**/*"],
+    "/api/portfolio/signals": ["./data/prices/**/*"],
   },
 };
 

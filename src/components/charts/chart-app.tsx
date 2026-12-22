@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import type { RoleId } from "@/lib/hold";
 import { mountChart } from "./chart-engine";
 
 /** Feature switches the owner controls from the admin area. */
@@ -8,13 +10,25 @@ export type ChartFeatures = { compare: boolean; csv_import: boolean; price_level
 import "./charts.css";
 
 /** The Stockfolio chart workstation, ported from the original single-page prototype. */
-export function ChartApp({ features }: { features: ChartFeatures }) {
+export function ChartApp({ features, user, holdFor }: { features: ChartFeatures; user: string; holdFor: RoleId | null }) {
   const root = useRef<HTMLDivElement>(null);
+  const plan = useHoldPlan(user, holdFor);
+  const engine = useRef<ReturnType<typeof mountChart> | null>(null);
+  const role = useRef(plan.role);
+  // The holding time on screen. It leaves the plan only while they try another one on a stock.
+  const [viewing, setViewing] = useState<RoleId>(plan.role);
 
   useEffect(() => {
     if (!root.current) return;
-    return mountChart(root.current, features);
+    // The # in the address is a stock, not a place on the page, so a link to it would keep the old scroll position.
+    if (location.hash) window.scrollTo(0, 0);
+    const e = (engine.current = mountChart(root.current, features, { plan: role.current, onView: (r: string) => setViewing(r as RoleId) }));
+    return () => { engine.current = null; e.dispose(); };
   }, [features]);
+  useEffect(() => {
+    role.current = plan.role;
+    engine.current?.setPlan(plan.role);
+  }, [plan.role]);
 
   return (
     <div className="sf-charts" ref={root}>
@@ -39,10 +53,7 @@ export function ChartApp({ features }: { features: ChartFeatures }) {
             </div>
             <button type="button" data-el="star" aria-pressed="false" disabled>☆ Watch</button>
           </div>
-          <div className="hold">
-            <span className="lab" id="sf-hold">I plan to hold for</span>
-            <div className="seg" role="group" aria-labelledby="sf-hold" data-el="roles" />
-          </div>
+          <HoldPicker plan={plan} viewing={viewing} onBack={() => engine.current?.backToPlan()} />
         </div>
 
         <div className="layout">
@@ -114,7 +125,7 @@ export function ChartApp({ features }: { features: ChartFeatures }) {
 
       <footer>
         <div className="wrap">
-          <p>Daily prices from Yahoo Finance (a saved snapshot for the main tickers, fetched on demand for any other US stock or ETF); 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
+          <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are watchlist prices. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
           <p hidden={!features.csv_import}>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).

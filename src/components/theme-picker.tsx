@@ -38,7 +38,7 @@ export function ThemePicker({ initial }: { initial: string }) {
   return (
     <div className="themes" ref={box}>
       <button type="button" ref={button} aria-expanded={open} aria-controls="theme-panel" onClick={() => setOpen(!open)}>
-        <span className="dots" aria-hidden="true"><i /><i /><i /></span>Colors
+        <span className="dots" aria-hidden="true"><i /><i /><i /></span><span className="word">Colors</span>
       </button>
       {open && (
         <div className="themepanel" id="theme-panel" role="radiogroup" aria-label="Color theme">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   connectSnaptrade, disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, updateNow, type Method, type Result,
@@ -57,9 +58,10 @@ export function RobinhoodConnections(p: Props) {
     <section id="robinhood" style={{ marginTop: 32 }}>
       <h2>Robinhood</h2>
       <p className="muted">
-        Connect your account and Charts fills in what you own, so the advice fits you. Pick any way. Stockfolio cannot trade for
-        you, and you can still type your holdings in instead.
+        Connect your account to see everything you own on one page, with advice that fits. Pick any way. Stockfolio cannot trade for
+        you, and you can still type your holdings in on Charts instead.
       </p>
+      {linked.length > 0 && <p><Link href="/portfolio">See your portfolio</Link></p>}
       {p.returned === "stopped" && <p className="notice" role="status">You left before finishing, so nothing was connected.</p>}
       {p.returned === "failed" && <p className="notice error" role="alert">Robinhood could not be connected. Try again.</p>}
       {order.map((m) => (

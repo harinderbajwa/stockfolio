@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { uploadTrades } from "@/app/account/connections";
 import { ACCOUNTS, batches, ownedFrom, parseReport, type Report } from "@/lib/brokers/trades";
@@ -10,6 +11,7 @@ const many = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one 
 
 /** Reads Robinhood's report in the browser, shows what is in it, and sends only the stock trades and the share counts from dividends. */
 export function TradesUpload({ again, gaps: missing }: { again: boolean; gaps: boolean }) {
+  const router = useRouter();
   const [busy, start] = useTransition();
   const [open, setOpen] = useState(!again);
   const [report, setReport] = useState<Report | null>(null);
@@ -40,6 +42,7 @@ export function TradesUpload({ again, gaps: missing }: { again: boolean; gaps: b
       setReport(null);
       setPicker((n) => n + 1);
       setOpen(false);
+      router.push("/portfolio");
     });
   }
 

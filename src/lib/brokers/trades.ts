@@ -150,7 +150,9 @@ export function parseReport(text: string): Report {
   return out;
 }
 
-export type Owned = { symbol: string; shares: number; paid: number | null };
+export type Owned = { symbol: string; shares: number; paid: number | null; /** day the oldest of these shares arrived */ since: string };
+/** What was sold of one stock on one day. `cost` is what those shares were bought for; null when not known. */
+export type Sale = { symbol: string; date: string; proceeds: number | null; cost: number | null };
 
 const DUST = 1e-6;
 /** Robinhood rounds the shares from a split or a merger to 4 decimals, so later sells can be off by that much. */
@@ -168,17 +170,18 @@ function plainRatio(ratio: number): boolean {
  * What is left after a list of trades in one account: shares, and the average price paid for
  * them. The oldest shares are sold first, which is Robinhood's default. The price is null when
  * some of the shares left came without one. `check` lists stocks that do not add up, usually
- * because the report starts after the first buy, or that had an event we cannot read; those are left out of `owned`.
+ * because the report starts after the first buy, or that had an event we cannot read; those are left out of `owned` and `sales`.
  */
-export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } {
+export function ownedFrom(trades: Trade[]): { owned: Owned[]; sales: Sale[]; check: string[] } {
   const bySymbol = new Map<string, Trade[]>();
   for (const t of trades) {
     const list = bySymbol.get(t.symbol);
     if (list) list.push(t); else bySymbol.set(t.symbol, [t]);
   }
-  const owned: Owned[] = [], check: string[] = [];
+  const owned: Owned[] = [], sales: Sale[] = [], check: string[] = [];
   for (const [symbol, list] of [...bySymbol].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const lots: { shares: number; price: number | null }[] = [];
+    const lots: { shares: number; price: number | null; from: string }[] = [];
+    const sold: Sale[] = [];
     const held = () => lots.reduce((s, l) => s + l.shares, 0);
     let ok = !list.some((t) => t.kind === "other");
     const byDay = new Map<string, Trade[]>();
@@ -204,14 +207,18 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } 
       }
       if (today.some((t) => t.kind === "in" || t.kind === "out")) dust += ROUNDED;
       // The file does not give times. Adding before removing gives the same result, as the oldest go first.
-      for (const t of today) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price });
+      for (const t of today) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price, from: d });
       let gone = -today.filter((t) => t.shares < 0 && t.kind !== "split").reduce((s, t) => s + t.shares, 0);
+      const sells = today.filter((t) => t.kind === "sell");
+      let toSell = -sells.reduce((s, t) => s + t.shares, 0), cost: number | null = 0;
       while (gone > DUST && lots.length) {
-        const n = Math.min(gone, lots[0].shares);
+        const n = Math.min(gone, lots[0].shares), part = Math.min(n, toSell); // the rest left without being sold
+        if (part > 0) { cost = cost == null || lots[0].price == null ? null : cost + part * lots[0].price; toSell -= part; }
         lots[0].shares -= n; gone -= n;
         if (lots[0].shares <= DUST) lots.shift();
       }
       if (gone > dust) { ok = false; break; }
+      if (sells.length) sold.push({ symbol, date: d, cost, proceeds: sells.some((t) => t.price == null) ? null : sells.reduce((s, t) => s - t.shares * t.price!, 0) });
       past.push([d, held()]);
       // A dividend on more shares than the trades add up to means earlier buys are missing. Trades take
       // a day or more to settle, so go by the most held in the week before.
@@ -221,6 +228,7 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } 
       if (today.some((t) => t.kind === "count" && t.shares > most + 0.001)) { ok = false; break; }
     }
     if (!ok || part.from) { check.push(symbol); continue; }
+    sales.push(...sold);
     const shares = held();
     if (shares <= dust) continue;
     const priced = lots.every((l) => l.price != null);
@@ -228,9 +236,10 @@ export function ownedFrom(trades: Trade[]): { owned: Owned[]; check: string[] } 
       symbol,
       shares: Number(shares.toFixed(6)),
       paid: priced ? Number((lots.reduce((s, l) => s + l.shares * l.price!, 0) / shares).toFixed(6)) : null,
+      since: lots[0].from,
     });
   }
-  return { owned, check };
+  return { owned, sales, check };
 }
 
 /** Trades as the short rows sent to the server: [date, symbol, kind, shares, price, auto]. */

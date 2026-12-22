@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { asRole, type RoleId } from "@/lib/hold";
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "user" | "admin";
@@ -10,6 +11,8 @@ export type CurrentUser = {
   email: string;
   fullName: string | null;
   role: Role;
+  /** Their answer to "I plan to hold for", or null when they have not picked one. */
+  holdFor: RoleId | null;
 };
 
 /** The signed-in user and their profile, or null. Cached for the length of one request. */
@@ -29,6 +32,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     email: data.user.email ?? "",
     fullName: profile?.full_name ?? (data.user.user_metadata?.full_name as string | undefined) ?? null,
     role: profile?.role === "admin" ? "admin" : "user",
+    holdFor: asRole(data.user.user_metadata?.hold_for),
   };
 });
 
