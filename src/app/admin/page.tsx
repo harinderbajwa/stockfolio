@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFeatureRows } from "@/lib/features";
@@ -67,6 +68,7 @@ export default async function AdminPage() {
     <main className="wrap">
       <h1 className={styles.title}>Admin</h1>
       <p className="muted">Only you, the site owner, can see this page.</p>
+      <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
       <h2 className={styles.section}>Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (
