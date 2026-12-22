@@ -7,6 +7,8 @@
 //   2  the full technical read, exactly as the engine words it
 // It only rewords results. It never changes a signal.
 
+import { N } from './settings.js';
+
 /**
  * What testing showed about downward signals (Dec 2026: 164 large US stocks, daily prices
  * 1995 to 2026). Returns after them matched other stocks on the same days, so they are
@@ -29,7 +31,7 @@ export function plainVerdict(L) {
     case 'poor-rr':
       return { tone: 'off', icon: '✕', title: 'Skip this one', text: L.plan?.rr == null
         ? 'The timing looks right, but there is no clear price to aim for.'
-        : L.plan.rr >= 2 ? `The timing looks right, but a price where it often stops is in the way${buy ? ' above' : ' below'}.`
+        : L.plan.rr >= N.minReward ? `The timing looks right, but a price where it often stops is in the way${buy ? ' above' : ' below'}.`
         : `The timing looks right, but the possible ${buy ? 'gain' : 'fall'} is too small for the risk.` };
     case 'wait-trigger':
       return { tone: 'wait', icon: '◷', title: buy ? 'Wait, it is close' : 'Wait, do not buy yet', text: buy
@@ -66,7 +68,7 @@ export function plainChecks(L) {
     { name: 'Worth the risk', ok: fired ? L.state === 'signal' : null, text: !fired ? 'Checked once the moment is right.'
       : L.state === 'signal' ? 'You could make at least twice what you would risk.'
       : L.plan?.rr == null ? 'There is no clear price to aim for.'
-        : L.plan.rr >= 2 ? 'A price where it often stops is close by, so the move may end early.' : 'The possible reward is less than twice the risk.' },
+        : L.plan.rr >= N.minReward ? 'A price where it often stops is close by, so the move may end early.' : 'The possible reward is less than twice the risk.' },
   ];
 }
 

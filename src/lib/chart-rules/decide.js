@@ -4,6 +4,7 @@
 // sell: in our test no selling rule did better than holding. Pure functions, no I/O.
 
 import { HEAVY } from './position.js';
+import { N } from './settings.js';
 
 /** How far back to look for the high a drop started from, in trading days, by holding time. */
 const LOOKBACK = { day: 5, short: 21, medium: 63, long: 126 };
@@ -69,7 +70,7 @@ export function earningsAnswer(dates, today) {
  */
 export function thinkAgainPrice(R, price) {
   const frames = [R.setup, R.bias].filter(f => f?.ok), wobble = R.setup?.ok ? R.setup.atr : price * 0.03;
-  const lows = frames.flatMap(f => [...f.pools.below.map(s => s.p), ...f.levels.filter(l => l.score >= 3).map(l => l.price)])
+  const lows = frames.flatMap(f => [...f.pools.below.map(s => s.p), ...f.levels.filter(l => l.score >= N.strongLevel).map(l => l.price)])
     .filter(p => p <= price - wobble && p >= price * 0.75);
   return lows.length ? { price: Math.max(...lows), chart: true } : { price: price * 0.9, chart: false };
 }

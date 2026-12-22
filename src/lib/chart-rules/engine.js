@@ -8,6 +8,7 @@
 // Plain JavaScript with no dependencies so it runs in the browser and in Node.
 
 import { RULES, LIBRARY_VERSION } from './library.js';
+import { N } from './settings.js';
 
 /** @typedef {{ t: string, o: number, h: number, l: number, c: number, v: number }} Bar */
 /** @typedef {{ rule: string, dir: -1 | 0 | 1, title: string, detail: string, at?: string, level?: number }} Finding */
@@ -40,7 +41,7 @@ const up = b => b.c > b.o, down = b => b.c < b.o;
  * noise. A swing is only known once the k bars after it have closed (`confirmed` index).
  * Consecutive swings of the same kind are merged so highs and lows alternate (the zigzag).
  */
-export function swings(d, k = 2) {
+export function swings(d, k = N.swingSide) {
   const raw = [];
   for (let i = k; i < d.length - k; i++) {
     let hi = true, lo = true;
@@ -90,8 +91,8 @@ export function displacementAt(d, i, dir) {
   const avg = d.slice(i - 10, i).reduce((s, b) => s + body(b), 0) / 10 || 1e-9;
   const b = d[i], rng = b.h - b.l || 1e-9;
   const isDir = dir > 0 ? up(b) : down(b);
-  const nearExtreme = dir > 0 ? (b.h - b.c) / rng <= 0.3 : (b.c - b.l) / rng <= 0.3;
-  if (!isDir || body(b) < 2 * avg || !nearExtreme) return false;
+  const nearExtreme = dir > 0 ? (b.h - b.c) / rng <= N.forceClose : (b.c - b.l) / rng <= N.forceClose;
+  if (!isDir || body(b) < N.forceBody * avg || !nearExtreme) return false;
   // follow-through: the next closed candle continues and the move is not taken back
   const n = d[i + 1];
   if (!n) return 'pending';
@@ -209,7 +210,7 @@ export function readChart(d, opts = {}) {
   /* structure breaks, CHoCH and MSS */
   const brks = structureBreaks(d, z);
   const lb = brks[brks.length - 1];
-  if (lb && n - lb.i <= 30) {
+  if (lb && n - lb.i <= N.breakRecent) {
     const kind = lb.mss ? 'Market structure shift' : lb.choch ? 'Change of character' : 'Break of structure';
     const rule = lb.mss || lb.choch ? 'choch-vs-mss' : 'break-of-structure';
     const why = lb.mss ? 'a sweep came first and the break had force' : lb.choch ? `against the prior trend, but ${!lb.swept ? 'no sweep before it' : 'without displacement'}, so it is a warning, not a shift` : 'continuing the prior structure';
@@ -219,7 +220,7 @@ export function readChart(d, opts = {}) {
   /* liquidity pools and sweeps */
   const untakenAbove = H.filter(s => s.p > c && !d.slice(s.i + 1).some(b => b.h > s.p)).sort((a, b) => a.p - b.p);
   const untakenBelow = L.filter(s => s.p < c && !d.slice(s.i + 1).some(b => b.l < s.p)).sort((a, b) => b.p - a.p);
-  const tol = A * 0.3;
+  const tol = A * N.equalLevels;
   const eq = (arr) => { for (let a = 0; a < arr.length; a++) for (let b = a + 1; b < arr.length; b++) if (Math.abs(arr[a].p - arr[b].p) <= tol) return [arr[a], arr[b]]; return null; };
   const eqH = eq(untakenAbove.slice(0, 6)), eqL = eq(untakenBelow.slice(0, 6));
   if (untakenAbove.length || untakenBelow.length) {
@@ -229,16 +230,16 @@ export function readChart(d, opts = {}) {
     add('liquidity-pools', 0, 'Nearest liquidity', `Untouched pools: ${parts.join('; ')}. A map, not a signal.`);
   }
   // sweeps in the last 10 candles: wick through a prior swing, close back
-  for (let i = n; i >= Math.max(1, n - 9); i--) {
+  for (let i = n; i > Math.max(0, n - N.sweepRecent); i--) {
     const b = d[i];
-    const hs = H.filter(s => s.confirmed < i && s.i > i - 120 && b.h > s.p && b.c < s.p && !d.slice(s.i + 1, i).some(x => x.h > s.p));
-    const ls = L.filter(s => s.confirmed < i && s.i > i - 120 && b.l < s.p && b.c > s.p && !d.slice(s.i + 1, i).some(x => x.l < s.p));
+    const hs = H.filter(s => s.confirmed < i && s.i > i - N.sweepLevelAge && b.h > s.p && b.c < s.p && !d.slice(s.i + 1, i).some(x => x.h > s.p));
+    const ls = L.filter(s => s.confirmed < i && s.i > i - N.sweepLevelAge && b.l < s.p && b.c > s.p && !d.slice(s.i + 1, i).some(x => x.l < s.p));
     if (hs.length) { const s = hs[hs.length - 1]; add('liquidity-sweep', -1, 'Buy-side swept', `On ${date(i)} price traded above the ${fmt(s.p)} high and closed back below it: a sweep, not a breakout.`, { at: date(i), level: s.p }); break; }
     if (ls.length) { const s = ls[ls.length - 1]; add('liquidity-sweep', 1, 'Sell-side swept', `On ${date(i)} price traded below the ${fmt(s.p)} low and closed back above it: a sweep, not a breakdown.`, { at: date(i), level: s.p }); break; }
   }
 
   /* displacement and the big-candle trap (last 10 candles) */
-  for (let i = n; i >= n - 9; i--) {
+  for (let i = n; i > n - N.forceRecent; i--) {
     const u = displacementAt(d, i, 1), dn = displacementAt(d, i, -1);
     if (u === true || dn === true) { add('displacement', u === true ? 1 : -1, `Displacement ${u === true ? 'up' : 'down'}`, `${date(i)}: bodies over twice the recent average, closing near the ${u === true ? 'high' : 'low'}, with follow-through.`, { at: date(i) }); break; }
     if (u === 'pending' || dn === 'pending') { add('displacement', 0, 'Strong candle, follow-through not yet known', `The latest candle passes size and close tests; the next candle decides.`, { at: date(i) }); break; }
@@ -247,11 +248,11 @@ export function readChart(d, opts = {}) {
     const avg = d.slice(n - 14, n - 4).reduce((s, b) => s + body(b), 0) / 10 || 1e-9;
     for (let i = n - 1; i >= n - 4; i--) {
       const b = d[i], rng = b.h - b.l || 1e-9;
-      if (body(b) < 2.5 * avg) continue;
+      if (body(b) < N.trapBody * avg) continue;
       const wickAgainst = up(b) ? (b.h - b.c) / rng : (b.c - b.l) / rng;
       const next = d[i + 1], retrace = up(b) ? (b.c - next.c) / body(b) : (next.c - b.c) / body(b);
-      if (wickAgainst > 0.35 || retrace > 0.5) {
-        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was the biggest candle in two weeks but ${wickAgainst > 0.35 ? 'closed far from its extreme' : 'the next candle went straight back into it'}. Not one to chase.`, { at: date(i) });
+      if (wickAgainst > N.trapWick || retrace > N.trapBack) {
+        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was the biggest candle in two weeks but ${wickAgainst > N.trapWick ? 'closed far from its extreme' : 'the next candle went straight back into it'}. Not one to chase.`, { at: date(i) });
         break;
       }
     }
@@ -261,11 +262,11 @@ export function readChart(d, opts = {}) {
   const rsi = rsiArr(d.map(b => b.c));
   const volAt = i => { const s = d.slice(Math.max(0, i - 4), i + 1); return s.reduce((x, b) => x + b.v, 0) / s.length; };
   const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
-  if (h1 && h2 && h2.p > h1.p && n - h2.i <= 40) {
-    if (d[h2.i].v && volAt(h2.i) < 0.8 * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`);
-    if (rsi[h2.i] != null && rsi[h1.i] != null && rsi[h2.i] < rsi[h1.i] - 3) add('momentum-divergence', -1, 'Bearish divergence', `Price made a higher high at ${fmt(h2.p)} but RSI made a lower high (${rsi[h2.i].toFixed(0)} vs ${rsi[h1.i].toFixed(0)}). Acts only after a close below the last higher low${l2 ? ` (${fmt(l2.p)})` : ''}.`);
+  if (h1 && h2 && h2.p > h1.p && n - h2.i <= Math.max(N.fadeRecent, N.divergenceRecent)) {
+    if (n - h2.i <= N.fadeRecent && d[h2.i].v && volAt(h2.i) < N.fadeVolume * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`);
+    if (n - h2.i <= N.divergenceRecent && rsi[h2.i] != null && rsi[h1.i] != null && rsi[h2.i] < rsi[h1.i] - N.divergencePoints) add('momentum-divergence', -1, 'Bearish divergence', `Price made a higher high at ${fmt(h2.p)} but RSI made a lower high (${rsi[h2.i].toFixed(0)} vs ${rsi[h1.i].toFixed(0)}). Acts only after a close below the last higher low${l2 ? ` (${fmt(l2.p)})` : ''}.`);
   }
-  if (l1 && l2 && l2.p < l1.p && n - l2.i <= 40 && rsi[l2.i] != null && rsi[l1.i] != null && rsi[l2.i] > rsi[l1.i] + 3)
+  if (l1 && l2 && l2.p < l1.p && n - l2.i <= N.divergenceRecent && rsi[l2.i] != null && rsi[l1.i] != null && rsi[l2.i] > rsi[l1.i] + N.divergencePoints)
     add('momentum-divergence', 1, 'Bullish divergence', `Price made a lower low at ${fmt(l2.p)} but RSI made a higher low (${rsi[l2.i].toFixed(0)} vs ${rsi[l1.i].toFixed(0)}). Acts only after a close above the last lower high${h2 ? ` (${fmt(h2.p)})` : ''}.`);
 
   /* candle delta proxy on the latest candle */
@@ -274,7 +275,7 @@ export function readChart(d, opts = {}) {
     const avgV = d.slice(n - 20, n).reduce((s, b) => s + b.v, 0) / 20;
     if (last.v && up(last) && body(last) > 1.5 * (d.slice(n - 10, n).reduce((s, b) => s + body(b), 0) / 10) && clv(last) < 0.2)
       add('candle-delta', -1, 'Green candle, weak close', 'The latest candle is green and large but closed in the lower part of its range: the daily stand-in for selling inside the candle.');
-    else if (last.v && up(last) && clv(last) > 0.6 && last.v > 1.3 * avgV)
+    else if (last.v && up(last) && clv(last) > 0.6 && last.v > N.strongVolume * avgV)
       add('candle-delta', 1, 'Green candle backed by volume', 'Closed near its high on volume about ' + Math.round(last.v / avgV * 100 - 100) + '% above the 20-day average.');
   }
 
@@ -283,7 +284,7 @@ export function readChart(d, opts = {}) {
   for (const br of brks.slice(-4)) {
     if (!br.leg) continue;
     // order block: last opposite candle(s) at the start of the leg that broke structure
-    const ob = lastOpposite(d, br.leg.i, br.dir, 2 * (atr[br.leg.i] || A));
+    const ob = lastOpposite(d, br.leg.i, br.dir, N.zoneSize * (atr[br.leg.i] || A));
     if (ob) {
       const st = zoneStatus(d, ob, br.dir, br.i + 1);
       zones.push({ kind: 'order-block', dir: br.dir, ...ob, ...st, formed: br.i });
@@ -293,14 +294,14 @@ export function readChart(d, opts = {}) {
       const low = br.from, highs = H.filter(s => s.i < br.i);
       const hAfter = highs.filter(s => s.i > low.i).pop(), hBefore = highs.filter(s => s.i < low.i).pop();
       if (hAfter && hBefore) {
-        const blk = lastOpposite(d, low.i, 1, 2 * (atr[low.i] || A));
+        const blk = lastOpposite(d, low.i, 1, N.zoneSize * (atr[low.i] || A));
         if (blk) zones.push({ kind: hAfter.p > hBefore.p ? 'breaker-block' : 'mitigation-block', dir: -1, ...blk, ...zoneStatus(d, blk, -1, br.i + 1), formed: br.i });
       }
     } else {
       const hi = br.from, lows = L.filter(s => s.i < br.i);
       const lAfter = lows.filter(s => s.i > hi.i).pop(), lBefore = lows.filter(s => s.i < hi.i).pop();
       if (lAfter && lBefore) {
-        const blk = lastOpposite(d, hi.i, -1, 2 * (atr[hi.i] || A));
+        const blk = lastOpposite(d, hi.i, -1, N.zoneSize * (atr[hi.i] || A));
         if (blk) zones.push({ kind: lAfter.p < lBefore.p ? 'breaker-block' : 'mitigation-block', dir: 1, ...blk, ...zoneStatus(d, blk, 1, br.i + 1), formed: br.i });
       }
     }
@@ -323,15 +324,15 @@ export function readChart(d, opts = {}) {
 
   /* fair value gaps in the last 30 candles that are still open */
   const gaps = [];
-  for (let i = Math.max(2, n - 30); i <= n; i++) {
+  for (let i = Math.max(2, n - N.healthGapRecent); i <= n; i++) {
     if (d[i - 2].h < d[i].l) { const g = { dir: 1, lo: d[i - 2].h, hi: d[i].l, i }; if (!d.slice(i + 1).some(b => b.l <= g.lo)) gaps.push(g); }
     if (d[i - 2].l > d[i].h) { const g = { dir: -1, lo: d[i].h, hi: d[i - 2].l, i }; if (!d.slice(i + 1).some(b => b.h >= g.hi)) gaps.push(g); }
   }
   const gap = gaps.sort((a, b) => Math.abs(a.hi - c) - Math.abs(b.hi - c))[0];
-  if (gap && (gap.hi - gap.lo) > A * 0.2) add('fair-value-gap', 0, `Open ${gap.dir > 0 ? 'bullish' : 'bearish'} gap ${fmt(gap.lo)} to ${fmt(gap.hi)}`, `Left on ${date(gap.i - 1)}. Price often returns into gaps; a close through its far side fails it.`);
+  if (gap && (gap.hi - gap.lo) > A * N.healthGapMin) add('fair-value-gap', 0, `Open ${gap.dir > 0 ? 'bullish' : 'bearish'} gap ${fmt(gap.lo)} to ${fmt(gap.hi)}`, `Left on ${date(gap.i - 1)}. Price often returns into gaps; a close through its far side fails it.`);
 
   /* retest of the latest break (rules retest and breakout-is-a-question) */
-  if (lb && n - lb.i <= 30) {
+  if (lb && n - lb.i <= N.breakRecent) {
     const after = d.slice(lb.i + 1);
     const touched = after.some(b => lb.dir > 0 ? b.l <= lb.level + A * 0.25 : b.h >= lb.level - A * 0.25);
     const closesBack = after.filter(b => lb.dir > 0 ? b.c < lb.level : b.c > lb.level).length;
@@ -355,13 +356,13 @@ export function readChart(d, opts = {}) {
   }
 
   /* double top / double bottom */
-  if (h1 && h2 && Math.abs(h2.p - h1.p) / h1.p < 0.015 && h2.i - h1.i >= 5 && n - h2.i <= 60) {
+  if (h1 && h2 && Math.abs(h2.p - h1.p) / h1.p < N.twinDistance && h2.i - h1.i >= N.twinGap && n - h2.i <= N.twinRecent) {
     const neck = Math.min(...d.slice(h1.i, h2.i + 1).map(b => b.l));
     const broke = d.slice(h2.i + 1).findIndex(b => b.c < neck);
     add('double-top', broke >= 0 && c < neck ? -1 : 0, broke >= 0 ? (c < neck ? 'Double top confirmed' : 'Double top neckline reclaimed') : 'Possible double top',
       `Highs ${fmt(h1.p)} and ${fmt(h2.p)}, neckline ${fmt(neck)}. ${broke >= 0 ? (c < neck ? 'Closed below the neckline; the entry is a failed retest from underneath.' : 'Closed back above the neckline: the idea is invalid.') : 'Do not buy the second top; nothing is confirmed until a close below the neckline.'}`, { level: neck });
   }
-  if (l1 && l2 && Math.abs(l2.p - l1.p) / l1.p < 0.015 && l2.i - l1.i >= 5 && n - l2.i <= 60) {
+  if (l1 && l2 && Math.abs(l2.p - l1.p) / l1.p < N.twinDistance && l2.i - l1.i >= N.twinGap && n - l2.i <= N.twinRecent) {
     const neck = Math.max(...d.slice(l1.i, l2.i + 1).map(b => b.h));
     const broke = d.slice(l2.i + 1).findIndex(b => b.c > neck);
     add('double-bottom', broke >= 0 && c > neck ? 1 : 0, broke >= 0 ? (c > neck ? 'Double bottom completed' : 'Double bottom neckline lost') : 'Possible double bottom',
@@ -369,7 +370,7 @@ export function readChart(d, opts = {}) {
   }
 
   /* top-down: weekly frame */
-  const wk = toWeekly(d), wz = swings(wk, 1), wTrend = trendOf(wz);
+  const wk = toWeekly(d), wz = swings(wk, N.swingSideShort), wTrend = trendOf(wz);
   const wDir = wTrend === 'up' ? 1 : wTrend === 'down' ? -1 : 0, dDir = effTrend === 'up' ? 1 : effTrend === 'down' ? -1 : 0;
   const tw = { up: 'uptrend', down: 'downtrend', range: 'range' };
   add('top-down', wDir, `Weekly: ${tw[wTrend]}`,
@@ -379,21 +380,21 @@ export function readChart(d, opts = {}) {
       : 'The weekly chart is ranging; it gives no direction.');
 
   /* news-sized candle */
-  if (n > 1 && (last.h - last.l > 2.5 * (atr[n - 1] || A) || Math.abs(last.o - d[n - 1].c) > 1.5 * (atr[n - 1] || A)))
+  if (n > 1 && (last.h - last.l > N.newsRange * (atr[n - 1] || A) || Math.abs(last.o - d[n - 1].c) > N.newsGap * (atr[n - 1] || A)))
     add('news-candle', 0, 'News-sized candle', 'The latest candle is several times the usual range or gapped hard. Wait for the dust to settle and structure to form.');
 
   /* market regime from the index */
-  if (opts.market && opts.market.length > 200) {
-    const m = opts.market, mc = m[m.length - 1].c, m200 = smaArr(m.map(b => b.c), 200)[m.length - 1];
+  if (opts.market && opts.market.length > N.marketAverage) {
+    const m = opts.market, mc = m[m.length - 1].c, m200 = smaArr(m.map(b => b.c), N.marketAverage)[m.length - 1];
     const mhi = Math.max(...m.slice(-252).map(b => b.h)), dd = mc / mhi - 1;
     const name = opts.marketName || 'The market';
-    if (mc < m200 || dd < -0.1) add('regime-sizing', -1, 'Defensive market', `${name} is ${mc < m200 ? 'below its 200-day average' : ''}${mc < m200 && dd < -0.1 ? ' and ' : ''}${dd < -0.1 ? `${Math.round(-dd * 100)}% off its high` : ''}. Size down and ramp up slowly; the broad market matters more than this chart.`);
-    else add('regime-sizing', 1, 'Supportive market', `${name} is above its 200-day average and within ${Math.round(-dd * 100)}% of its high. Single-stock technicals carry their normal weight.`);
+    if (mc < m200 || dd < -N.marketDrop) add('regime-sizing', -1, 'Defensive market', `${name} is ${mc < m200 ? `below its ${N.marketAverage}-day average` : ''}${mc < m200 && dd < -N.marketDrop ? ' and ' : ''}${dd < -N.marketDrop ? `${Math.round(-dd * 100)}% off its high` : ''}. Size down and ramp up slowly; the broad market matters more than this chart.`);
+    else add('regime-sizing', 1, 'Supportive market', `${name} is above its ${N.marketAverage}-day average and within ${Math.round(-dd * 100)}% of its high. Single-stock technicals carry their normal weight.`);
   }
 
   /* plan: invalidation, targets, reward to risk */
   const score = F.reduce((s, f) => s + f.dir * (W[f.rule] || 1), 0);
-  const bias = score >= 3 ? 1 : score <= -3 ? -1 : 0;
+  const bias = score >= N.healthScore ? 1 : score <= -N.healthScore ? -1 : 0;
   let plan = null;
   if (bias) {
     const zoneLv = live.filter(zn => zn.dir === bias).map(zn => bias > 0 ? zn.lo : zn.hi).filter(p => bias > 0 ? p < c : p > c);
@@ -405,8 +406,8 @@ export function readChart(d, opts = {}) {
       const risk = Math.abs(c - inval), rr = targets[0] != null ? Math.abs(targets[0] - c) / (risk || 1e-9) : null;
       plan = { side: bias, invalidation: inval, targets, rr };
       add('invalidation-first', 0, 'Invalidation', `This read is wrong on a daily close ${bias > 0 ? 'below' : 'above'} ${fmt(inval)} (${(risk / c * 100).toFixed(1)}% away).`, { level: inval });
-      if (rr != null) add('reward-to-risk', 0, rr >= 2 ? `Reward to risk ${rr.toFixed(1)} to 1` : `Reward to risk only ${rr.toFixed(1)} to 1`,
-        `Next pool ${fmt(targets[0])}${targets[1] != null ? `, then ${fmt(targets[1])}` : ''}. ${rr >= 2 ? 'Meets the two-to-one rule.' : 'Below two to one: wait for a better location.'}`);
+      if (rr != null) add('reward-to-risk', 0, rr >= N.minReward ? `Reward to risk ${rr.toFixed(1)} to 1` : `Reward to risk only ${rr.toFixed(1)} to 1`,
+        `Next pool ${fmt(targets[0])}${targets[1] != null ? `, then ${fmt(targets[1])}` : ''}. ${rr >= N.minReward ? 'Meets the two-to-one rule.' : 'Below two to one: wait for a better location.'}`);
       else add('reward-to-risk', 0, 'No clear target', `No untouched pool ${bias > 0 ? 'above' : 'below'} price in the loaded history (${bias > 0 ? 'at highs' : 'at lows'}).`);
     }
   }

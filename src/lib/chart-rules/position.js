@@ -7,6 +7,7 @@
 // emails both use it, so they always agree. It never changes a signal.
 
 import { plainVerdict, WARNING_CAVEAT } from './plain.js';
+import { N } from './settings.js';
 
 /**
  * What a member told us about one stock. Only `owns` is required.
@@ -61,11 +62,11 @@ export function exitLevel(B) {
 const CHECK_WHY = 'Check whether your reasons for owning it still hold, and how much you could accept losing.';
 
 /** An exit price further away than this gets a word of caution. */
-const FAR_EXIT = 0.2;
+const FAR_EXIT = N.farExit;
 
 /** Strong price above that is within one typical main-view move, or null. */
 function ceilingNear(R, price) {
-  const above = [...R.bias.levels.filter(l => l.score >= 3).map(l => l.price), ...R.bias.pools.above.slice(0, 1).map(s => s.p)].filter(p => p > price);
+  const above = [...R.bias.levels.filter(l => l.score >= N.strongLevel).map(l => l.price), ...R.bias.pools.above.slice(0, 1).map(s => s.p)].filter(p => p > price);
   const next = above.length ? Math.min(...above) : null;
   return next != null && next - price <= R.setup.atr ? next : null;
 }
@@ -171,7 +172,7 @@ export function budgetAdvice(L, A, pos, fmt) {
 }
 
 /** Above this share of someone's stocks, one company gets a word of caution. */
-export const HEAVY = 0.25;
+export const HEAVY = N.heavy;
 
 /**
  * How much of someone's money sits in one stock, counting only what they entered.

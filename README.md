@@ -18,10 +18,13 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
+| `/admin/rules` | the owner only | Every signal rule in the order it is used, with its numbers, source videos and how much it matters per holding time; mark rules as reviewed and leave notes |
 
 **The first account created becomes the owner**, and is the only account that can open `/admin`. Everyone after that is a member. The database allows exactly one owner, so nobody can be promoted.
 
 Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`): new sign-ups (off = invite-only), compare tickers, CSV import, price lines. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
+
+**Signal rules** (`/admin/rules`) is read-only for the rules themselves. It is put together from the files the signals are made from, all in `src/lib/chart-rules/`: `library.js` (technical text, videos, points), `settings.js` (every number the rules use), `catalog.js` (grouping, order, everyday wording, holding times) and `impact.js` (how often each rule matters, measured on past prices; measure again after changing a rule). A new rule needs a place in `catalog.js`; until then it shows under "Not sorted yet". Reviews and notes are kept in `public.rule_reviews`: run `supabase/migrations/20261222230000_rule_reviews.sql` to switch them on. When a reviewed rule or one of its numbers changes, the page says so.
 
 Access rules live in three places, so a mistake in one doesn't open the door:
 
