@@ -12,6 +12,7 @@ import type { RoleId } from "@/lib/hold";
 import { watchQuotes } from "@/lib/live-quotes";
 import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
+import { RoughRide } from "./rough-ride";
 import styles from "./portfolio.module.css";
 
 // Everything the member owns on one page: the summary, what needs a look, and each stock
@@ -138,6 +139,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
           </section>
 
           <Look lines={lines} signal={signal} />
+          <RoughRide lines={lines} worth={totals.worth} />
           {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
           <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />
           {past.sold.length > 0 && <Sold sold={past.sold} />}
