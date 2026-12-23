@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { roleById } from "@/lib/chart-rules/ladder";
-import { alertByToken, planByToken, priceAlertByToken } from "@/lib/alerts/unsubscribe";
+import { alertByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
 import { confirmUnsubscribe } from "./actions";
 
 export const metadata: Metadata = { title: "Stop alerts" };
@@ -35,6 +35,27 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
         <form action={confirmUnsubscribe}>
           <input type="hidden" name="t" value={token} />
           <button type="submit">Stop this plan</button>
+        </form>
+      </main>
+    );
+  }
+  const weekly = alert ? null : await weeklyByToken(token);
+  if (weekly && (!weekly.enabled || done === "1")) {
+    return (
+      <main className="narrow">
+        <h1>Weekly email stopped</h1>
+        <p>You will not get it anymore. You can turn it back on from <Link href="/account#weekly">your account</Link>.</p>
+      </main>
+    );
+  }
+  if (weekly) {
+    return (
+      <main className="narrow">
+        <h1>Stop the weekly email?</h1>
+        <p>We will no longer email you on Saturdays about the stocks you own. Your other alerts stay on.</p>
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="t" value={token} />
+          <button type="submit">Stop the weekly email</button>
         </form>
       </main>
     );
