@@ -250,4 +250,4 @@ def download_pages(store, as_of, only=None):
     tickers = common_tickers(store.listed())
     chosen = [c for c, (ticker, _, _) in tickers.items() if not only or ticker in only]
     with ThreadPoolExecutor(8) as pool:
-        return sum(bool(found) for _, found, _ in pool.map(lambda c: _one((c, as_of, None), store), chosen))
+        return sum(pool.map(lambda c: bool(_one((c, as_of, None), store)[1]), chosen))

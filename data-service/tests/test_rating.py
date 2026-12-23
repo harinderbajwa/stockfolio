@@ -6,6 +6,8 @@ from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank
 from rating.past import large_enough
 from rating.scoring import Company, factor_scores, industry, letters, places, rank, rate, score, status
 
+from rating.update import changes, problems, report, worth_reading
+
 
 def company(id, kind="standard", sic=3674, assets=None, value=None, **changed):
     names = {n for f in RATIOS.get(kind, {}).values() for n in f}
@@ -122,6 +124,46 @@ class WebsiteFile(unittest.TestCase):
         self.assertEqual([c.get("letter") for c in found["companies"].values()], ["B", None, None])
         self.assertEqual(found["symbols"], {"AB": "1", "AB-A": "1", "CD": "2", "EF": "3"})
         self.assertEqual(found["companies"]["1"]["warnings"], ["LETTER_FRAGILE"])
+
+
+class Update(unittest.TestCase):
+    def file(self, letters, filed="2026-11-03", **other):
+        made = {k: {"kind": "standard", "filed": filed, "letter": l, "factors": [50, 50, 50, 50, "EDCBA".index(l) * 25]} for k, l in letters.items()}
+        return {"as_of": "2026-12-22", "factors": list(FACTORS), "symbols": {f"T{k}": k for k in [*letters, *other]}, "companies": {**made, **other}}
+
+    def test_quiet_update_is_used(self):
+        old, new = self.file({"1": "A", "2": "C", "3": "C"}), self.file({"1": "B", "2": "C", "3": "C"}, "2027-02-10")
+        found = changes(old, new)
+        self.assertEqual(problems(found, 1.0, {"read": 3}), [])
+        self.assertEqual((found["steps"], found["same_report"]), ({"1": -1}, set()))
+
+    def test_odd_updates_are_stopped(self):
+        old = self.file({str(i): "C" for i in range(100)})
+        jumped = changes(old, self.file({str(i): "A" if i < 3 else "C" for i in range(100)}))
+        self.assertEqual(problems(jumped, 1.0, {"read": 100}), ["3 letters moved by two or more without a new report."])
+        fewer = changes(old, self.file({str(i): "C" for i in range(90)}))
+        self.assertEqual(len(problems(fewer, 0.9, {"read": 90, "failed": 10})), 4)
+
+    def test_report_names_the_companies(self):
+        old = self.file({"1": "A", "2": "C", "3": "C"})
+        new = self.file({"1": "C", "2": "C", "4": "B"}, "2027-02-10", **{"3": {"kind": "standard", "missing": ["Growth"]}})
+        text = report(old, new, changes(old, new), [])
+        self.assertIn("| T1 | A to C | quality -50 places | 2027-02-10 |", text)
+        self.assertIn("T3 (missing growth)", text)
+        self.assertIn("New letters (1): T4 B", text)
+
+    def test_which_companies_are_read(self):
+        def facts(assets, shares, end="2025-12-31"):  # the bulk file may be behind
+            row = lambda value: {"units": {"x": [{"form": "10-Q", "end": end, "filed": "2026-11-03", "val": value}]}}
+            return {"us-gaap": {"Assets": row(assets)}, "dei": {"EntityCommonStockSharesOutstanding": row(shares)}}
+        day, last = "2026-12-22", "2026-09-30"
+        self.assertTrue(worth_reading(facts(5e8, 1e8), last, 10, day))
+        self.assertFalse(worth_reading(facts(5e8, 1e7), last, 10, day))
+        self.assertTrue(worth_reading(facts(2e9, 1e7), last, 10, day))
+        self.assertTrue(worth_reading(facts(5e8, 1e7), last, None, day))
+        self.assertFalse(worth_reading(facts(2e9, 1e8), "2026-03-31", 10, day))
+        self.assertFalse(worth_reading(facts(2e9, 1e8), None, 10, day))
+        self.assertFalse(worth_reading({}, last, 10, day))
 
 
 if __name__ == "__main__":
