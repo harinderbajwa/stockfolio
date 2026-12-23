@@ -7,7 +7,7 @@ import * as LC from 'lightweight-charts';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
-import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
+import { adviseFor, belowAdvice, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
@@ -592,7 +592,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const away = v => pct(v / p.entry - 1);
     const prices = () => '<dl class="prices">' + row(L.state === 'signal' ? (buy ? 'Buy around' : 'Price now') : 'Price now', f(p.entry))
       + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim') : '')
-      + row(buy ? 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
+      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
 
     // level 0: the answer
     const X = explainSignal(V.title);
@@ -617,6 +617,8 @@ export function mountChart(root, features = {}, hold = {}) {
       if (checks.length) h += `<ul class="checks">${checks.map(c => `<li class="${state(c.ok)}"><span class="mk" aria-hidden="true">${mark(c.ok)}</span><span><b>${c.name}</b><span class="sr-only"> (${c.ok ? 'passed' : c.ok === false ? 'not passed' : 'not checked yet'})</span><br>${esc(c.text)}</span></li>`).join('')}</ul>`;
       if (showPlan && (owns || L.state !== 'signal')) h += `<h3>${owns && buy ? 'If you buy more' : L.state === 'poor-rr' || L.state === 'signal' ? 'The prices behind this' : 'If it goes ahead'}</h3>` + prices();
       if (showPlan && p.rr != null) h += `<p class="d">For every $1 at risk, the possible gain is about $${p.rr.toFixed(2)}.</p>`;
+      const fall = belowAdvice(L, A, pos, { plan: showPlan, help: !imported[S.sym], heavy: !!W?.heavy });
+      if (fall.steps.length) h += `<h3>If the price falls</h3><ul class="falls">${fall.steps.map(s => `<li><span>Below <b>${esc(f(s.price))}</b></span><strong>${esc(s.title)}</strong><p>${esc(s.text)}</p></li>`).join('')}</ul><p class="d">${esc(fall.test)} A sudden drop can go straight past these prices.</p>`;
       h += `<h3>Three views of the price</h3><ul class="views">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]];
         return `<li><span>${VIEW_NAMES[k]} <small>${esc(TIMEFRAMES[role[k]].label.toLowerCase())}</small></span><span class="${x?.ok ? { up: 'pos', down: 'neg', range: 'd' }[x.trend] : 'd'}">${x?.ok ? { up: '▲ ', down: '▼ ', range: '' }[x.trend] + TREND_WORDS[x.trend] : 'not enough data'}</span></li>`; }).join('')}</ul>`;
       if (sg?.best) { const b = sg.best.role;
