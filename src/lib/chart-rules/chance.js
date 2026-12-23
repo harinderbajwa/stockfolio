@@ -28,6 +28,14 @@ const CLOSE_GAP = 0.5826;
  * Grouped by the chance we gave, what happened was within `within` points in nearly every group.
  */
 export const CHANCE_TEST = { cases: 164000, stocks: 482, within: 5 };
+/** The same test for an owner's prices, "Could rise to" and "Price to watch", on the same stocks. */
+export const OWNER_TEST = { cases: 101000, within: 5 };
+
+/**
+ * With only a price to watch, the distance alone said too often that a stock would fall that far within
+ * months (by up to 13 points). This pulls the chance back. Set on 165 stocks up to 2011, then checked on 317 others.
+ */
+const WATCH_ONLY = { shift: -0.25, slope: 0.81 };
 
 /** The chance that a standard normal draw is above x (Numerical Recipes erfc, good to 1e-7). */
 function above(x) {
@@ -54,15 +62,17 @@ function first(a, b, days, drift) {
 }
 
 /**
- * @param {{ price: number, aim: number | null | undefined, stop: number, daily: { c: number }[] | null | undefined, role: string }} x
- *   aim: counts as soon as the price touches it. stop: counts when a candle closes past it. daily: closed daily candles, oldest first
+ * @param {{ price: number, aim: number | null | undefined, stop: number, side: number, daily: { c: number }[] | null | undefined, role: string, owner?: boolean }} x
+ *   aim: counts as soon as the price touches it. stop: counts when a candle closes past it. side: above 0 when the aim is above the price and the stop below.
+ *   daily: closed daily candles, oldest first. owner: these are an owner's prices, not a plan to buy
  * @returns {{ aim: number | null, stop: number, neither: number } | null} chances from 0 to 1 that add up
  *   to 1; null with less than a year of prices, or when the price has already passed one of the two
  */
-export function priceChances({ price, aim, stop, daily, role }) {
+export function priceChances({ price, aim, stop, side, daily, role, owner = false }) {
   const look = AHEAD[role];
-  if (!look || !daily || daily.length <= YEAR || !(price > 0) || !(stop > 0) || stop === price) return null;
-  const up = stop < price;
+  if (!look || !daily || daily.length <= YEAR || !(price > 0) || !(stop > 0) || !side) return null;
+  const up = side > 0;
+  if (up ? stop >= price : stop <= price) return null;
   if (aim != null && !(up ? aim > price : aim < price && aim > 0)) return null;
   const moves = daily.slice(-YEAR - 1).map((b, i, a) => i ? Math.log(b.c / a[i - 1].c) : 0).slice(1);
   const s = spread(moves);
@@ -71,7 +81,9 @@ export function priceChances({ price, aim, stop, daily, role }) {
   // without a price to aim for, put it out of reach
   const a = aim == null ? 20 * Math.sqrt(look.days) : Math.abs(Math.log(aim / price)) / s;
   const b = Math.abs(Math.log(stop / price)) / s + CLOSE_GAP / Math.sqrt(look.candles);
-  const hit = aim == null ? 0 : first(a, b, look.days, drift), out = Math.min(1 - hit, first(b, a, look.days, -drift));
+  const hit = aim == null ? 0 : first(a, b, look.days, drift);
+  let out = Math.min(1 - hit, first(b, a, look.days, -drift));
+  if (owner && aim == null && look.days > 100 && out > 0 && out < 1) out = 1 / (1 + Math.exp(-WATCH_ONLY.shift - WATCH_ONLY.slope * Math.log(out / (1 - out))));
   return { aim: aim == null ? null : hit, stop: out, neither: Math.max(0, 1 - hit - out) };
 }
 
