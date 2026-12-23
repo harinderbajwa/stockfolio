@@ -117,6 +117,38 @@ export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
   return out;
 }
 
+export type Closes = {
+  /** every trading day up to the last close, oldest first */ days: string[];
+  /** day to closing price; a day without a price is left out */ closes: Map<string, number>;
+  /** the market is open now */ open: boolean;
+  /** when the next session after the last close opens at the earliest, in ms */ nextOpen: number;
+};
+
+/** Five years of daily closes for up to 20 symbols in one request. */
+export async function fetchCloses(symbols: string[]): Promise<Map<string, Closes>> {
+  const body = await getJson(`${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=5y&interval=1d`);
+  if (!Array.isArray(body?.spark?.result)) throw new Error("no closes");
+  const out = new Map<string, Closes>(), now = Date.now() / 1000;
+  for (const r of body.spark.result) {
+    const res = r?.response?.[0], m = res?.meta, hours = m?.currentTradingPeriod?.regular, close: (number | null)[] = res?.indicators?.quote?.[0]?.close ?? [];
+    if (!hours) continue;
+    const open = now >= hours.start && now < hours.end, offset = m.gmtoffset ?? -5 * 3600;
+    const days: string[] = [], closes = new Map<string, number>();
+    (res.timestamp ?? []).forEach((ts: number, i: number, all: number[]) => {
+      const last = i === all.length - 1;
+      if (last && open && ts >= hours.start) return; // today's candle is still forming
+      const day = new Date((ts + offset) * 1000).toISOString().slice(0, 10);
+      if (days.at(-1) === day) return;
+      days.push(day);
+      // For some hours after the close Yahoo has the day without its price, which is then in the summary.
+      const c = close[i] ?? (last && m.regularMarketTime >= ts ? m.regularMarketPrice : null);
+      if (typeof c === "number" && c > 0) closes.set(day, c);
+    });
+    if (days.length) out.set(r.symbol, { days, closes, open, nextOpen: (hours.start > now ? hours.start : hours.start + 86_400) * 1000 });
+  }
+  return out;
+}
+
 export type Match = { s: string; n: string; x: string };
 
 /** Ticker or company-name search, limited to US stocks and ETFs. */
