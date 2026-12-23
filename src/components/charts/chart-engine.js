@@ -18,6 +18,7 @@ import { mountHoldings } from './holdings';
 import { mountDecide } from './decide';
 import { mountParts } from './parts';
 import { mountRisk } from './risk';
+import { mountCompany } from './company';
 import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 
@@ -74,7 +75,7 @@ export function mountChart(root, features = {}, hold = {}) {
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
   const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup' }, store.get('ui', {}));
   // How deep each card is opened: 0 the answer, 1 the reasons in plain words, 2 the technical detail.
-  const DEPTH_CARDS = ['signal', 'health', 'facts'];
+  const DEPTH_CARDS = ['signal', 'health', 'facts', 'company'];
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
@@ -187,6 +188,11 @@ export function mountChart(root, features = {}, hold = {}) {
     box.querySelector('button[data-depth]')?.focus({ preventScroll: true });
   });
 
+  const company = mountCompany({ first: $('company-first').closest('.sec'), below: $('company').closest('.sec'), line: $('company-line') }, {
+    esc, on, depth: () => S.depth.company, setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
+  });
+  cleanups.push(() => company.dispose());
+
   /* ---------- controls ---------- */
   const paintPresets = () => { $('presets').innerHTML = PRESETS.map(([n, ids], i) => `<button type="button" data-preset="${i}" aria-pressed="${showing() === ids.join()}">${n}</button>`).join(''); };
   function buildControls() {
@@ -197,6 +203,7 @@ export function mountChart(root, features = {}, hold = {}) {
     alerts.setCurrent(S.sym, S.role, !imported[S.sym]);
     holdings.setCurrent(S.sym, !imported[S.sym]);
     trades.setCurrent(S.sym, !imported[S.sym]);
+    companyRead();
     alerts.setPosition(holdings.get(S.sym));
     hold.onView?.(S.role);
     const role = roleById[S.role];
@@ -398,7 +405,7 @@ export function mountChart(root, features = {}, hold = {}) {
   const quotes = {};
   const live = watchQuotes(() => index.length && !imported[S.sym] ? [S.sym] : [], got => {
     const q = got[S.sym]; if (!q) return;
-    quotes[S.sym] = q; paintLive(); ladderPaint(); decideNow(); keepCandles(q); riskRead(S.sym);
+    quotes[S.sym] = q; paintLive(); ladderPaint(); decideNow(); keepCandles(q); riskRead(S.sym); companyRead();
   });
   cleanups.push(() => live.stop());
   let lastClose = null, liveLine = null;
@@ -706,6 +713,11 @@ export function mountChart(root, features = {}, hold = {}) {
       planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
+  }
+  /** The company rating. Imported prices and crypto have no company behind them. */
+  function companyRead() {
+    const s = S.sym, q = quotes[s];
+    company.show(imported[s] || s.endsWith('-USD') ? null : { sym: s, role: S.role, fund: q ? q.fund : null });
   }
   /** The "How bumpy is it?" and "Coming up" cards. They were tested on US stocks only, so not for imported prices or crypto. */
   async function riskRead(sym) {

@@ -1,6 +1,6 @@
 # Company data service and rating
 
-`filings` reads company figures from SEC filings and shows, for every number, which filing it came from. `rating` turns them into letters from A to E and is described in [rating/README.md](rating/README.md). The website uses neither yet.
+`filings` reads company figures from SEC filings and shows, for every number, which filing it came from. `rating` turns them into letters from A to E and is described in [rating/README.md](rating/README.md). The Charts page shows the letters.
 
 It needs Python 3.11 or newer and nothing else.
 
@@ -56,7 +56,9 @@ To trace a ratio: its `uses` names the figures, `figure_facts` lists the filed a
 
 ## How it was checked
 
-Claude read the printed statements without seeing the result, then compared. The run covered 2,544 companies as of 2026-12-22.
+Claude read the printed statements without seeing the result, then compared. The run covered 2,544 companies as of 2026-12-22. The list behind it lacked about 275 listed companies, among them McDonald's and most large utilities, because joint filers had been left out. They were added on 2026-12-23, and the figures behind the 47 new letters of normal companies were looked up again in the filed reports.
+
+Known limit: sales is the largest amount filed as revenue, so that a part is never taken for the whole. For about 16 of 1,500 companies, more than half of them utilities and energy producers, that is higher than another total they filed (PPL 1.4%, Talen 29%), for example before rate adjustments or hedges. Not every case was read.
 
 | Check | Right |
 | --- | --- |

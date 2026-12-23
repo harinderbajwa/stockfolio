@@ -61,6 +61,9 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
         </div>
         <section className="wl" data-el="wl" aria-label="Your watchlists"><p className="empty">Loading your watchlists…</p></section>
 
+        {/* The company comes first for someone who holds for six months or more, and below the signal otherwise. */}
+        <section className="sec company first" data-part="Company rating" hidden><h2>Company rating</h2><div data-el="company-first" /></section>
+
         {/* The signal and the chart side by side. The chart is as tall as the signal, up to the height of the
             window, and stays in view while a longer signal is read. Everything else follows at full width. */}
         <div className="layout" data-part="Signal and chart">
@@ -117,6 +120,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
             <h2>Trade signal</h2>
             <div className="own" data-el="own" />
             <div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div>
+            <p className="companyline" data-el="company-line" hidden />
             <div className="alertctl" data-el="alert" />
           </div>
           <div className="next">
@@ -125,6 +129,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
           </div>
         </div>
 
+        <section className="sec company" data-part="Company rating" hidden><h2>Company rating</h2><div data-el="company" /></section>
         <section className="sec risk" data-part="How bumpy" hidden><h2>How bumpy is it?</h2><div className="bumpy" data-el="risk" /></section>
         <section className="sec risk" data-part="Coming up" hidden><h2>Coming up</h2><div className="pair" data-el="coming" /></section>
         <section className="sec health" data-part="Chart health"><h2>Chart health</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></section>
@@ -142,7 +147,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
 
       <footer>
         <div className="wrap">
-          <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are the current price and watchlist, pre-market and after-hours prices. The current price updates every 15 seconds while the market is open. Prices are split-adjusted, not dividend-adjusted. Signals are technical only and not investment advice.</p>
+          <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are the current price and watchlist, pre-market and after-hours prices. The current price updates every 15 seconds while the market is open. Prices are split-adjusted, not dividend-adjusted. Signals are technical only. The company rating comes from the companies’ reports to the SEC. Neither is investment advice.</p>
           <p hidden={!features.csv_import}>
             Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
             exports work; a file with only <code>Date,Close</code> draws as a line).
