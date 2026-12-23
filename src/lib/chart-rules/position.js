@@ -199,7 +199,7 @@ export function belowAdvice(L, A, pos, on) {
     : { price: L.plan.invalidation, title: 'If you bought, sell',
       text: `That keeps the loss small. If you did not buy, there is nothing to do. Do not buy until you see “${A ? 'The chart looks good' : 'Buy signal'}” here again.` });
   if (owns && A?.exit != null) steps.push({ price: A.exit, title: 'Stop buying, and look again at the shares you have',
-    text: (L.side > 0 ? 'The rise would then be broken' : 'It would then have left its recent range') + ', but that is not a reason to sell everything. '
+    text: (L.side > 0 ? 'A fall that far breaks the rise' : 'A fall that far takes it out of its recent range') + ', but it is not a reason to sell everything. '
       + (on.heavy ? 'This stock is a large part of the stocks you entered, so selling a part is the safer choice.' : 'If a bigger fall would hurt you, sell a part. If not, you can keep holding.')
       + (on.help ? ' “Help me decide” will appear here to take you through it.' : '') });
   return { steps: steps.sort((a, b) => b.price - a.price), test: L.role === 'medium' || L.role === 'long' ? FALL_TEST : FALL_UNTESTED };
