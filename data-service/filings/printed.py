@@ -6,19 +6,19 @@ labels out, so those amounts are read from the filing itself.
 import re
 
 from .facts import FORMS
-from .instance import read_instance
+from .instance import read_instance, whole_company
 
 PROPERTY = {
     "PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment",
     "PaymentsToAcquireOtherProductiveAssets", "PaymentsForCapitalImprovements", "PaymentsToAcquireMachineryAndEquipment", "PaymentsToAcquireBuildings",
     "PaymentsToAcquireFurnitureAndFixtures", "PaymentsForConstructionInProcess", "PaymentsToAcquireOilAndGasPropertyAndEquipment",
     "PaymentsToAcquireOilAndGasProperty", "PaymentsToExploreAndDevelopOilAndGasProperties", "PaymentsToAcquireMiningAssets",
-    "PaymentsForTenantImprovements", "PaymentsToDevelopRealEstateAssets", "PaymentsForProceedsFromProductiveAssets", "PaymentsToAcquireEquipmentOnLease",
+    "PaymentsForTenantImprovements", "PaymentsToAcquireLandHeldForUse", "PaymentsToDevelopRealEstateAssets", "PaymentsForProceedsFromProductiveAssets", "PaymentsToAcquireEquipmentOnLease",
 }
 SOFTWARE = {"PaymentsToDevelopSoftware", "PaymentsForSoftware", "PaymentsToAcquireSoftware"}
 OWN_SPENDING = re.compile(
     r"capital expenditures?\b|(purchases?|additions?|acquisitions?|payments?|investments?|expenditures?|costs?)\b.*\b(propert(y|ies),? (plant )?(and|&|,) |premises|equipment|fixed assets|software)"
-    r"|\b(property|equipment|premises|software)\b.*\b(purchases|additions|expenditures)",
+    r"|\b(property|equipment|premises|software)\b.*\b(purchases|additions|expenditures)|^capitali[sz](ed|ation of) (internal(ly)?[- ](use|developed) )?(software|technology)|^expenditures for facility",
     re.I,
 )
 NOT_SPENDING = re.compile(r"proceeds|sales? of|dispos|unpaid|accrued|included in|business(es)?\b|equity|insurance|grant|reimburs|deposit|receivable|other real estate|natural dis", re.I)
@@ -66,7 +66,7 @@ def interest_labels(income_statement):
     for line in income_statement:
         if line.value is None or "deposit" in line.text.lower():
             continue
-        if line.standard and line.label in INTEREST:
+        if line.standard and (line.label in INTEREST or "InterestExpense" in line.label and re.fullmatch("interest expense", line.text.strip(), re.I)):
             found.setdefault(line.label, line.text)
         elif _own(line) and OWN_INTEREST.search(line.text) and not NOT_INTEREST.search(line.text) and "IncomeExpense" not in line.label:
             found.setdefault("own:" + line.label, line.text)
@@ -86,30 +86,37 @@ def net_interest_label(income_statement):
     return None
 
 
-AMORTIZATION = re.compile(r"^(other )?amortization( expense)?( of (\w+[ -]){0,3}(intangible|software|purchased|acquired|other assets).*)?( expense)?$|^(\w+ )?intangible assets? amortization", re.I)
-NOT_AMORTIZATION = re.compile(r"financ|debt|lease|contract|compensation|discount|premium|content|program|cloud|deferred", re.I)
+AMORTIZATION = re.compile(r"^(other )?amortization( expense| and impairments?)?( of (\w+[ -]){0,3}(intangible|software|purchased|acquired|other assets).*)?( expense)?$|^(\w+ )?intangibles?( assets?)? amortization", re.I)
+NOT_AMORTIZATION = re.compile(r"financ|debt|lease|contract|compensation|discount|premium|content|program|cloud|deferred|inventor|liabilit|to income|\bmarket\b|^amortization, net", re.I)
+
+
+# goods rented out until sold, video games and rent under another name: costs of doing business, not wear
+NOT_WEAR = re.compile("merchandise|^amortization.*software development costs|of right-of-use|on operating leases", re.I)
 
 
 def depreciation_labels(cash_flow):
     """Depreciation, plus the amortization of intangible assets and the depreciation inside cost of sales
     when the company prints them on lines of their own."""
-    base, extra, inside = None, [], []
+    base, extra, inside = "", [], []
     for line in cash_flow:
         if line.value is None:
             continue
         if "InvestingActivities" in line.label:
             break
+        if NOT_WEAR.search(line.text):
+            continue
         name = line.label if line.standard else "own:" + line.label if _own(line) else ""
+        text = re.sub(r"\s*\([^)]*note[^)]*\)|,? net$", "", line.text, flags=re.I)
         if name and re.match(r"deprec.*\b(in|to) (the )?(costs?|inventor)", line.text, re.I):
             inside.append(name)
-        elif base is None and re.match("deprec|deplet", line.text, re.I) and name:
-            base = (name, line.text)
-        elif AMORTIZATION.match(line.text) and not NOT_AMORTIZATION.search(line.text) and name and name not in extra:
+        elif not base and re.match("deprec|deplet", text, re.I) and name:
+            base = name
+        elif base and re.match("depreciation", text, re.I) and name and name != base and not NOT_AMORTIZATION.search(line.text):
+            extra.append(name)  # such as rental equipment, or a second business
+        elif AMORTIZATION.match(text) and not NOT_AMORTIZATION.search(line.text) and name and name not in extra:
             extra.append(name)
-    if not base:
-        return []
-    whole = re.search("amortiz", base[1], re.I) and not re.search(r"exclu\w+ (of )?(the )?amortiz", base[1], re.I)
-    return [base[0]] + inside + ([] if whole else extra)
+    # lines of a cash-flow statement never overlap, so amortization on its own line is not in the other one
+    return [base] + inside + [name for name in extra if name != base] if base else []
 
 
 PROVISION = re.compile(r"^(total |net )?\(?(provisions?|pcl\b|recovery|reversal|benefit|credit loss expense)", re.I)
@@ -127,16 +134,63 @@ def provision_label(income_statement):
 def cash_line(balance_sheet):
     """The printed cash line; without it, cash that is locked up could be counted. None when parts of the company
     each have their own line."""
+    found = [l for l in balance_sheet if l.value is not None and l.standard and l.text.strip().lower() == "cash"]
+    if found and any(l.value and re.match("restricted cash", l.text, re.I) for l in balance_sheet):
+        return found[0]
     found = [l for l in balance_sheet if l.value is not None and l.standard and re.match(r"(total |unrestricted )?cash,? (and|&) (cash |temporary cash )?(equivalents?|investments)\b(?!.*restricted)", l.text, re.I)]
     return found[0] if len({l.value for l in found}) == 1 else None
+
+
+CURRENT_INVESTMENTS = re.compile(r"^(total |other )?(short[- ]term |temporary |current )?(marketable (debt )?securities|investments)( and other)?(,? (current|net|at (estimated )?fair value))*$|^short[- ]term (marketable|investment)", re.I)
+
+
+def current_investments_line(balance_sheet):
+    """The printed investments among current assets, or None when there is no such line or no such part of the page."""
+    ends = [i for i, l in enumerate(balance_sheet) if re.match("total current assets", l.text, re.I)]
+    found = [l for l in balance_sheet[:ends[0]] if l.value and l.standard and CURRENT_INVESTMENTS.match(l.text)] if ends else []
+    return found[0] if len(found) == 1 else None
+
+
+# the cost of one business of several, next to another cost: not the whole cost of sales
+PART_COST = re.compile("vacation|motorcycle|construction|site development|pharmacy|goods|products", re.I)
+OTHER_COST = re.compile("medical costs|consumer financing|financial services|water purchased|cost of (?!debt|goods|products?|sales|revenue|services?|merch)", re.I)
 
 
 def cost_label(income_statement, labels):
     """(label of the printed cost of sales, whether a cost label is only used for a part such as fuel or goods bought for resale)."""
     found = [l for l in income_statement if l.value is not None and l.standard and l.label in labels]
     whole = [l for l in found if re.search(r"\bcosts?\b", l.text, re.I)]
+    if len(whole) == 1 and re.search("food|beverage", whole[0].text, re.I) and any(l.value and re.match("operating expenses", l.text, re.I) for l in income_statement):
+        return None, True
+    if whole and PART_COST.search(whole[0].text) and any(l.value and l not in whole and OTHER_COST.match(l.text) for l in income_statement):
+        return None, True
     whole.sort(key=lambda l: not re.match("total", l.text, re.I))
     return whole[0].label if whole else None, bool(found) and not whole
+
+
+SALES = re.compile(r"^(total |net |operating )*(revenues?|sales)(,? net| and sales)?(,? \(?notes?\b.*)?:?$", re.I)
+
+
+def sales_label(income_statement):
+    """The label of the printed total of sales."""
+    found = [l for l in income_statement if l.value and SALES.match(l.text) and (l.standard or _own(l))]
+    top = max(found, key=lambda l: l.value) if found else None
+    return ("" if top.standard else "own:") + top.label if top else None
+
+
+def mislabelled(income_statement):
+    """Figures whose label sits on a line that says something else: gross profit on operating income, and
+    operating income on a line that already has interest taken off."""
+    wrong, interest = set(), False
+    for line in income_statement:
+        if line.value is None:
+            continue
+        interest = interest or line.standard and line.label in INTEREST
+        if line.label == "GrossProfit" and re.search("operati", line.text, re.I) and not re.search("gross", line.text, re.I):
+            wrong.add("gross_profit")
+        if line.label == "OperatingIncomeLoss" and interest and not re.search("operati", line.text, re.I):
+            wrong.add("operating_income")
+    return wrong
 
 
 def leaves_out_wear(income_statement, labels):
@@ -170,17 +224,18 @@ def printed_figures(statements):
     return found
 
 
-def add_own_labels(store, cik, company_facts, as_of, labels):
-    """Adds invented labels to the bulk facts, from the newest report and, when that is a quarter, the last annual one."""
-    wanted = {l[4:] for l in labels if l.startswith("own:")}
-    if not wanted:
+def add_printed_labels(store, cik, company_facts, as_of, labels):
+    """Adds printed labels the bulk file lacks: the company's own, and some standard ones it skips.
+    They come from the newest report and, when that is a quarter, the last annual one."""
+    if not labels:
         return company_facts
     reports = store.filings(cik, as_of, FORMS)
     annual = [r for r in reports if r[2] == "10-K"][:1]
     for filed, _, form, accession, document in reports[:1] + [r for r in annual if r != reports[0]]:
-        for t in read_instance(store, cik, accession, document):
-            if t.family == "own" and t.label in wanted and not t.breakdown and t.start:
-                units = company_facts["facts"].setdefault("us-gaap", {}).setdefault("own:" + t.label, {"units": {}})["units"]
+        for t in whole_company(read_instance(store, cik, accession, document)):
+            name = ("own:" if t.family == "own" else "") + t.label
+            if t.family in ("own", "us-gaap") and name in labels and t.start:
+                units = company_facts["facts"].setdefault("us-gaap", {}).setdefault(name, {"units": {}})["units"]
                 units.setdefault(t.unit, []).append(
                     {"start": t.start, "end": t.end, "val": t.value, "accn": accession, "form": form, "filed": filed})
     return company_facts

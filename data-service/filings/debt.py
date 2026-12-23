@@ -21,7 +21,7 @@ AGREES, AGREES_OF_ASSETS = 0.10, 0.005  # page and labels agree within either
 INTEREST_WITHOUT_DEBT = 0.004  # interest above this share of assets contradicts "no debt"
 
 DEBT_TEXT = re.compile(
-    r"\b(debt|borrowings?|notes?( and (loans?|bonds?))?,? payable|loans?|lines? of credit|credit facilit|credit agreement|convertible (senior )?notes"
+    r"\b(debt|borrowings?|borrowed funds|notes?( and (loans?|bonds?))?,? payable|loans?|lines? of credit|credit facilit(?:y|ies)|credit agreement|convertible (senior )?notes"
     r"|vendor financing|senior notes|term loan|mortgage|bonds|commercial paper|financ(ing|e) obligation|revolv|revolver|debentures|promissory note|notes|long-term obligations?)\b",
     re.I,
 )
@@ -32,7 +32,7 @@ DEBT_LABEL = re.compile(
 )
 NEVER_LABEL = re.compile(r"OtherThanLongtermDebt|Consideration|InvestmentContract|DebtSecurities|AvailableForSale")
 NEVER_TEXT = re.compile(
-    r"benefits|investment contract|accrued interest|other long-term (obligation|liab)|supplier|pension|retirement|other accrued|other current|fuel card|performance bonds|escrow|securities (lending|loan)"
+    r"benefits|investment contract|accrued interest|other long-term (obligation|liab)|supplier|pension|retirement|other accrued|other current(?! debt)|fuel card|performance bonds|escrow|securities (lending|loan)"
     r"|floor ?plan",  # dealers finance the cars they sell this way; not counted as debt
     re.I,
 )

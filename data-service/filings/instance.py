@@ -25,7 +25,13 @@ def read_instance(store, cik, accession, document):
     text = store.page(cik, accession, re.sub(r"\.htm$", "_htm.xml", document))
     if not text:
         return []
-    root = ET.fromstring(text)
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:  # a few files at the SEC lost the last ">" of a line
+        try:
+            root = ET.fromstring(re.sub(r"(</[\w:.-]+)[ \t]*\n", r"\1>\n", text))
+        except ET.ParseError:
+            return []  # as if the filing had no tagged data
     contexts, units = {}, {}
     for c in root.iter("{http://www.xbrl.org/2003/instance}context"):
         instant, start, end = c.find(".//{*}instant"), c.find(".//{*}startDate"), c.find(".//{*}endDate")
@@ -41,6 +47,29 @@ def read_instance(store, cik, accession, document):
             family, label = _name(item.tag)
             found.append(Tagged(family, label, units.get(item.get("unitRef"), ""), context[0], context[1], float(item.text), context[2]))
     return found
+
+
+PARTIES = ("RelatedPartyTransactionsByRelatedPartyAxis", "NonrelatedPartyMember", "RelatedPartyMember")
+
+
+def whole_company(tagged):
+    """The tags of the whole company. Some lines only carry a breakdown that still gives the total: amounts with
+    related and unrelated parties apart, or the same amount for a parent and its operating partnership."""
+    plain = [t for t in tagged if not t.breakdown]
+    known = {(t.label, t.start, t.end) for t in plain}
+    split = {}
+    for t in tagged:
+        if len(t.breakdown) == 1 and (t.label, t.start, t.end) not in known:
+            split.setdefault((t.label, t.start, t.end, t.breakdown[0][0]), {})[t.breakdown[0][1]] = t
+    for (*_, axis), members in split.items():
+        one, total = next(iter(members.values())), None
+        if axis == PARTIES[0] and PARTIES[1] in members:
+            total = sum(members[name].value for name in PARTIES[1:] if name in members)
+        elif axis == "LegalEntityAxis" and len(members) > 1 and len({t.value for t in members.values()}) == 1:
+            total = one.value
+        if total is not None:
+            plain.append(one._replace(value=total, breakdown=()))
+    return plain
 
 
 def missing_filings(store, cik, company_facts, as_of, since):

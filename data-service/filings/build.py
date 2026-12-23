@@ -9,13 +9,15 @@ from pathlib import Path
 
 from . import debt as debts
 from . import sec
+from .banks import LEVERAGE_ONLY, read_capital
 from .companies import common_tickers, kind
-from .facts import MISSING, Fact, Figure, add
+from .facts import FORMS, MISSING, Fact, Figure, add
 from .figures import BALANCES, FLOWS, Company
 from .instance import add_missing
 from .lenders import LENDERS, read_own_debt
 from .market import split_factor
-from .printed import add_own_labels, capital_spending_labels, cash_line, cost_label, depreciation_labels, interest_labels, leaves_out_wear, net_interest_label, printed_figures, provision_label
+from .printed import add_printed_labels, capital_spending_labels, cash_line, cost_label, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled, net_interest_label, printed_figures, provision_label, sales_label
+from .restated import basis
 from .ratios import Inputs, ratios
 from .shares import diluted_by_class, in_listed_shares, on_one_scale, outstanding, per_listed
 from .statements import read_statements
@@ -54,9 +56,11 @@ def read_company(store, cik, as_of, market=None):
     spending, wear = capital_spending_labels(cash_flow), depreciation_labels(cash_flow)
     charges, net_charges = interest_labels(income), net_interest_label(income)
     provision = provision_label(income)
-    own = [l for l in spending[0] + spending[1] + wear + charges + ([provision] if provision else []) if l.startswith("own:")]
-    if own:
-        company = Company(cik, add_own_labels(store, cik, company_facts, as_of, own), as_of)
+    total_sales, wrong = sales_label(income), mislabelled(income)
+    printed_labels = spending[0] + spending[1] + wear + charges + [l for l in (provision, total_sales) if l]
+    lacking = {l for l in printed_labels if not company.flow("sales", 0, [l])}  # no twelve months under this label
+    if lacking:
+        company = Company(cik, add_printed_labels(store, cik, company_facts, as_of, lacking), as_of)
 
     company.prints = printed_figures(statements)
     company.costs_without_wear = leaves_out_wear(income, FLOWS["cost_of_sales"][1])
@@ -72,6 +76,9 @@ def read_company(store, cik, as_of, market=None):
     readers["interest"] = lambda years: company.interest(years, charges, net_charges)
     readers["depreciation"] = lambda years: company.depreciation(years, wear)
     readers["net_income"], readers["whole_net_income"] = company.net_income, company.whole_net_income
+    readers["sales"] = lambda years: company.sales(years, total_sales)
+    for name in wrong:
+        readers[name] = lambda years: MISSING
     costs, only_part = cost_label(income, FLOWS["cost_of_sales"][1])
     readers["cost_of_sales"] = lambda years: company.cost_of_sales(years, costs)
     if company.costs_without_wear or only_part:  # gross profit from it would look too good
@@ -81,6 +88,13 @@ def read_company(store, cik, as_of, market=None):
         # the bulk file sometimes misses the line that is printed; the page has it
         on_page = Figure(cash.value, "read", [(1, Fact(cash.label, "USD", None, company.end, cash.value, filing[2], filing[0], filing[3]))])
         readers["cash"] = lambda years: company.balance([cash.label], years) or (on_page if years == 0 else company.balance(BALANCES["cash"], years))
+    sheet_lines = statements.get("balance sheet", ("", []))[1]
+    short_term = readers["short_term_investments"]
+    # some companies label money market funds this way that are already in cash
+    if sheet_lines and short_term(0).value and not any(l.value and abs(l.value - short_term(0).value) < 1e-3 * abs(l.value) + 1 for l in sheet_lines):
+        line = current_investments_line(sheet_lines)
+        labels = [line.label] if line else []
+        readers["short_term_investments"] = lambda years: company.balance(labels, years)
     readers["pretax_income"], readers["equity"] = company.pretax, company.equity
     if provision:
         readers["credit_provision"] = lambda years: company.flow("credit_provision", years, [provision]) or company.flow("credit_provision", years)
@@ -91,6 +105,27 @@ def read_company(store, cik, as_of, market=None):
             net, other = company.flow("net_interest_income", years), company.flow("noninterest_income", years)
             return add([net, other]) if net and other else company.flow("sales", years)
         readers["sales"] = bank_sales
+        capital = read_capital(store, cik, submissions["name"], store.filings(cik, as_of, FORMS), company.end)
+        company.reports_only_leverage = capital.note == LEVERAGE_ONLY
+        readers["cet1_ratio"] = lambda years: capital if years == 0 else MISSING
+
+    # a sum that holds a sold business in one piece and not in another is left empty; sales tell it best
+    sales_basis = {}
+    def on_one_basis(name, read, years):
+        figure = read(years)
+        if not figure:
+            return figure
+        if years not in sales_basis:
+            sales_basis[years] = basis(company.facts, plain["sales"](years))
+        own = basis(company.facts, figure)
+        fits = own if own is None or sales_basis[years] is None else sales_basis[years]
+        if fits is False:
+            company.mixed.add((name, years))
+            return MISSING
+        return figure
+    plain = {name: readers[name] for name in readers if name in FLOWS or name in ("capital_spending", "interest", "whole_net_income")}
+    for name, read in plain.items():
+        readers[name] = lambda years, name=name, read=read: on_one_basis(name, read, years)
 
     # debt is compared with the printed balance sheet for the newest period only
     if cik in LENDERS:

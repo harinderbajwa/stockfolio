@@ -1,5 +1,6 @@
 """Which labels make up each figure, and how a figure is read for a company on a day."""
 from .facts import MISSING, Facts, Figure, add, balance_on, iso, one_quarter, twelve_months, twelve_months_of_line
+from .restated import shown_anew
 
 FIRST, LARGEST, SUM = "first label with a value", "largest", "sum of different labels"
 
@@ -84,6 +85,8 @@ class Company:
         self.end = self.facts.last_balance_day()
         self.debt_status = None  # set once debt has been compared with the balance sheet
         self.costs_without_wear = False  # set when the newest income statement says its cost of sales leaves depreciation out
+        self.mixed = set()  # (figure, years ago) left empty because its pieces come before and after a restatement
+        self.reports_only_leverage = False  # small banks may leave the other capital ratios out
         self.prints = {}  # figure: whether the newest statements have a line for it, see printed.py
 
     @property
@@ -187,6 +190,11 @@ class Company:
         found = self._as_printed("depreciation", printed, years_ago)
         if found or len(printed) < 2:
             return found or self._covers(self.flow("depreciation", years_ago), printed, years_ago)
+        rest = self._printed("depreciation", printed[1:], years_ago)
+        others = [l for l in FLOWS["depreciation"][1] if l not in printed]
+        first = self._joined([printed[0]] + others, self._day(years_ago)) if rest else MISSING
+        if first:  # the first line had another label in the last annual report
+            return add([first, rest])
         # one of the printed lines can't be read: only a label for the whole will do
         return self.flow("depreciation", years_ago, [l for l in FLOWS["depreciation"][1] if "Amortization" in l and l not in printed])
 
@@ -209,6 +217,26 @@ class Company:
             if ours and abs(sum(ours) - known.value) > 0.1 * abs(known.value):
                 return MISSING
         return Figure(both.value, "estimated", both.parts, "net income plus income tax")
+
+    def sales(self, years_ago=0, printed=None):
+        """The printed total. A label for only a part of it, such as contracts with customers, doesn't stand in."""
+        found = self.flow("sales", years_ago)
+        if not printed or years_ago:
+            return found
+        total = self._as_printed("sales", [printed], 0)
+        if total and (not found or total.value > 1.01 * found.value):
+            return total
+        if found and not total:
+            for times, fact in found.parts:
+                whole = self.facts.flows(printed).get((fact.start, fact.end))
+                if times > 0 and whole and whole.value > 1.01 * fact.value:
+                    return MISSING
+        return found
+
+    def sales_shown_anew(self, years_ago):
+        """Whether sales since then were later reported without a business that is sold, or with one that was added."""
+        labels = {fact.label for years in (0, years_ago) for _, fact in self.flow("sales", years).parts}
+        return shown_anew(self.facts, labels, self._day(years_ago) + 10)
 
     def cost_of_sales(self, years_ago=0, printed=None):
         return self.flow("cost_of_sales", years_ago, [printed] + FLOWS["cost_of_sales"][1] if printed else None)
@@ -233,7 +261,7 @@ class Company:
         if main and main.value < 0:  # a label of the company's own that counts money going out as negative
             main = Figure(-main.value, main.status, [(-times, fact) for times, fact in main.parts], main.note)
         main = main or self._covers(self.flow("property_spending", years_ago) or self.flow("property_spending_parts", years_ago), labels, years_ago)
-        return add([main, self._printed("software_spending", software, years_ago) or self.flow("software_spending", years_ago)]) if main else MISSING
+        return add([main, self._printed("software_spending", software, years_ago) or (self._joined(software + FLOWS["software_spending"][1], self._day(years_ago)) if len(software) == 1 else MISSING) or self.flow("software_spending", years_ago)]) if main else MISSING
 
     def interest(self, years_ago=0, printed=(), net_label=None):
         """Interest expense. When only an amount after interest income is printed, or only the cash paid is known,

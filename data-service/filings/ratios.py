@@ -13,7 +13,7 @@ from .printed import LINES
 VALID = "valid"
 NOT_REPORTED = "not reported"  # the company never uses a label for a figure it needs
 NOT_EXTRACTED = "not extracted"  # it does, but the figure could not be read for this period
-OTHER_BASIS = "reported on another basis"  # cost of sales before depreciation
+OTHER_BASIS = "reported on another basis"  # cost of sales before depreciation, or a year with a business that was sold since
 SHORT_HISTORY = "insufficient history"
 NO_MEANING = "ratio has no meaning"
 CHECK = "held for checking"  # outside the range that is believable
@@ -158,6 +158,8 @@ def _sales_growth(r):
 def _sales_growth_3(r):
     now, before = r("sales"), r("sales", 3)
     _comparable(r)
+    if r.inputs.company.sales_shown_anew(3):  # the older year still holds what was sold since
+        raise Refuse(NO_MEANING)
     if before <= SMALL_SALES or now <= 0:
         raise Refuse(NO_MEANING)
     return (now / before) ** (1 / 3) - 1
@@ -282,6 +284,7 @@ BANK = {
     "cost / income": (lambda r: _over(r("noninterest_expense"), r("sales")), 0.1, 3, 0),
     "net interest income / assets": (_of_assets(lambda r: r("net_interest_income")), 0, 0.15, 0),
     "tangible equity / assets": (_of_assets(_Reader.tangible_equity), -0.1, 0.6, 0),
+    "CET1 ratio": (lambda r: r("cet1_ratio"), 0.03, 0.6, 0),
     "deposits / assets": (_of_assets(lambda r: r("deposits")), 0, 1, 0),
     "loan loss charge / assets": (_of_assets(lambda r: r("credit_provision")), -0.02, 0.1, 0),
 }
@@ -314,6 +317,10 @@ def why_missing(inputs, missing, years):
     if name == "debt":  # debt.py already told signs of debt from no trace of it
         return NOT_REPORTED if inputs.company.debt_status == "DEBT_NOT_REPORTED" else NOT_EXTRACTED
     company = inputs.company
+    if missing in company.mixed:
+        return OTHER_BASIS
+    if name == "cet1_ratio":
+        return NOT_REPORTED if company.reports_only_leverage else NOT_EXTRACTED
     if name == "cost_of_sales" and (company.costs_without_wear or company.cost_without_wear() and not company.has_label(name)):
         return OTHER_BASIS
     if name == "sales" and years_ago == 0 and company.prints.get("sales") is False:
