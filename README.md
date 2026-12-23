@@ -13,6 +13,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | Page | Who | What |
 | --- | --- | --- |
 | `/` | everyone | Home page: what the app does, an example with made-up companies, and what our tests of the signals showed (the figures are in `src/app/page.tsx`; update them when a rule is measured again) |
+| `/scorecard` | everyone | How often our saved price ranges turned out right, live, with the past-price tests kept apart |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation |
 | `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
@@ -27,6 +28,8 @@ Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`)
 **How bumpy is it?** on `/charts` shows a calm-to-bumpy label, the prices a stock is likely to stay between for three months, and its usual move around earnings (`src/lib/chart-rules/risk.js`, dates from `/api/earnings/[symbol]`). It says how far a price may move, never which way. The label limits, the odds and `RISK_TEST` come from a test on 320 US stocks; measure again before changing them.
 
 **How rough could it get?** on `/portfolio` shows what a 20% market fall may cost, the likely worth in three months and which stocks carry most of the ups and downs (`readMix` in the same file, served by `/api/portfolio/risk`). `MIX_TEST` holds the test results.
+
+**Scorecard** (`/scorecard`) saves the ranges of "How bumpy is it?" once a week for a fixed list of stocks (`data/scorecard/stocks.json`) and later compares each with the closing price on its last day. Run `supabase/migrations/20261223120000_saved_ranges.sql` to switch it on. The job is `/api/cron/scorecard` (`src/lib/scorecard.ts`), run by `vercel.json` after the close on weekdays; it needs `CRON_SECRET`. The owner can also run it from `/admin`. The database lets a saved range be filled in once and never changed, deleted or added with an old date. Ranges and results are kept as a change from the starting price, so the public page shows no Yahoo prices. When the range formula changes, raise `RANGE_VERSION`; when the scoring changes, change the rules written on the page too.
 
 **Signal rules** (`/admin/rules`) is read-only for the rules themselves. It is put together from the files the signals are made from, all in `src/lib/chart-rules/`: `library.js` (technical text, videos, points), `settings.js` (every number the rules use), `catalog.js` (grouping, order, everyday wording, holding times) and `impact.js` (how often each rule matters, measured on past prices; measure again after changing a rule). A new rule needs a place in `catalog.js`; until then it shows under "Not sorted yet". Reviews and notes are kept in `public.rule_reviews`: run `supabase/migrations/20261222230000_rule_reviews.sql` to switch them on. When a reviewed rule or one of its numbers changes, the page says so.
 
@@ -176,6 +179,7 @@ src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
 src/app/api/quotes/          Latest prices, with pre-market and after-hours
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
+src/app/api/cron/scorecard/  Saves and checks the price ranges on /scorecard (needs CRON_SECRET)
 src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
 src/app/api/helper/          What the Robinhood helper talks to
 src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings

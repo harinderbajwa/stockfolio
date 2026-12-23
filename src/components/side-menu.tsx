@@ -8,6 +8,7 @@ const PAGES = [
   { href: "/portfolio", name: "Portfolio", icon: <path d="M4 4h9v9H4zM16 4h4v9h-4zM4 16h4v4H4zM11 16h9v4h-9z" /> },
   { href: "/charts", name: "Charts", icon: <><path d="M3 17l5-5 3 3 6-8" /><circle cx="19" cy="5.5" r="2.4" /></> },
   { href: "/events", name: "Events", icon: <><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" /><circle cx="15" cy="15.5" r="1.8" /></> },
+  { href: "/scorecard", name: "Scorecard", icon: <><circle cx="12" cy="12" r="8.5" /><path d="M8 12.2l2.8 2.8L16 9.5" /></> },
   { href: "/account", name: "Account", icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></> },
   { href: "/admin", name: "Admin", admin: true, icon: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" /> },
 ];

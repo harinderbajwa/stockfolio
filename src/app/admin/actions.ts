@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { FEATURE_KEYS } from "@/lib/features";
 import { removeSnaptrade } from "@/lib/brokers/snaptrade";
+import { runScorecard } from "@/lib/scorecard";
 
 export type AdminState = { error?: string; message?: string } | undefined;
 
@@ -71,4 +72,16 @@ export async function inviteUser(_: AdminState, form: FormData): Promise<AdminSt
   }
   revalidatePath("/admin");
   return { message: `Invite sent to ${email}.` };
+}
+
+/** Runs the daily scorecard job now, for the owner who does not want to wait for the schedule. */
+export async function updateScorecard(): Promise<AdminState> {
+  await requireAdmin();
+  try {
+    const { scored, note } = await runScorecard();
+    revalidatePath("/scorecard");
+    return { message: `${note}${scored ? ` Checked ${scored} earlier ranges.` : ""}` };
+  } catch (e) {
+    return { error: `Could not update the scorecard: ${e instanceof Error ? e.message : "try again later."}` };
+  }
 }

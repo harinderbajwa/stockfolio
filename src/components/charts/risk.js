@@ -59,7 +59,7 @@ export function mountRisk(box, soon, ctx) {
       + `<td class="reach" aria-hidden="true"><span><i style="left:${at(s.low)}%;right:${(100 - at(s.high)).toFixed(1)}%"></i><b class="ball" style="left:${at(x.price)}%"></b></span></td>`
       + `<td><b>${about(s.low)}</b> to <b>${about(s.high)}</b>${x.shares ? `<small>Yours: ${about(s.low * x.shares)} to ${about(s.high * x.shares)}</small>` : ''}</td></tr>`;
     return `<div class="ranges"><h3>Likely price</h3><table class="spans"><tbody>${rows.map(row).join('')}</tbody></table>`
-      + `<p class="d">The ball is today’s price, ${esc(x.money(x.price))}. Ranges like these have been right about 8 times in 10.</p></div>`;
+      + `<p class="d">The ball is today’s price, ${esc(x.money(x.price))}. Ranges like these have been right about 8 times in 10. <a href="/scorecard">See how we are doing now</a></p></div>`;
   }
   function earningsBlock() {
     if (x.fund !== false) return '';

@@ -2,10 +2,11 @@
 // and how much it tends to jump when the company reports earnings.
 //
 // This is the part of our tests that held up: it says how far a price may move, never which way.
-// Measured in RISK_TEST; measure again after changing anything here. Pure functions, no I/O.
+// Measured in RISK_TEST; measure again after changing anything here, and raise RANGE_VERSION in
+// src/lib/scorecard.ts. Pure functions, no I/O.
 
 /** Trading days in about three months, and in a year. */
-const QUARTER = 63;
+export const QUARTER = 63;
 export const YEAR = 252;
 /** Leaves 1 case in 10 above the range and 1 in 10 below it, if prices moved by the textbook. */
 export const Z80 = 1.28;

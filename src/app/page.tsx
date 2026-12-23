@@ -168,6 +168,9 @@ export default async function Home() {
               </div>
             ))}
           </dl>
+          <p className={styles.live}>
+            Those are tests on past prices. We also save new price ranges every week and publish how they turn out. <Link href="/scorecard">See the live scorecard</Link>
+          </p>
           <details>
             <summary>How we tested, and the limits</summary>
             <p>
