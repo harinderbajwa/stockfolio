@@ -6,7 +6,7 @@
 // The warning is not advice to sell: see WARNING_CAVEAT in plain.js. The chart page and the alert
 // emails both use it, so they always agree. It never changes a signal.
 
-import { plainVerdict, WARNING_CAVEAT } from './plain.js';
+import { plainVerdict, fallingTitle, PERIOD, WARNING_CAVEAT } from './plain.js';
 import { N } from './settings.js';
 
 /**
@@ -90,13 +90,13 @@ function buyerAdvice(L) {
   if (L.state === 'no-data') return { ...base, key: 'none' };
   if (L.side > 0) return L.state === 'signal' ? { ...base, key: 'buy', title: 'The chart looks good' } : { ...base, key: 'wait' };
   if (L.side < 0) return { ...base, key: 'avoid', tone: 'down', icon: '✕', title: 'Avoid for now',
-    text: L.state === 'signal' ? 'It is going down overall, and another fall is starting.' : 'It is going down overall. Wait until it turns around before you buy.' };
+    text: L.state === 'signal' ? `It has been falling over ${PERIOD[L.role]}, and another fall is starting.` : `It has been falling over ${PERIOD[L.role]}. Wait until it turns around before you buy.` };
   return { ...base, key: 'avoid' };
 }
 
 /** @returns {Advice} */
 function ownerAdvice(L, R, pos, fmt) {
-  const V = plainVerdict(L);
+  const V = plainVerdict(L), period = PERIOD[L.role];
   if (L.state === 'no-data') {
     const c = [R.trigger, R.setup, R.bias].find(x => x?.ok)?.close;
     return { ...V, key: 'none', state: 'own-none', exit: null, aim: null, gain: pos.paid && c ? c / pos.paid - 1 : null, note: '' };
@@ -110,30 +110,30 @@ function ownerAdvice(L, R, pos, fmt) {
     ({ key, state: 'own-' + key, tone, icon, title, text, note: note.trim(), exit: null, aim: null, gain, ...more });
 
   if (L.side < 0) {
-    if (L.state === 'signal') return out('warn', 'down', '▼', 'Warning: falling trend', `It is going down overall, and the price has started to move down again. ${WARNING_CAVEAT}`, CHECK_WHY + sellNote);
+    if (L.state === 'signal') return out('warn', 'down', '▼', 'Warning: falling trend', `It has been falling over ${period}, and the price has started to move down again. ${WARNING_CAVEAT}`, CHECK_WHY + sellNote);
     const close = L.state === 'wait-trigger';
-    return out('lean', 'down', '▼', 'Falling overall', close
-      ? 'It is going down overall. It has bounced to a price where it may turn down again.'
-      : 'The big picture is going down.',
+    return out('lean', 'down', '▼', fallingTitle(L.role), close
+      ? 'It has bounced to a price where it may turn down again.'
+      : 'Each bounce has stopped lower than the last one.',
       'The chart gives no reason to buy more yet. ' + CHECK_WHY + sellNote, close ? { state: 'own-lean-close' } : {});
   }
   if (broken) return out('warn', 'down', '▼', level != null && price < level && B.rawTrend !== 'up' ? 'Warning: new low' : 'Warning: the rise has broken',
     (level != null && price < level ? `It fell below ${fmt(level)}, the level that was holding it up.` : 'It fell below the level that was holding it up.') + ' ' + WARNING_CAVEAT,
     CHECK_WHY + sellNote);
   const farNote = level != null && 1 - level / price > FAR_EXIT ? ' It is a long way down, so decide for yourself how much you can accept losing.' : '';
-  if (!L.side) return out('hold', 'wait', '◷', 'Hold, do not add', 'The price has no clear direction, so there is no reason to buy more yet.',
+  if (!L.side) return out('hold', 'wait', '◷', 'Hold, do not add', `The price has had no clear direction over ${period}, so there is no reason to buy more yet.`,
     level != null ? 'The price to watch is the bottom of its recent range.' + farNote : '', { exit: level });
 
   const aim = L.plan?.targets[0] ?? null, more = { exit: level, aim };
   const exitNote = level != null ? 'The price to watch is the last low this rise is built on. Below it, the upward pattern is broken.' + farNote : '';
-  if (L.state === 'signal') return out('add', 'up', '▲', 'Hold, or add more', 'It is going up overall, and the price is starting to move up again.', exitNote, more);
+  if (L.state === 'signal') return out('add', 'up', '▲', 'Hold, or add more', `It has been rising over ${period}, and the price is starting to move up again.`, exitNote, more);
   const top = ceilingNear(R, price);
   if (top != null && (gain == null || gain * pos.paid >= R.setup.atr)) return out('trim', 'wait', '◐', 'Consider taking some profit',
     `It is close to ${fmt(top)}, a price where it has turned back before. ${gain == null ? 'If you are ahead, selling' : 'Selling'} a part locks in some gain.`,
-    'It is still going up overall, so there is no need to sell everything. ' + exitNote, { ...more, aim: top });
-  if (L.state === 'wait-trigger') return out('hold', 'up', '●', 'Hold', 'It is going up overall. If you want more, wait until the price starts to turn up.', exitNote, { ...more, state: 'own-hold-close' });
-  return out('hold', 'up', '●', 'Hold', L.state === 'wait-pullback' ? 'It is going up overall, but the price has run ahead. If you want more, you could buy in parts.'
-    : 'It is going up overall, but this is not a good price to buy more at.', exitNote, more);
+    `It has been rising over ${period}, so there is no need to sell everything. ` + exitNote, { ...more, aim: top });
+  if (L.state === 'wait-trigger') return out('hold', 'up', '●', 'Hold', `It has been rising over ${period}. If you want more, wait until the price starts to turn up.`, exitNote, { ...more, state: 'own-hold-close' });
+  return out('hold', 'up', '●', 'Hold', L.state === 'wait-pullback' ? `It has been rising over ${period}, but the price has run ahead. If you want more, you could buy in parts.`
+    : `It has been rising over ${period}, but this is not a good price to buy more at.`, exitNote, more);
 }
 
 /** An owner's advice in a word or two, for lists. The full title is on the chart page. */

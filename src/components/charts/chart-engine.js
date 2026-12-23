@@ -6,7 +6,7 @@
 import * as LC from 'lightweight-charts';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { adviseFor, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
@@ -459,9 +459,18 @@ export function mountChart(root, features = {}, hold = {}) {
 
   let factsPaint = () => {};
   onDepth($('facts'), 'facts', () => factsPaint());
+  let trend = null; // the figures the headline needs, for the stock on screen
+  /** The headline follows the signal, so it waits for it. Without a signal card it goes by the daily averages. */
+  function paintHeadline(L) {
+    if (!trend) return;
+    const H = L ? plainHeadline(L, trend.c, trend.s50, trend.s200) : { text: $('ladder') ? '' : plainTrend(trend.c, trend.s50, trend.s200), more: '' };
+    $('headline').textContent = `${S.sym} ${H.text}`.trim();
+    $('longer').textContent = H.more; $('longer').hidden = !H.more;
+  }
   function summary(d, g) {
     const s = S.sym, last = d[d.length - 1], name = meta(s).n;
-    $('headline').textContent = `${s} ${plainTrend(g.c, g.s50, g.s200)}`;
+    trend = { c: g.c, s50: g.s50, s200: g.s200 };
+    if (!$('ladder') || !frameCache[s]) paintHeadline(null); // otherwise ladderRead repaints it right away, without a blank in between
     $('subline').textContent = name === s ? s : `${name} · ${s}`;
     lastClose = { price: g.c, prev: g.prev, day: last.t };
 
@@ -642,6 +651,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const L = readLadder({ bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, role, { fmt: f });
     // two charts can give the same target to the cent; show it once
     if (L.plan) L.plan.targets = L.plan.targets.filter((x, i, a) => a.findIndex(y => f(y) === f(x)) === i);
+    paintHeadline(L);
     const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
     const pos = holdings.get(sym), A = adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
     ladderPaint = () => paintLadder(L, role, fr, sg, showPlan, f, A, pos);

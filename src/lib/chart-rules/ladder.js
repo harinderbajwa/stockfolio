@@ -214,13 +214,13 @@ export function readLadder(R, role, opts = {}) {
   const B = R.bias, S = R.setup, T = R.trigger;
   if (!B?.ok || !S?.ok || !T?.ok) {
     const miss = [['bias', B], ['setup', S], ['trigger', T]].filter(([, f]) => !f?.ok).map(([k, f]) => `${k} chart: ${f?.reason || 'no data'}`);
-    return { state: 'no-data', side: 0, title: 'Not enough data', summary: miss.join('; ') + '.', why, plan: null, aligned: null };
+    return { state: 'no-data', role: role.id, side: 0, title: 'Not enough data', summary: miss.join('; ') + '.', why, plan: null, aligned: null };
   }
   const price = T.close, dir = dirOf(B.trend), sDir = dirOf(S.trend), tDir = dirOf(T.trend);
   const names = { bias: TIMEFRAMES[B.tf].label, setup: TIMEFRAMES[S.tf].label, trigger: TIMEFRAMES[T.tf].label };
 
   why.push({ ok: dir !== 0, rule: 'top-down', text: `${names.bias} (bias): ${word[B.trend]}${B.protBroken ? ', its protected level just broke' : ''}.` });
-  if (!dir) return { state: 'stand-aside', side: 0, title: 'Stand aside', summary: `The ${names.bias.toLowerCase()} chart is ranging, so there is no direction to trade with. Wait for it to trend.`, why, plan: null, aligned: false };
+  if (!dir) return { state: 'stand-aside', role: role.id, side: 0, title: 'Stand aside', summary: `The ${names.bias.toLowerCase()} chart is ranging, so there is no direction to trade with. Wait for it to trend.`, why, plan: null, aligned: false };
 
   const aligned = sDir === dir;
   why.push({ ok: aligned ? true : null, rule: 'top-down', text: aligned ? `${names.setup} (setup) agrees: ${word[S.trend]}.`
@@ -285,7 +285,7 @@ export function readLadder(R, role, opts = {}) {
     summary = poi ? `The ${names.bias.toLowerCase()} trend is ${word[B.trend]}. Wait for price to come back to ${fmt(poi.lo)} to ${fmt(poi.hi)}; do not chase.`
       : `The ${names.bias.toLowerCase()} trend is ${word[B.trend]}, but there is no zone to trade from yet. Do not chase.`;
   }
-  return { state, side: dir, title, summary, why, plan, aligned, poi };
+  return { state, role: role.id, side: dir, title, summary, why, plan, aligned, poi };
 }
 
 /* ---------- suggesting a role for a stock ---------- */
