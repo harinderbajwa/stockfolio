@@ -152,20 +152,41 @@ def current_investments_line(balance_sheet):
 
 
 # the cost of one business of several, next to another cost: not the whole cost of sales
-PART_COST = re.compile("vacation|motorcycle|construction|site development|pharmacy|goods|products", re.I)
-OTHER_COST = re.compile("medical costs|consumer financing|financial services|water purchased|cost of (?!debt|goods|products?|sales|revenue|services?|merch)", re.I)
+PART_COST = re.compile("vacation|motorcycle|construction|site development|pharmacy|goods|product|services and other|restaurant|^cost of sales [(]exclusive", re.I)
+OTHER_COST = re.compile("medical costs|data center|oil and gas production|cost of other|health ?care costs|consumer financing|financial services|water purchased|cost of (?!debt|goods|products?|sales|revenue|services?|merch)", re.I)
+
+# costs of doing the work itself that stand next to the cost line: a gross profit without them looks too good
+WORK_COST = re.compile(r"rent\W+cost of services|(direct|field) operating (costs|expenses)|(other )?operations? and maintenance|operating$|labor (and benefits|costs?)|labor$|billable expenses|club operations|technology costs", re.I)
+NOT_COST = re.compile(r"(total )?(operating )?costs? and (operating )?expenses(?! applicable)|programming and", re.I)  # the total of all expenses, or a cable company's channels
+END_OF_COSTS = re.compile(r"(income|profit|loss|earnings)\)?,? (\(\w+\) )?(from|before)\b|operating (income|profit|loss|\()", re.I)
 
 
 def cost_label(income_statement, labels):
     """(label of the printed cost of sales, whether a cost label is only used for a part such as fuel or goods bought for resale)."""
     found = [l for l in income_statement if l.value is not None and l.standard and l.label in labels]
-    whole = [l for l in found if re.search(r"\bcosts?\b", l.text, re.I)]
+    whole = [l for l in found if re.search(r"\bcosts?\b", l.text, re.I) and not NOT_COST.match(l.text)]
     if len(whole) == 1 and re.search("food|beverage", whole[0].text, re.I) and any(l.value and re.match("operating expenses", l.text, re.I) for l in income_statement):
         return None, True
     if whole and PART_COST.search(whole[0].text) and any(l.value and l not in whole and OTHER_COST.match(l.text) for l in income_statement):
         return None, True
     whole.sort(key=lambda l: not re.match("total", l.text, re.I))
+    ends = [i for i, l in enumerate(income_statement) if l.value is not None and END_OF_COSTS.search(l.text)]
+    costs = income_statement[:ends[0]] if ends else income_statement
+    totals = [i for i, l in enumerate(costs) if l in whole or l.value and re.match(r"total costs? of", l.text, re.I)]
+    if any(l.value and WORK_COST.match(l.text) for l in costs[totals[-1] + 1 if totals else 0:]):
+        return None, True
     return whole[0].label if whole else None, bool(found) and not whole
+
+
+def cost_not_printed(income_statement, labels, facts, end):
+    """Whether the cost labels are only used in a note, often for one business, and not for a line of the income statement."""
+    lines = [l for l in income_statement if l.value]
+    if not lines or any(l.standard and l.label in labels for l in lines):
+        return False
+    filed = [abs(fact.value) for label in labels for (_, last), fact in facts.flows(label).items() if last == end]
+    _, wanted, other = LINES["cost_of_sales"]
+    printed = [abs(l.value) for l in lines if re.search(wanted, l.text, re.I) and not re.search(other, l.text, re.I)]
+    return bool(filed) and not any(abs(a - b) <= 0.001 * b for a in printed for b in filed)
 
 
 SALES = re.compile(r"^(total |net |operating )*(revenues?|sales)(,? net| and sales)?(,? \(?notes?\b.*)?:?$", re.I)
@@ -207,6 +228,7 @@ LINES = {  # wide on purpose: a figure is only called "not reported" when nothin
     "depreciation": ("cash flow", r"deprec|deplet|amortiz", r"debt|financing|discount|premium|lease|right"),
     "deposits": ("balance sheet", r"\bdeposits\b", r"interest-bearing deposits (in|with)|due from|premium"),
     "capital_spending": ("cash flow", r"(purchase|addition|acquisition|payment|investment|expenditure|spending|capital).*(property|equipment|premises|plant|fixed assets|software)|capital expenditure|utility plant|cost of removal", r"proceeds from|accrued|unpaid|gain|loss|non-?cash|received"),
+    "net_interest_income": ("income statement", r"^(total )?net interest income", r"\bafter\b|non-?interest"),
     "credit_provision": ("income statement", r"provision|credit loss|\bpcl\b", r"income tax|after"),
     "equity": ("balance sheet", r"^total .*(equity|capital|deficit)", r"liabilit"),
     "current_assets": ("balance sheet", r"^total current assets", r"$^"),

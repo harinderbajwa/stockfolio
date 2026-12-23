@@ -1,0 +1,103 @@
+import unittest
+
+from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
+from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
+from rating.past import large_enough
+from rating.scoring import Company, factor_scores, industry, letters, places, rank, rate, score, status
+
+
+def company(id, kind="standard", sic=3674, assets=None, value=None, **changed):
+    names = {n for f in RATIOS.get(kind, {}).values() for n in f}
+    ratios = {n: (float(id if value is None else value), "valid") for n in names}
+    ratios.update({n.replace("_", " "): r for n, r in changed.items()})
+    return Company(id, f"T{id}", kind, sic, assets or 1e9 + id, ratios, "2010-12-31", "2026-09-30")
+
+
+class Rating(unittest.TestCase):
+    def test_places_share_ties(self):
+        self.assertEqual(places({"a": 1, "b": 2, "c": 2, "d": 4}), {"a": 25, "b": 62.5, "c": 62.5, "d": 100})
+
+    def test_industry(self):
+        self.assertEqual(industry(3674, 49), "Chips")
+        self.assertEqual(industry(3674, 12), "BusEq")
+
+    def test_closest_group_with_enough_peers(self):
+        many = [company(i) for i in range(60)] + [company(100 + i, sic=2080) for i in range(5)]
+        ranks = rank(many)
+        self.assertEqual(ranks[1]["earnings / price"].level, "industry and size")
+        self.assertEqual(ranks[1]["return on assets"].level, "industry")  # size is a real strength there
+        self.assertEqual(ranks[100]["earnings / price"].level, "all")
+
+    def test_groups_count_valid_values_only(self):
+        few = [company(i, **({"earnings_/_price": (None, "not reported")} if i % 2 else {})) for i in range(60)]
+        self.assertEqual(rank(few)[0]["earnings / price"].level, "industry")  # 15 valid in each half, 30 together
+        self.assertIsNone(rank(few)[1]["earnings / price"].place)
+
+    def test_missing_factor_never_raises_the_score(self):
+        weak = {"Valuation": 20, "Growth": 20, "Profitability": 20, "Strength": 20}
+        strong = {f: 90 for f in weak}
+        self.assertAlmostEqual(score(weak), 20)
+        self.assertAlmostEqual(score(strong), 0.875 * 90 + 0.125 * 50)
+
+    def test_a_factor_needs_two_ratios(self):
+        one = company(1, kind="reit")
+        for name in RATIOS["reit"]["Quality"][:1]:
+            one.ratios[name] = (None, "not reported")
+        found = factor_scores([one], rank([one]))[1]
+        self.assertIsNone(found["Quality"])
+        self.assertIsNotNone(found["Growth"])
+
+    def test_no_debt_is_not_a_gap(self):
+        free = company(1, **{"interest coverage": (None, "not applicable: no debt"), "cash flow / debt": (None, "not applicable: no debt")})
+        rated = rate([free] + [company(i) for i in range(2, 40)])
+        self.assertEqual(rated.status[1], SUFFICIENT)
+        self.assertAlmostEqual(rated.coverage[1], 100)
+
+    def test_letters(self):
+        cs = [company(i) for i in range(1, 101)]
+        found = letters({c.id: c.id for c in cs}, cs, {c.id for c in cs})
+        self.assertEqual("".join(found[i][0] for i in (10, 11, 30, 31, 70, 71, 90, 91, 100)), "EDDCCBBAA")
+
+    def test_status(self):
+        full = dict.fromkeys(FACTORS, 50)
+        self.assertEqual(status(company(1), full, 100), SUFFICIENT)
+        self.assertEqual(status(company(1), {**full, "Growth": None}, 100), PARTIAL)
+        self.assertEqual(status(company(1), {**full, "Strength": None}, 100), NOT_ENOUGH)
+        self.assertEqual(status(company(1), full, 59), NOT_ENOUGH)
+        self.assertEqual(status(company(1, kind="insurer"), {}, 0), NOT_RATED)
+        self.assertEqual(status(company(1, kind="bank", **{"CET1 ratio": (None, "not extracted")}), full, 95), LIMITED)
+        young = company(1)
+        young.first_day = "2024-06-30"
+        self.assertEqual(status(young, full, 100), PARTIAL)
+
+    def test_registry_lists_every_ratio(self):
+        used = {n for k in RATIOS.values() for f in k.values() for n in f}
+        self.assertEqual(set(registry()["ratios"]), used)
+
+
+class PastRatings(unittest.TestCase):
+    def test_distress_counts_only_what_came_within_two_years(self):
+        day = "2015-06-30"
+        then = {"ratings": {day: {"equity": 10, "period_end": "2015-03-31"}}, "negative_equity": [], "events": []}
+        self.assertFalse(distress(then, day))
+        self.assertTrue(distress({**then, "negative_equity": ["2016-12-31"]}, day))
+        self.assertFalse(distress({**then, "negative_equity": ["2015-03-31", "2017-09-30"]}, day))
+        self.assertTrue(bankrupt({**then, "events": [("2017-06-30", "8-K", "1.03,9.01")]}, day))
+        self.assertFalse(bankrupt({**then, "events": [("2017-07-01", "8-K", "1.03"), ("2015-06-30", "8-K", "1.03")]}, day))
+        self.assertIsNone(distress({**then, "ratings": {day: {"equity": -1, "period_end": "2015-03-31"}}}, day))
+
+    def test_float_known_on_the_day(self):
+        rows = [("2013-02-20", 4e8), ("2014-02-20", 5e8), ("2015-02-20", 5e11)]
+        self.assertTrue(large_enough(rows, "2014-06-30"))
+        self.assertFalse(large_enough(rows, "2015-06-30"))  # filed in thousands by mistake
+        self.assertFalse(large_enough(rows, "2012-06-30"))
+
+    def test_measures(self):
+        self.assertEqual(chance_lower([1, 2], [3, 4]), 1)
+        self.assertEqual(chance_lower([3], [3]), 0.5)
+        self.assertAlmostEqual(rank_correlation([1, 2, 3], [10, 20, 40]), 1)
+        self.assertEqual(out_of_order([1, 3, 2, 4], True), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

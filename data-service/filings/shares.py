@@ -105,7 +105,7 @@ def _on_balance_sheet(tagged, accession, filed):
 
 def _wrong_scale(diluted, count):
     """Some filings give the diluted count in thousands without saying so, or a thousand times too high."""
-    return not 1 / 100 < diluted.value / count.value < 100
+    return not 0 < count.value / 100 < diluted.value < 100 * count.value
 
 
 def outstanding(company, store, newest_filing):
@@ -114,6 +114,8 @@ def outstanding(company, store, newest_filing):
     The front page is the best source. The diluted count stands in when the front page leaves out a part of the company."""
     cover, diluted = company.facts.cover_shares(), company.diluted_shares()
     recent = cover and cover.value > 0 and company.end - cover.parts[0][1].end < OLD_AFTER
+    if diluted and diluted.value <= 0:
+        diluted = MISSING
     if recent and (not diluted or 0.7 <= cover.value / diluted.value <= 1.4):
         return cover
     found = MISSING

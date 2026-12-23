@@ -12,11 +12,11 @@ from . import sec
 from .banks import LEVERAGE_ONLY, read_capital
 from .companies import common_tickers, kind
 from .facts import FORMS, MISSING, Fact, Figure, add
-from .figures import BALANCES, FLOWS, Company
+from .figures import BALANCES, FLOWS, QUARTERLY, Company
 from .instance import add_missing
 from .lenders import LENDERS, read_own_debt
 from .market import split_factor
-from .printed import add_printed_labels, capital_spending_labels, cash_line, cost_label, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled, net_interest_label, printed_figures, provision_label, sales_label
+from .printed import add_printed_labels, capital_spending_labels, cash_line, cost_label, cost_not_printed, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled, net_interest_label, printed_figures, provision_label, sales_label
 from .restated import basis
 from .ratios import Inputs, ratios
 from .shares import diluted_by_class, in_listed_shares, on_one_scale, outstanding, per_listed
@@ -25,6 +25,7 @@ from .statements import read_statements
 STALE = 205  # a newest period older than this many days means the company stopped reporting
 LOOK_BACK = 400  # days in which filings missing from the bulk file are searched
 WORKERS = 4
+LONG_HISTORY, LONG_YEARS = ("sales", "operating_income", "pretax_income", "interest", "impairments"), 10
 
 
 def scaled(figure, factor):
@@ -34,11 +35,11 @@ def scaled(figure, factor):
     return Figure(figure.value * factor, figure.status, [(sign * factor, fact) for sign, fact in figure.parts], f"{note}restated for share splits, times {factor:g}")
 
 
-def _filing_for(filings, period_end):
+def _filing_for(filings, period_end, slack):
     """The report of a period; the SEC's own period date can be a few days off."""
     day = date.fromisoformat(period_end)
     for filing in filings:
-        if filing[1] and abs((date.fromisoformat(filing[1]) - day).days) <= 7:
+        if filing[1] and abs((date.fromisoformat(filing[1]) - day).days) <= slack:
             return filing
     return None
 
@@ -50,7 +51,7 @@ def read_company(store, cik, as_of, market=None):
     company = Company(cik, company_facts, as_of)
     if not company.end:
         return None
-    filing = _filing_for(store.filings(cik, as_of), company.period_end)
+    filing = _filing_for(store.filings(cik, as_of), company.period_end, store.period_slack)
     statements = read_statements(store, cik, filing[3]) if filing else {}
     cash_flow, income = (statements.get(name, ("", []))[1] for name in ("cash flow", "income statement"))
     spending, wear = capital_spending_labels(cash_flow), depreciation_labels(cash_flow)
@@ -81,7 +82,8 @@ def read_company(store, cik, as_of, market=None):
         readers[name] = lambda years: MISSING
     costs, only_part = cost_label(income, FLOWS["cost_of_sales"][1])
     readers["cost_of_sales"] = lambda years: company.cost_of_sales(years, costs)
-    if company.costs_without_wear or only_part:  # gross profit from it would look too good
+    company.costs_in_part = only_part or cost_not_printed(income, FLOWS["cost_of_sales"][1], company.facts, company.end)
+    if company.costs_without_wear or company.costs_in_part:  # gross profit from it would look too good
         readers["cost_of_sales"] = lambda years: MISSING
     cash = cash_line(statements.get("balance sheet", ("", []))[1])
     if cash:
@@ -95,17 +97,20 @@ def read_company(store, cik, as_of, market=None):
         line = current_investments_line(sheet_lines)
         labels = [line.label] if line else []
         readers["short_term_investments"] = lambda years: company.balance(labels, years)
-    readers["pretax_income"], readers["equity"] = company.pretax, company.equity
+    readers["pretax_income"], readers["equity"], readers["goodwill"] = company.pretax, company.equity, company.goodwill
     if provision:
         readers["credit_provision"] = lambda years: company.flow("credit_provision", years, [provision]) or company.flow("credit_provision", years)
     submissions = store.submissions(cik) or {}
-    sort = kind(submissions.get("sic"), company)
+    submissions["sic"] = store.industry_code(cik, as_of) or submissions.get("sic")
+    sort = kind(submissions["sic"], company)
+    if sort == "bank" and company.prints.get("net_interest_income"):
+        company.prints["sales"] = True  # they print the parts instead of a total
     if sort == "bank":  # a bank's sales are what it keeps after paying for its money
         def bank_sales(years):
             net, other = company.flow("net_interest_income", years), company.flow("noninterest_income", years)
             return add([net, other]) if net and other else company.flow("sales", years)
         readers["sales"] = bank_sales
-        capital = read_capital(store, cik, submissions["name"], store.filings(cik, as_of, FORMS), company.end)
+        capital = read_capital(store, cik, submissions.get("name", ""), store.filings(cik, as_of, FORMS), company.end)
         company.reports_only_leverage = capital.note == LEVERAGE_ONLY
         readers["cet1_ratio"] = lambda years: capital if years == 0 else MISSING
 
@@ -153,13 +158,18 @@ def read_company(store, cik, as_of, market=None):
     found = ratios(inputs, sort)
     for name in readers:  # the newest year is kept also when no ratio of this kind of company needs it
         inputs.figure(name)
+    for name in LONG_HISTORY:  # to compare today's margin with the company's own past
+        for years in range(LONG_YEARS):
+            inputs.figure(name, years)
+    quarters = {(name, back): company.quarter(name, back) for name in QUARTERLY for back in range(8)}
     return {
-        "cik": cik, "kind": sort, "industry": submissions.get("sicDescription", ""), "sic": submissions.get("sic", ""),
+        "cik": cik, "kind": sort, "industry": submissions.get("sicDescription", ""), "sic": submissions["sic"] or "",
         "period_end": company.period_end, "filed": filing[0] if filing else "", "accession": filing[3] if filing else "",
         "reporting": (date.fromisoformat(as_of) - date.fromisoformat(company.period_end)).days <= STALE,
         "added": added, "statements": {k: v[0] for k, v in statements.items()},
         "debt_status": status, "labelled_debt": company.labelled_debt().value, "printed_debt": printed,
-        "figures": inputs.kept, "ratios": found,
+        "figures": inputs.kept, "quarters": quarters, "ratios": found,
+        "first_day": date.fromordinal(company.facts.first_day()).isoformat(),
     }
 
 
@@ -188,7 +198,7 @@ def _writer(folder, name, header):
 
 
 def build(store, folder, as_of, only=None, workers=WORKERS):
-    """Writes companies, figures, figure_facts, ratios and debt_check. Returns the number of companies per outcome."""
+    """Writes companies, figures, figure_facts, quarters, ratios and debt_check. Returns the number of companies per outcome."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     tickers = common_tickers(store.listed())
@@ -197,9 +207,10 @@ def build(store, folder, as_of, only=None, workers=WORKERS):
     chosen = [c for c, (ticker, _, _) in sorted(tickers.items()) if not only or ticker in only]
     jobs = [(c, as_of, market.get(tickers[c][0])) for c in chosen]
     names = {
-        "companies.csv": "cik ticker name exchange outcome kind sic industry period_end filed accession filings_added_from_source balance_sheet_page income_statement_page cash_flow_page problem",
+        "companies.csv": "cik ticker name exchange outcome kind sic industry period_end filed accession filings_added_from_source balance_sheet_page income_statement_page cash_flow_page first_day problem",
         "figures.csv.gz": "cik ticker figure years_ago value status note",
         "figure_facts.csv.gz": "cik ticker figure years_ago times label unit period_start period_end value form filed accession",
+        "quarters.csv.gz": "cik ticker figure quarters_ago value",
         "ratios.csv.gz": "cik ticker kind ratio value before_limits status uses",
         "debt_check.csv": "cik ticker status debt_used debt_from_labels debt_printed lines_add_up printed_lines page accession",
     }
@@ -214,7 +225,7 @@ def build(store, folder, as_of, only=None, workers=WORKERS):
             f = found or {}
             pages = f.get("statements", {})
             write("companies.csv", [cik, ticker, name, exchange, outcome, f.get("kind"), f.get("sic"), f.get("industry"), f.get("period_end"), f.get("filed"), f.get("accession"),
-                                    " ".join(f.get("added", [])), pages.get("balance sheet"), pages.get("income statement"), pages.get("cash flow"), problem])
+                                    " ".join(f.get("added", [])), pages.get("balance sheet"), pages.get("income statement"), pages.get("cash flow"), f.get("first_day"), problem])
             if outcome != "read":
                 continue
             for (figure, years), v in sorted(f["figures"].items()):
@@ -222,6 +233,9 @@ def build(store, folder, as_of, only=None, workers=WORKERS):
                 for times, fact in v.parts:
                     label, unit, start, end, value, form, filed, accession = fact
                     write("figure_facts.csv.gz", [cik, ticker, figure, years, times, label, unit, date.fromordinal(start) if start else "", date.fromordinal(end), value, form, filed, accession])
+            for (figure, back), v in f["quarters"].items():
+                if v:
+                    write("quarters.csv.gz", [cik, ticker, figure, back, v.value])
             for r in f["ratios"]:
                 write("ratios.csv.gz", [cik, ticker, f["kind"], r.name, r.value, r.raw, r.status, " ".join(f"{n}[{y}]" for n, y in r.uses)])
             p, used = f["printed_debt"], f["figures"].get(("debt", 0), MISSING)

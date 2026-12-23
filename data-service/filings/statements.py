@@ -76,6 +76,9 @@ def kind_of(lines):
 
 def read_statements(store, cik, accession, wanted=("balance sheet", "income statement", "cash flow")):
     """{kind: (page name, lines)}; stops as soon as everything wanted is found."""
+    found = store.saved_statements(cik, accession)
+    if found is not None:
+        return found
     found = {}
     for number in range(FIRST_PAGE, LAST_PAGE + 1):
         name = f"R{number}.htm"
