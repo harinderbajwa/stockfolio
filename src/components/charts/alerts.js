@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, roleName: (id: string) => string }} ctx
+ * @param {{ esc: (s: any) => string, on: Function, roleName: (id: string) => string, onChange: () => void }} ctx onChange runs when state() may have changed
  */
 export function mountAlerts(box, ctx) {
   const { esc, on, roleName } = ctx;
@@ -44,7 +44,8 @@ export function mountAlerts(box, ctx) {
   }
   const cols = 'id, symbol, role, notify_forming, enabled';
 
-  function paint() {
+  const paint = () => { draw(); ctx.onChange(); };
+  function draw() {
     if (!loaded) { box.innerHTML = ''; return; }
     if (broken) { box.innerHTML = `<p class="d">${esc(msg)}</p>`; return; }
     if (!allowed || !sym) { box.innerHTML = '<p class="d">Email alerts work for US stocks and ETFs, not imported files.</p>'; return; }
@@ -64,13 +65,13 @@ export function mountAlerts(box, ctx) {
     box.innerHTML = h;
   }
 
+  const turnOn = () => { const a = mine();
+    return act(() => a ? db.from('alerts').update({ enabled: true }).eq('id', a.id).select(cols).single() : db.from('alerts').insert({ symbol: sym, role }).select(cols).single()); };
   on(box, 'click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled || busy) return;
     const a = mine();
-    if (b.dataset.a === 'on') {
-      if (a) act(() => db.from('alerts').update({ enabled: true }).eq('id', a.id).select(cols).single());
-      else act(() => db.from('alerts').insert({ symbol: sym, role }).select(cols).single());
-    } else if (b.dataset.a === 'off' && a) act(() => db.from('alerts').update({ enabled: false }).eq('id', a.id).select(cols).single());
+    if (b.dataset.a === 'on') turnOn();
+    else if (b.dataset.a === 'off' && a) act(() => db.from('alerts').update({ enabled: false }).eq('id', a.id).select(cols).single());
   });
   on(box, 'change', e => {
     const a = mine();
@@ -79,6 +80,10 @@ export function mountAlerts(box, ctx) {
 
   paint(); load();
   return {
+    /** can: alerts work for this stock; on: this one is switched on for this holding time. */
+    state: () => ({ can: loaded && !broken && allowed && !!sym, on: !!mine()?.enabled, busy }),
+    /** Switches the alert on; false when that did not work. */
+    async turnOn() { if (!busy) await turnOn(); return !!mine()?.enabled; },
     setCurrent(s, r, ok = true) {
       if (s === sym && r === role && ok === allowed) return;
       sym = s; role = r; allowed = ok; msg = ''; paint();

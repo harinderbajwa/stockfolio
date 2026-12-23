@@ -10,7 +10,7 @@ import { explainSignal } from "@/lib/chart-rules/plain";
 import { shareWords, signalWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
 import { watchQuotes } from "@/lib/live-quotes";
-import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone } from "@/lib/portfolio";
+import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone, type Totals } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import { WeeklyOffer } from "@/components/weekly-email";
 import { RoughRide } from "./rough-ride";
@@ -19,20 +19,20 @@ import styles from "./portfolio.module.css";
 // Everything the member owns on one page: the summary, what needs a look, and each stock
 // with its signal. Every stock opens its chart. The signals come from /api/portfolio/signals.
 
-const usd = (v: number, digits = Math.abs(v) >= 1000 ? 0 : 2) =>
+export const usd = (v: number, digits = Math.abs(v) >= 1000 ? 0 : 2) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
-const change = (v: number) => `${v < 0 ? "−" : "+"}${usd(Math.abs(v))}`;
-const pct = (v: number) => `${v < 0 ? "−" : "+"}${(Math.abs(v) * 100).toFixed(1)}%`;
-const partOf = (v: number) => (v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`);
-const arrow = (v: number) => (v < 0 ? "▼" : "▲");
-const side = (v: number) => (v < 0 ? "neg" : "pos");
-const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
+export const change = (v: number) => `${v < 0 ? "−" : "+"}${usd(Math.abs(v))}`;
+export const pct = (v: number) => `${v < 0 ? "−" : "+"}${(Math.abs(v) * 100).toFixed(1)}%`;
+export const partOf = (v: number) => (v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`);
+export const arrow = (v: number) => (v < 0 ? "▼" : "▲");
+export const side = (v: number) => (v < 0 ? "neg" : "pos");
+export const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
 /** The chart with "Help me decide" open, for a falling stock. */
-const help = (s: string) => `/charts?help=1#${encodeURIComponent(s)}`;
+export const help = (s: string) => `/charts?help=1#${encodeURIComponent(s)}`;
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
 /** Symbols that every device can draw, also when small. */
-const icon = (s: StockSignal) => (s.key === "trim" ? "$" : s.icon);
+export const icon = (s: StockSignal) => (s.key === "trim" ? "$" : s.icon);
 
 /** The colors on the map, in words. */
 const GROUPS: { tone: Tone; icon: string; name: string }[] = [
@@ -75,9 +75,10 @@ function useSignals(symbols: string, role: RoleId) {
   return { signals: got.key === key ? got.signals : {}, retry: () => setTries((n) => n + 1) };
 }
 
-type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null; /** how many average prices are estimates */ estimated: number };
+export type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null; /** how many average prices are estimates */ estimated: number };
 
-export function Portfolio({ user, holdFor, holdings, failed, problem, estimated }: Props) {
+/** What both layouts show: prices, totals, signals and what was sold. */
+export function usePortfolio({ user, holdFor, holdings }: Props) {
   const router = useRouter();
   const plan = useHoldPlan(user, holdFor);
   const [quotes, setQuotes] = useState<Record<string, Quote> | null>(null);
@@ -105,8 +106,17 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
   const outside = useMemo(() => outsideHours(lines, quotes ?? {}), [lines, quotes]);
   const signal = (s: string) => { const x = signals[s]; return x === "failed" ? undefined : x; };
   const missed = Object.values(signals).filter((x) => x === "failed").length;
+  return { plan, quotes, past, lines, totals, outside, signal, signals, retry, missed };
+}
 
-  if (failed) return <main className="wrap"><h1>Your portfolio</h1><p className="notice error" role="alert">Could not load your stocks. Reload the page to try again.</p></main>;
+export const Failed = () => <main className="wrap"><h1>Your portfolio</h1><p className="notice error" role="alert">Could not load your stocks. Reload the page to try again.</p></main>;
+
+/** Everything on one page. The other layout is in answer.tsx. */
+export function Portfolio(props: Props) {
+  const { holdings, failed, problem, estimated } = props;
+  const { plan, quotes, past, lines, totals, outside, signal, signals, retry, missed } = usePortfolio(props);
+
+  if (failed) return <Failed />;
 
   return (
     <main className={`wrap ${styles.page}`}>
@@ -131,16 +141,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
               <p className={styles.did}><span>Against the S&amp;P 500</span><Link href="/portfolio/results">How did I do?</Link></p>
             </div>
             {quotes && totals.worth > 0 && <StockMap lines={lines} signal={signal} />}
-            {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (
-              <p className={styles.fine}>
-                {[totals.unpriced && `${count(totals.unpriced)} not counted: no share count or price`, totals.unpaid && `${count(totals.unpaid)} not in the gain: price paid not known`].filter(Boolean).join(". ")}.
-              </p>
-            )}
-            {estimated > 0 && (
-              <p className={styles.fine}>
-                The price paid is an estimate for {count(estimated)} you sold part of. <Link href="/account#averages">Enter the average Robinhood shows</Link>
-              </p>
-            )}
+            <Uncounted quotes={quotes} totals={totals} estimated={estimated} />
           </section>
 
           <Look lines={lines} signal={signal} />
@@ -149,20 +150,44 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
           {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
           <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />
           {past.sold.length > 0 && <Sold sold={past.sold} />}
-          <p className={styles.fine}>
-            Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
-            {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
-            Signals are based on price patterns only. Not financial advice.
-          </p>
+          <FinePrint outside={!!outside} />
         </>
       )}
     </main>
   );
 }
 
-const count = (n: number) => `${n} ${n === 1 ? "stock" : "stocks"}`;
+export const count = (n: number) => `${n} ${n === 1 ? "stock" : "stocks"}`;
 
-function Empty() {
+/** What the totals leave out. */
+export function Uncounted({ quotes, totals, estimated }: { quotes: Record<string, Quote> | null; totals: Totals; estimated: number }) {
+  return (
+    <>
+      {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (
+        <p className={styles.fine}>
+          {[totals.unpriced && `${count(totals.unpriced)} not counted: no share count or price`, totals.unpaid && `${count(totals.unpaid)} not in the gain: price paid not known`].filter(Boolean).join(". ")}.
+        </p>
+      )}
+      {estimated > 0 && (
+        <p className={styles.fine}>
+          The price paid is an estimate for {count(estimated)} you sold part of. <Link href="/account#averages">Enter the average Robinhood shows</Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+export function FinePrint({ outside }: { outside: boolean }) {
+  return (
+    <p className={styles.fine}>
+      Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
+      {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
+      Signals are based on price patterns only. Not financial advice.
+    </p>
+  );
+}
+
+export function Empty() {
   return (
     <div className={`card ${styles.empty}`}>
       <p>Add what you own to see it all here, with a signal for each stock.</p>
@@ -176,10 +201,10 @@ function Figure({ label, value, part }: { label: string; value: number | null; p
   return <p className={styles.figure}><span>{label}</span><b className={side(value)}><i aria-hidden="true">{arrow(value)}</i> {change(value)}</b><small className={side(value)}>{pct(part)}</small></p>;
 }
 
-type Signal = (s: string) => StockSignal | undefined;
+export type Signal = (s: string) => StockSignal | undefined;
 
 /** Every stock as a tile: the size is how much money is in it, the color its signal. */
-function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
+export function StockMap({ lines, signal, tall, onRest }: { lines: Line[]; signal: Signal; /** more room for it */ tall?: boolean; /** instead of jumping to the list on this page */ onRest?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [over, setOver] = useState<string | null>(null);
@@ -189,7 +214,7 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
     return () => ro.disconnect();
   }, []);
 
-  const height = width < 560 ? 300 : 280;
+  const height = tall ? 400 : width < 560 ? 300 : 280;
   const priced = lines.filter((l) => l.worth != null).sort((a, b) => b.worth! - a.worth!);
   // Tiles too small to read are put together in one.
   const shown = priced.filter((l, i) => i < (width < 560 ? 12 : 24) && l.part! * width * height >= 1500);
@@ -212,7 +237,7 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
       <div className={styles.map} ref={box} style={{ height }} onMouseLeave={() => setOver(null)}>
         {tiles.map(({ item: l, x, y, w, h }) => {
           const place = { left: x, top: y, width: Math.max(0, w - 2), height: Math.max(0, h - 2) };
-          if (!l) return <a key="rest" href="#stocks" className={`${styles.tile} ${styles.rest}`} style={place} aria-label={`${small.length} smaller stocks`}>{w > 62 && h > 24 && <b>+{small.length} more</b>}</a>;
+          if (!l) return <a key="rest" href="#stocks" onClick={onRest && ((e) => { e.preventDefault(); onRest(); })} className={`${styles.tile} ${styles.rest}`} style={place} aria-label={`${small.length} smaller stocks`}>{w > 62 && h > 24 && <b>+{small.length} more</b>}</a>;
           const s = signal(l.s), word = s ? signalWords(s) : "";
           return (
             <Link key={l.s} href={chart(l.s)} prefetch={false} style={place} className={`${styles.tile} ${s ? styles[s.tone] : ""}`}
@@ -239,7 +264,7 @@ function StockMap({ lines, signal }: { lines: Line[]; signal: Signal }) {
 }
 
 type Card = { l: Line; tone: Tone; icon: string; text: string; tip: Tip | null; rank: number; /** opens "Help me decide" */ help?: boolean };
-const ONE_COMPANY: Tip = {
+export const ONE_COMPANY: Tip = {
   means: "If this one company has bad news, a big part of your money drops with it.",
   todo: "Spreading money over more companies softens that. You can do it slowly, by putting new money elsewhere.",
   short: "Put new money in other stocks",
@@ -280,7 +305,7 @@ function Look({ lines, signal }: { lines: Line[]; signal: Signal }) {
   );
 }
 
-function Spark({ data, up }: { data: number[]; up: boolean }) {
+export function Spark({ data, up }: { data: number[]; up: boolean }) {
   if (data.length < 2) return null;
   const lo = Math.min(...data), hi = Math.max(...data), W = 120, H = 32;
   const y = (v: number) => (hi === lo ? H / 2 : H - 3 - ((v - lo) / (hi - lo)) * (H - 6));
@@ -326,7 +351,7 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
   );
 }
 
-function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Signals; quotes: Record<string, Quote> | null; since: History["since"] }) {
+export function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Signals; quotes: Record<string, Quote> | null; since: History["since"] }) {
   const [sort, setSort] = useState<Sort>("worth");
   const [all, setAll] = useState(false);
   const rank = (l: Line) => { const s = signals[l.s]; return s && s !== "failed" ? URGENT.indexOf(s.key) : URGENT.length; };
@@ -358,7 +383,7 @@ function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Sig
   );
 }
 
-function Sold({ sold }: { sold: History["sold"] }) {
+export function Sold({ sold }: { sold: History["sold"] }) {
   const [all, setAll] = useState(false);
   const known = sold.filter((x) => x.gain != null), total = known.reduce((t, x) => t + x.gain!, 0);
   const sorted = sold.toSorted((a, b) => Math.abs(b.gain ?? 0) - Math.abs(a.gain ?? 0)), top = Math.max(...known.map((x) => Math.abs(x.gain!)), 1);

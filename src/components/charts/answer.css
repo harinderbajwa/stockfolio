@@ -1,0 +1,142 @@
+/* The "answer on top" layout of /charts. The parts inside the panels keep their look from charts.css. */
+@media (min-width: 981px) { .sf-charts.sf-new, .sf-charts.sf-new > .wrap { display: flex; flex-direction: column; flex: 1 0 auto; } }
+
+/* one line: which stock, what it costs, and the holding time */
+.sf-new .topline { position: relative; z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 0 12px; }
+.sf-new .topline .combo input { width: 110px; min-height: 44px; }
+.sf-new .topline > button, .sf-new .mylists > button { min-height: 44px; }
+.sf-new .which { flex: 0 1 auto; max-width: 200px; }
+.sf-new .which .sub { overflow: hidden; font-size: 15px; font-weight: 600; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.sf-new .regime { position: relative; font-size: 13px; }
+.sf-new .regime summary { min-height: 24px; line-height: 24px; }
+.sf-new .regime[open] p { position: relative; }
+.sf-new .regime p { width: 230px; }
+.sf-new .now { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; line-height: 1.2; }
+.sf-new .now small { grid-column: 1 / 3; }
+.sf-new .now > b { font-size: 24px; }
+.sf-new .now .chg { font-size: 16px; }
+.sf-new .cost { max-width: 300px; }
+.sf-new .ext { margin: 0; font-size: 13px; line-height: 1.35; }
+.sf-new .holdpick { flex-direction: column; align-items: flex-start; margin-left: auto; gap: 2px; }
+.sf-new .holdpick .lab { font-size: 13px; line-height: 1.2; }
+.sf-new .holdpick .opts { gap: 0; }
+.sf-new .holdpick .opts button { min-height: 40px; padding: 0 9px; }
+.sf-new .holdpick .opts button + button { margin-left: -1px; }
+
+.sf-new .mylists { position: relative; }
+.sf-new .mylists > button[aria-expanded="true"] { background: var(--panel); }
+.sf-new .listpanel { position: absolute; z-index: 25; top: calc(100% + 6px); left: 0; width: 390px; max-width: calc(100vw - 40px); max-height: min(72vh, 640px); padding: 16px; overflow-y: auto; border: 1px solid var(--rule); background: var(--bg); box-shadow: 0 12px 32px rgb(0 0 0 / .22); }
+.sf-new .listpanel h2 { margin: 0 0 6px; font-size: 16px; }
+.sf-new .listpanel section + h2 { margin-top: 20px; }
+.sf-new .listpanel .wl { display: block; min-height: 0; border: 0; }
+.sf-new .listpanel .wlhead { padding: 0 0 6px; }
+.sf-new .listpanel .wlitems { display: block; margin: 0; padding: 0; overflow: visible; }
+.sf-new .listpanel .wlitems li { grid-template-columns: 62px minmax(0, 1fr) auto 66px; justify-content: stretch; min-height: 44px; padding: 6px 8px; border-top: 1px solid var(--rule); }
+.sf-new .listpanel .wlitems .go span { position: static; width: auto; height: auto; overflow: hidden; clip: auto; font-size: 13px; color: var(--mute); text-overflow: ellipsis; white-space: nowrap; line-height: 21px; }
+.sf-new .listpanel .wlitems .px { grid-area: 1 / 3; }
+.sf-new .listpanel .wlitems .chg { grid-area: 1 / 4; justify-self: end; line-height: 21px; }
+.sf-new .listpanel .wlitems .out { grid-column: 1 / 5; text-align: right; }
+.sf-new .listpanel .wlitems li:has(.x) { padding-right: 36px; }
+
+/* the answer */
+.sf-new .answer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 18px 56px; min-height: 216px; padding: 22px 30px; color: var(--bg); background: var(--mute); }
+.sf-new .answer.up { background: var(--up); } .sf-new .answer.down { background: var(--down); } .sf-new .answer.wait { background: var(--wait); }
+.sf-new .answer small { color: inherit; }
+.sf-new .answer p { margin: 0; }
+.sf-new .answer .for { font-size: 14px; }
+.sf-new .answer .title { position: relative; display: flex; align-items: flex-start; gap: 2px; width: fit-content; max-width: 100%; }
+.sf-new .answer h1 { display: flex; gap: 12px; margin: 4px 0 8px; font-size: clamp(22px, 1.9vw, 31px); }
+.sf-new .answer .ic { font-family: var(--sans); }
+.sf-new .answer .ask { position: static; flex: none; color: inherit; }
+.sf-new .answer .ask span { color: inherit; }
+.sf-new .answer .ask:hover span, .sf-new .answer .ask[aria-expanded="true"] span { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.sf-new .answer .tipbox { display: none; width: 420px; max-width: 100%; border: 1px solid var(--bg); }
+.sf-new .answer .ask[aria-expanded="true"] + .tipbox { display: block; }
+@media (hover: hover) { .sf-new .answer .ask:hover + .tipbox { display: block; } }
+.sf-new .answer .sum { max-width: 64ch; font-size: 16px; line-height: 1.45; }
+.sf-new .answer .warnline { max-width: 64ch; margin-top: 8px; padding-left: 10px; border-left: 3px solid currentColor; font-size: 15px; line-height: 1.45; }
+.sf-new .acts, .sf-new .ownq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.sf-new .answer button:not(.ask) { min-height: 44px; border-color: currentColor; background: none; color: inherit; font-weight: 600; }
+.sf-new .answer .acts .solid { border-color: var(--bg); background: var(--bg); color: var(--ink); }
+.sf-new .answer button:not(.ask):hover { text-decoration: underline; text-underline-offset: 4px; }
+.sf-new .answer button:focus-visible { outline-color: currentColor; }
+.sf-new .ownq { margin-top: 10px; font-size: 15px; }
+.sf-new .ownq span { font-weight: 600; }
+.sf-new .ownq small { font-size: 14px; }
+
+/* where the price can go, on one line */
+.sf-new .ruler { font-size: 15px; font-variant-numeric: tabular-nums; }
+.sf-new .ruler .reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.sf-new .ruler .reach b { font: 400 19px/1.3 var(--wide); letter-spacing: -.03em; }
+.sf-new .ruler .reach small { font-size: 14px; }
+.sf-new .track { position: relative; height: 26px; margin: 10px 0 12px; }
+.sf-new .track::before { content: ""; position: absolute; inset: 12px 0 auto; height: 2px; background: color-mix(in srgb, currentColor 40%, transparent); }
+.sf-new .track .span { position: absolute; top: 9px; height: 8px; background: color-mix(in srgb, currentColor 55%, transparent); }
+.sf-new .track .tick { position: absolute; top: 2px; width: 3px; height: 22px; margin-left: -1px; background: currentColor; }
+.sf-new .track .ball { position: absolute; top: 1px; width: 24px; height: 24px; margin-left: -12px; box-shadow: 0 0 0 2px var(--bg); }
+.sf-new .ruler dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 24px; margin: 0; }
+.sf-new .ruler dt { font-size: 14px; }
+.sf-new .ruler dd { margin: 0; }
+.sf-new .ruler dd b { font-size: 19px; font-weight: 600; }
+.sf-new .ruler .odds { font-size: 14px; line-height: 1.35; }
+.sf-new .ruler .here { display: none; }
+
+/* the panels */
+.sf-new > .wrap > .hint { margin: 8px 0 0; font-size: 14px; }
+.sf-new .panel { padding: 18px 0 20px; }
+.sf-new .panel h2 { margin-bottom: 12px; font-size: 19px; }
+.sf-new .panel h3:first-child { margin-top: 0; }
+.sf-new .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 28px 56px; }
+.sf-new .two .rets { grid-template-columns: minmax(0, 1fr); }
+.sf-new .panel[data-panel="chart"] { padding: 10px 0 8px; }
+@media (min-width: 981px) { .sf-new .panel[data-panel="chart"] { flex: 1 0 auto; display: flex; } }
+.sf-new .chartarea { position: relative; top: 0; flex: 1; height: auto; min-height: 0; max-height: none; }
+.sf-new .chartarea > .chartbox { flex: 1 0 340px; }
+.sf-new .chartbar .seg button, .sf-new .chartbar > button { min-height: 40px; }
+.sf-new .shape { margin-top: 6px; padding-top: 8px; }
+.sf-new .shape h2 { margin-bottom: 0; font-size: 15px; }
+.sf-new .shape p { font-size: 14px; }
+@media (min-width: 981px) {
+  /* the tools lie over the chart, so opening them moves nothing */
+  .sf-new .chartarea:has(.tools:not([hidden])) { position: relative; }
+  .sf-new .tools { position: absolute; z-index: 8; top: 48px; right: 0; width: min(660px, 100%); margin: 0; border: 1px solid var(--rule); box-shadow: 0 12px 32px rgb(0 0 0 / .22); }
+  .sf-new .shape { display: flex; align-items: center; gap: 4px 20px; flex-wrap: wrap; }
+  .sf-new .shape .top { flex: 1 1 60%; align-items: center; }
+  .sf-new .shape .top > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  .sf-new .shape .watchline { margin: 0; }
+  .sf-new .shape .more { order: 3; flex-basis: 100%; margin: 0; }
+}
+.sf-new .whycols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 48px; }
+.sf-new .whycols p { font-size: 15px; line-height: 1.45; margin: 0 0 10px; }
+.sf-new .whycols .d { font-size: 14px; }
+.sf-new .decide { margin-top: 0; }
+.sf-new .mine { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px 56px; }
+.sf-new .mine .alertctl { margin: 0; padding: 0; border: 0; font-size: 15px; }
+.sf-new .mine .own { font-size: 15px; }
+.sf-new .mine + .decide, .sf-new .panel > .trades { margin-top: 28px; }
+.sf-new .bumpy, .sf-new .pair { max-width: 1240px; }
+.sf-new footer { margin-top: auto; padding: 0; }
+.sf-new footer summary { display: flex; align-items: center; min-height: 36px; width: max-content; max-width: 100%; cursor: pointer; }
+
+@media (max-width: 1360px) and (min-width: 861px) {
+  .sf-new .topline { column-gap: 10px; }
+  .sf-new .topline .combo input { width: 92px; }
+  .sf-new .which { max-width: 168px; }
+  .sf-new .holdpick .opts button { padding: 0 7px; }
+}
+@media (max-width: 1100px) { .sf-new .whycols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .sf-new .answer { grid-template-columns: minmax(0, 1fr); margin-inline: -20px; padding: 20px; }
+  .sf-new .topline { gap: 8px 10px; padding-top: 4px; }
+  .sf-new .topline .combo { order: 1; flex: 1 1 80px; }
+  .sf-new .topline .combo input { width: 100%; }
+  .sf-new .mylists { order: 2; position: static; }
+  .sf-new .listpanel { left: 0; top: 60px; }
+  .sf-new .topline > [data-el="star"] { order: 3; }
+  .sf-new .which { order: 4; flex: 1 1 38%; max-width: none; }
+  .sf-new .cost { order: 5; max-width: none; }
+  .sf-new .holdpick { order: 6; width: 100%; margin: 0; }
+  .sf-new .holdpick .opts { display: flex; flex-wrap: nowrap; }
+  .sf-new .holdpick .opts button { flex: 1 1 auto; min-height: 44px; padding: 2px 6px; font-size: 13px; line-height: 1.2; }
+  .sf-new .two, .sf-new .whycols { grid-template-columns: minmax(0, 1fr); }
+}

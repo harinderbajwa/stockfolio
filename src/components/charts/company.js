@@ -8,8 +8,9 @@ const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month:
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
 /**
- * @param {{ first: HTMLElement, below: HTMLElement, line: HTMLElement }} places the two places for the card, and the line under the signal
- * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string }} ctx
+ * @param {{ first: HTMLElement | null, below: HTMLElement, line: HTMLElement | null }} places the two places for the card, and the line under the signal.
+ *   Without `first` the card has a tab of its own, where it is always open
+ * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string, onRead: (V: any) => void }} ctx onRead gets the letter and its words, or null
  */
 export function mountCompany({ first, below, line }, ctx) {
   const { esc, on } = ctx;
@@ -82,13 +83,16 @@ export function mountCompany({ first, below, line }, ctx) {
     const none = !x || x.fund === true || ready && !r && x.fund !== false;
     let h = '';
     if (!none) {
-      const small = x.role === 'day' || x.role === 'short';
+      const small = first && (x.role === 'day' || x.role === 'short');
       h = r === 'failed' ? '<p class="empty">Could not load the company rating right now.</p>' : !ready ? '<p class="empty">Looking up the company…</p>'
         : small && !opened ? '<button type="button" data-open aria-expanded="false">About the company</button>'
         : card(r) + (small ? '<p class="depth"><button type="button" class="quiet" data-close aria-expanded="true">Close</button></p>' : '');
     }
-    const top = x?.role === 'long';
-    fill(first, top ? h : ''); fill(below, top ? '' : h);
+    const top = first && x?.role === 'long';
+    if (first) fill(first, top ? h : '');
+    fill(below, top ? '' : h);
+    ctx.onRead(!none && ready ? readCompany(r, today()) : null);
+    if (!line) return;
 
     const V = !none && ready && x.role !== 'day' ? readCompany(r, today()) : null;
     line.hidden = !V?.letter;
@@ -96,7 +100,7 @@ export function mountCompany({ first, below, line }, ctx) {
     if (line.shown !== l) line.innerHTML = line.shown = l;
   }
 
-  for (const place of [first, below]) on(place, 'click', e => {
+  for (const place of [first, below].filter(Boolean)) on(place, 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if ('open' in b.dataset || 'close' in b.dataset) opened = 'open' in b.dataset;
     else if (b.dataset.depth) ctx.setDepth(+b.dataset.depth);
@@ -104,7 +108,7 @@ export function mountCompany({ first, below, line }, ctx) {
     paint();
     place.querySelector('button[data-depth], button[data-open]')?.focus({ preventScroll: true });
   });
-  on(line, 'click', e => {
+  if (line) on(line, 'click', e => {
     if (!e.target.closest('[data-see]')) return;
     opened = true; paint();
     const place = first.hidden ? below : first;

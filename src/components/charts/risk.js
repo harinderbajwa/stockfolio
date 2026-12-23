@@ -16,7 +16,7 @@ const pct = v => `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`;
 /**
  * @param {HTMLElement} box the "How bumpy is it?" part of the page
  * @param {HTMLElement} soon the "Coming up" part
- * @param {{ esc: (s: any) => string }} ctx
+ * @param {{ esc: (s: any) => string, onRead: (x: { ride: string, soon: string }) => void }} ctx onRead gets both answers in a few words
  */
 export function mountRisk(box, soon, ctx) {
   const { esc } = ctx, card = box.closest('.risk'), soonCard = soon.closest('.risk');
@@ -91,6 +91,18 @@ export function mountRisk(box, soon, ctx) {
     if (open) el.querySelector('details')?.setAttribute('open', '');
     if (focus) el.querySelector('summary')?.focus({ preventScroll: true });
   }
+  let told = '';
+  function soonWords() {
+    const g = x && got[x.sym], n = g?.next ? daysBetween(today(), g.next) : null;
+    if (x?.fund === false && n != null && n >= 0) return n === 0 ? 'Earnings today' : n === 1 ? 'Earnings tomorrow' : `Earnings ${date(g.next)}`;
+    const days = Array.isArray(econ) ? econ.filter(d => d.day >= today()) : null;
+    return !days ? 'Dates' : days.length ? `US reports on ${days.length} day${days.length === 1 ? '' : 's'}` : 'Nothing big this week';
+  }
+  /** The likely prices in a week, once we know whether an earnings report comes in it. */
+  function week() {
+    const g = x && got[x.sym];
+    return x && (x.fund || (g && g !== 'loading')) ? readRange(x.daily, x.price, WEEK, x.fund ? null : g) : null;
+  }
   function paint() {
     const r = x && readRisk(x.daily, x.price);
     card.hidden = !r; soonCard.hidden = !x;
@@ -102,6 +114,8 @@ export function mountRisk(box, soon, ctx) {
     if (h !== shown) fill(box, shown = h);
     const e = x && earningsBlock(), c = !x ? '' : (e ? `<div>${e}</div>` : '') + `<div>${economicBlock()}</div>`;
     if (c !== soonShown) fill(soon, soonShown = c);
+    const said = JSON.stringify([x?.sym, r?.ride.name, soonWords(), !!week()]);
+    if (x && said !== told) { told = said; ctx.onRead({ ride: r?.ride.name ?? '', soon: soonWords() }); }
   }
 
   return {
@@ -110,6 +124,9 @@ export function mountRisk(box, soon, ctx) {
      * @param {{ sym: string, daily: { t: string, c: number }[], price: number, shares: number | null, fund: boolean | null, money: (n: number) => string } | null} next
      */
     show(next) { x = next; paint(); if (x) loadEconomic(); if (x?.fund === false) loadReports(x.sym); },
+    about,
+    /** The likely prices of this stock in a week, or null while we do not know. */
+    week: sym => x?.sym === sym ? week() : null,
     dispose() { disposed = true; },
   };
 }

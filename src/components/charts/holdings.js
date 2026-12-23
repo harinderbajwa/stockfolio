@@ -17,7 +17,7 @@ const FIELDS = [
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, onChange: () => void }} ctx onChange runs when the open stock's answer changes
+ * @param {{ esc: (s: any) => string, on: Function, onChange: () => void, onReady: () => void }} ctx onChange runs when the open stock's answer changes, onReady once the saved answers are in
  */
 export function mountHoldings(box, ctx) {
   const { esc, on, onChange } = ctx;
@@ -40,7 +40,7 @@ export function mountHoldings(box, ctx) {
     if (disposed) return;
     ready = true;
     paint();
-    if (pos(sym)) onChange();
+    if (pos(sym)) onChange(); else ctx.onReady();
     priceAll();
     // Bring a SnapTrade connection up to date if it is due, then show what changed.
     const r = await fetch('/api/connections/sync', { method: 'POST' }).then(x => x.ok ? x.json() : null).catch(() => null);
@@ -113,10 +113,10 @@ export function mountHoldings(box, ctx) {
     if (at && !busy) { box.querySelector(`[data-a="${at}"]`)?.focus({ preventScroll: true }); at = null; }
   }
 
+  const answer = owns => { if (rows[sym]?.owns !== owns) put({ owns, paid: null, shares: null, budget: null }); };
   on(box, 'click', e => {
     const k = e.target.closest('button')?.dataset.a; if (!k || busy) return;
-    if (k === 'no' && rows[sym]?.owns !== false) put({ owns: false, paid: null, shares: null, budget: null });
-    else if (k === 'yes' && !rows[sym]?.owns) put({ owns: true, paid: null, shares: null, budget: null });
+    if (k === 'no' || k === 'yes') answer(k === 'yes');
     else if (k === 'clear') put(null);
   });
   on(box, 'submit', e => {
@@ -141,6 +141,11 @@ export function mountHoldings(box, ctx) {
   return {
     /** @returns {import('@/lib/chart-rules/position').Position | null} */
     get: pos,
+    ready: () => ready,
+    /** Answers "Do you own this stock?" for the open one. */
+    answer(owns) { if (ready && !busy) answer(owns); },
+    /** Every stock they said they own or that their account holds. */
+    owned: () => [...new Set([...Object.keys(rows), ...Object.keys(fromBroker)])].filter(s => pos(s)?.owns).sort(),
     /** The open stock's part of all the stocks they entered, or null when there is nothing to compare. */
     weight(s) {
       const list = held();

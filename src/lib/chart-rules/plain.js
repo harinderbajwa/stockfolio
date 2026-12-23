@@ -93,8 +93,15 @@ export function plainChecks(L) {
 export const VIEW_NAMES = { bias: 'Big picture', setup: 'Main view', trigger: 'Close-up' };
 export const TREND_WORDS = { up: 'going up', down: 'going down', range: 'sideways' };
 
-/** Plain names for the health verdict of readChart in engine.js. */
-export function plainHealth(r) {
+/**
+ * Plain names for the health verdict of readChart in engine.js. The signal goes by the direction and this
+ * by many smaller signs, so the two can differ. Then the title says so, and never sounds like the opposite advice.
+ * @param {any} r
+ * @param {number} [side] which way the signal says the price has been going: 1, -1 or 0
+ */
+export function plainHealth(r, side = 0) {
+  if (r.bias > 0 && side < 0) return { tone: 'wait', title: 'Falling, with some good signs', short: 'Some good signs' };
+  if (r.bias < 0 && side > 0) return { tone: 'wait', title: 'Rising, with some warning signs', short: 'Some warnings' };
   if (r.bias > 0) return { tone: 'up', title: 'Looking strong' };
   if (r.bias < 0) return { tone: 'down', title: 'Looking weak' };
   return { tone: 'wait', title: 'Mixed picture' };
@@ -203,7 +210,7 @@ const EXPLAIN = {
   'Warning: the rise has broken': ['The price was climbing in steps: up, a small dip, then higher again. Now it has dropped below its last dip, so the climb may be over.', NOT_SELL, REVIEW],
   'Warning: new low': ['The price kept going up and down between two levels. Now it has dropped below the bottom one, where buyers used to step in.', NOT_SELL, REVIEW],
   'Warning: falling trend': ['The price is going down in steps: each bounce stops lower than the last one. It has just started another step down.', NOT_SELL, REVIEW],
-  ...Object.fromEntries(Object.keys(PERIOD).map(role => [fallingTitle(role), ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Don\'t buy more, no rush to sell']])),
+  ...Object.fromEntries(Object.keys(PERIOD).map(role => [fallingTitle(role), ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Do not buy more, no rush to sell']])),
   'Consider taking some profit': ['The price is still climbing, but it is close to a level where it has turned back before.', 'If you are ahead, you could sell a part to keep some of the gain. There is no need to sell it all.'],
   'Hold, do not add': ['The price is moving sideways, so the chart does not show where it goes next.', 'Keep what you have. Wait for a clear direction before buying more.'],
   'Hold': ['The price is climbing overall, but there is no signal to buy more right now.', 'Keep what you have. Nothing else to do for now.'],

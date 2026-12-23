@@ -45,7 +45,8 @@ const HABITS: Record<HabitId, { name: string; tip: Tip }> = {
     todo: "If this keeps costing you, ask whether the company got worse or only the price did before you sell." } },
 };
 
-export function Results() {
+/** On its own page, or `inside` the portfolio page. */
+export function Results({ inside }: { inside?: boolean }) {
   const [got, setGot] = useState<ResultsAnswer | "failed" | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -55,10 +56,8 @@ export function Results() {
   }, [tries]);
   const again = () => { setGot(null); setTries((n) => n + 1); };
 
-  return (
-    <main className={`wrap ${styles.page}`}>
-      <p className={styles.back}><Link href="/portfolio">‹ Portfolio</Link></p>
-      <h1>How did I do?</h1>
+  const answer = (
+    <>
       {got === null ? <p className={styles.wait} role="status">Comparing your trades with the S&amp;P 500. This can take up to a minute the first time.</p>
         : got === "failed" ? <p className="notice error" role="alert">Could not compare your trades. <button type="button" onClick={again}>Try again</button></p>
         : !got.trades ? <NoTrades />
@@ -66,6 +65,14 @@ export function Results() {
             {got.unread.length > 0 && <p className="notice" role="status">Prices for {many(got.unread.length, "stock")} could not be loaded, so {got.unread.length === 1 ? "it is" : "they are"} not counted yet: {names(got.unread)}. <button type="button" onClick={again}>Try again</button></p>}
             {got.results ? <Answer r={got.results} check={got.check} /> : !got.unread.length && <p className="notice">None of your trades can be compared yet. Upload a report that starts on the day you opened the account. <Link href="/account#robinhood">Go to Account</Link></p>}
           </>}
+    </>
+  );
+  if (inside) return <div className={styles.inside}>{answer}</div>;
+  return (
+    <main className={`wrap ${styles.page}`}>
+      <p className={styles.back}><Link href="/portfolio">‹ Portfolio</Link></p>
+      <h1>How did I do?</h1>
+      {answer}
     </main>
   );
 }
