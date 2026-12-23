@@ -71,7 +71,7 @@ export const SECTIONS = [
     groups: [
       { title: 'What owners are told', rules: [
         { id: 'owner-warning', name: 'Warn when the trend breaks', job: 'advice', holds: ALL, does: 'Shows a warning when a falling signal appears, or when the price falls below the price to watch.' },
-        { id: 'owner-falling', name: 'Falling overall', job: 'advice', holds: ALL, does: 'When the big picture is going down but there is no new falling signal, it says not to buy more yet.' },
+        { id: 'owner-falling', name: 'Falling over the last few days, weeks or months', job: 'advice', holds: ALL, does: 'When the big picture is going down but there is no new falling signal, it says not to buy more yet.' },
         { id: 'owner-watch-price', name: 'The price to watch', job: 'feeds', holds: ALL, does: 'In a rise, the last low it was built on. Otherwise, the lower of the last two lows. Both come from the big picture chart.' },
         { id: 'owner-take-profit', name: 'Take some profit near a ceiling', job: 'advice', holds: ALL, does: 'Suggests selling a part when a rising price is within one typical move of a strong level above, and the owner is ahead by at least that much.' },
         { id: 'owner-add', name: 'Hold, or add more', job: 'advice', holds: ALL, does: 'Shown when a buy signal appears for a stock they already own.' },

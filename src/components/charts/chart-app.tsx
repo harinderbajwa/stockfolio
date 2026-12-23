@@ -37,6 +37,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
           <div className="lead">
             <p className="sub" data-el="subline">Loading…</p>
             <h1 data-el="headline">Loading price history…</h1>
+            <p className="sub" data-el="longer" hidden />
             <details className="regime" data-el="regime" hidden />
           </div>
           <div>

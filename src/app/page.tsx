@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 // next steps are the app's own words.
 const EXAMPLES = [
   { name: "Harbor Foods", owned: true, signal: "Hold", line: "0,30 12,27 24,29 36,22 48,24 60,17 72,19 84,12 96,14 108,8 120,6" },
-  { name: "Alder Software", owned: true, signal: "Falling overall", line: "0,6 12,9 24,7 36,14 48,12 60,19 72,16 84,24 96,21 108,29 120,28" },
+  { name: "Alder Software", owned: true, signal: "Falling over the last few months", line: "0,6 12,9 24,7 36,14 48,12 60,19 72,16 84,24 96,21 108,29 120,28" },
   { name: "Juniper Motors", owned: false, signal: "Going up, but not cheap today", line: "0,31 12,30 24,26 36,28 48,23 60,24 72,20 84,17 96,11 108,7 120,4" },
 ];
 

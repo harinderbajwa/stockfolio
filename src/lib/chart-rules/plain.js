@@ -23,17 +23,28 @@ export const WARNING_CAVEAT = 'In our tests, stocks did about as well after this
 export const BUY_CAVEAT = 'In our tests on longer holding times, stocks did no better after this signal than other stocks did, so first be sure you want to own it.';
 
 /**
+ * How far back the signal's direction looks, by role id. It comes from the last two highs and lows on
+ * the big picture chart; on 12 large US stocks (Dec 2026) those went back 2 to 6 days, 3 to 6 weeks,
+ * 2 to 9 months and 1 to 2.5 years. Say the period wherever a direction is given: a stock can fall for
+ * days while it rises for months.
+ */
+export const PERIOD = { day: 'the last few days', short: 'the last few weeks', medium: 'the last few months', long: 'the last couple of years' };
+
+/** Title of an owner's advice while the stock falls without a new warning. */
+export const fallingTitle = role => `Falling over ${PERIOD[role]}`;
+
+/**
  * The verdict for a ladder result (readLadder in ladder.js).
  * @param {any} L
  * @returns {{ tone: 'up'|'down'|'wait'|'off', icon: string, title: string, text: string }}
  */
 export function plainVerdict(L) {
-  const buy = L.side > 0;
+  const buy = L.side > 0, period = PERIOD[L.role];
   switch (L.state) {
     case 'signal':
       return buy
         ? { tone: 'up', icon: '▲', title: 'Buy signal', text: 'All four checks passed and the price is starting to move up. ' + BUY_CAVEAT }
-        : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: 'It is going down overall, and the price has started to move down again. ' + WARNING_CAVEAT };
+        : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: `It has been falling over ${period}, and the price has started to move down again. ${WARNING_CAVEAT}` };
     case 'poor-rr':
       return { tone: 'off', icon: '✕', title: 'Skip this one', text: L.plan?.rr == null
         ? 'The timing looks right, but there is no clear price to aim for.'
@@ -42,13 +53,13 @@ export function plainVerdict(L) {
     case 'wait-trigger':
       return { tone: 'wait', icon: '◷', title: buy ? 'Wait, it is close' : 'Wait, do not buy yet', text: buy
         ? 'The price is in a good area to buy, but it has not started to turn up yet.'
-        : 'It is going down overall. It has bounced to a price where sellers stepped in before.' };
+        : `It has been falling over ${period}. It has bounced to a price where sellers stepped in before.` };
     case 'wait-pullback':
       return { tone: 'wait', icon: '◷', title: buy ? 'Going up, but not cheap today' : 'Wait, do not buy yet', text: buy
-        ? 'It is going up overall, but the price has run ahead. It may dip, or it may keep going without you.'
-        : 'It is going down overall.' };
+        ? `It has been rising over ${period}, but the price has run ahead. It may dip, or it may keep going without you.`
+        : `It has been falling over ${period}.` };
     case 'stand-aside':
-      return { tone: 'off', icon: '–', title: 'Stay out for now', text: 'The price has no clear direction, up or down.' };
+      return { tone: 'off', icon: '–', title: 'Stay out for now', text: `The price has had no clear direction over ${period}.` };
     default:
       return { tone: 'off', icon: '?', title: 'Not enough history', text: 'There are not enough past prices to judge this stock for the holding time you picked.' };
   }
@@ -134,7 +145,7 @@ export function plainSign(f, role = 'medium') {
   return w ? w[f.dir > 0 ? 0 : 1] : f.title + '.';
 }
 
-/** One plain sentence about how a stock's price is moving, for the page headline. */
+/** How a stock's price is moving against its 50 and 200-day averages. The page headline when there is no signal to go by. */
 export function plainTrend(c, s50, s200) {
   const a50 = s50 != null && c > s50, a200 = s200 != null && c > s200;
   if (s50 == null) return 'has only a short price history';
@@ -142,6 +153,26 @@ export function plainTrend(c, s50, s200) {
   if (a50 && a200) return 'is going up';
   if (!a50 && !a200) return 'is going down';
   return a200 ? 'is dipping, but still up overall' : 'is bouncing, but still down overall';
+}
+
+/**
+ * The page headline. It gives the same direction as the signal, so the two never contradict each other.
+ * `more` explains a stock that went the other way in recent months. It stays empty for the medium role,
+ * whose signal already looks at those months.
+ * @param {any} L readLadder result
+ * @param {number} c last daily close
+ * @param {number | null} s50 50-day average
+ * @param {number | null} s200 200-day average
+ * @returns {{ text: string, more: string }}
+ */
+export function plainHeadline(L, c, s50, s200) {
+  if (L.state === 'no-data') return { text: plainTrend(c, s50, s200), more: '' };
+  const period = PERIOD[L.role], months = s50 == null || s200 == null ? 0 : c > s50 && c > s200 ? 1 : c <= s50 && c <= s200 ? -1 : 0;
+  return {
+    text: L.side ? `has been ${L.side > 0 ? 'rising' : 'falling'} over ${period}` : `has had no clear direction over ${period}`,
+    more: L.role !== 'medium' && L.side && months === -L.side
+      ? `In recent months it has been ${months > 0 ? 'rising' : 'falling'}. The signal goes by ${period} because you picked “${HOLD[L.role]}”.` : '',
+  };
 }
 
 export const momentumWord = r => r >= 70 ? 'has risen fast, may cool off' : r <= 30 ? 'has fallen fast, may bounce' : 'neither rushed up nor down';
@@ -172,7 +203,7 @@ const EXPLAIN = {
   'Warning: the rise has broken': ['The price was climbing in steps: up, a small dip, then higher again. Now it has dropped below its last dip, so the climb may be over.', NOT_SELL, REVIEW],
   'Warning: new low': ['The price kept going up and down between two levels. Now it has dropped below the bottom one, where buyers used to step in.', NOT_SELL, REVIEW],
   'Warning: falling trend': ['The price is going down in steps: each bounce stops lower than the last one. It has just started another step down.', NOT_SELL, REVIEW],
-  'Falling overall': ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Don\'t buy more, no rush to sell'],
+  ...Object.fromEntries(Object.keys(PERIOD).map(role => [fallingTitle(role), ['The price is going down in steps: each bounce stops lower than the last one.', 'No need to rush. The chart gives no reason to buy more until it turns around.', 'Don\'t buy more, no rush to sell']])),
   'Consider taking some profit': ['The price is still climbing, but it is close to a level where it has turned back before.', 'If you are ahead, you could sell a part to keep some of the gain. There is no need to sell it all.'],
   'Hold, do not add': ['The price is moving sideways, so the chart does not show where it goes next.', 'Keep what you have. Wait for a clear direction before buying more.'],
   'Hold': ['The price is climbing overall, but there is no signal to buy more right now.', 'Keep what you have. Nothing else to do for now.'],
