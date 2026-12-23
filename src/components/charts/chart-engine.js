@@ -19,6 +19,7 @@ import { mountDecide } from './decide';
 import { mountParts } from './parts';
 import { mountRisk } from './risk';
 import { mountCompany } from './company';
+import { priceChances, chanceWords, AHEAD, CHANCE_TEST } from '@/lib/chart-rules/chance';
 import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 
@@ -579,7 +580,7 @@ export function mountChart(root, features = {}, hold = {}) {
     await Promise.all(['1d', '1h', '15m', '5m'].map(async k => { try { src[k] = await loadSrc(sym, k); } catch {} }));
     const fr = {};
     for (const tf of Object.keys(TIMEFRAMES)) fr[tf] = readFrame(barsFor(tf, src), tf);
-    return frameCache[sym] = { fr, sg: src['1d'] ? suggestRole(fr, src['1d']) : null };
+    return frameCache[sym] = { fr, sg: src['1d'] ? suggestRole(fr, src['1d']) : null, daily: src['1d'] };
   }
   let ladderPaint = () => {}, decideNow = () => {};
   onDepth($('ladder'), 'signal', () => ladderPaint());
@@ -610,17 +611,22 @@ export function mountChart(root, features = {}, hold = {}) {
   const priceNow = (sym, fallback) => (imported[sym] ? null : quotes[sym]?.price) ?? fallback;
   /** An owner's advice with their gain at the latest price. The advice itself still goes by closed candles. */
   const atNow = (A, pos, now) => A && pos?.owns && pos.paid && now ? { ...A, gain: now / pos.paid - 1 } : A;
-  function paintLadder(L, role, fr, sg, showPlan, f, A, pos) {
+  function paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily) {
     const now = priceNow(S.sym, fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close);
     A = atNow(A, pos, now);
     const dp = S.depth.signal, owns = !!pos?.owns, checks = plainChecks(L), buy = L.side > 0, p = L.plan;
     const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '·', state = ok => ok === true ? 'yes' : ok === false ? 'no' : 'na';
     const passed = checks.filter(c => c.ok).length;
-    const row = (label, value, note = '', cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd></div>`;
+    const row = (label, value, note = '', cls = '', odds = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd>${odds && `<dd class="odds">${esc(odds)}</dd>`}</div>`;
     const atEntry = L.state === 'signal' && buy, away = v => pct(v / (atEntry ? p.entry : now) - 1);
+    // tested on US stocks and funds only, so not for imported prices or crypto
+    const odds = showPlan && !imported[S.sym] && !S.sym.endsWith('-USD') ? priceChances({ price: now, aim: p.targets[0], stop: p.invalidation, daily, role: L.role }) : null;
+    const within = AHEAD[L.role]?.words, both = odds?.aim != null, chance = v => odds ? `${chanceWords(v)} chance ${both ? 'it gets here first' : `within ${within}`}` : '';
     const prices = () => '<dl class="prices">' + row(atEntry ? 'Buy around' : 'Price now', f(atEntry ? p.entry : now))
-      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim') : '')
-      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop') + '</dl>';
+      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim', chance(odds?.aim)) : '')
+      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop', chance(odds?.stop)) + '</dl>'
+      + (odds ? `<p class="d">${both ? `These chances look ahead ${within}.${odds.neither >= 0.025 ? ` ${chanceWords(odds.neither)} chance it reaches neither price by then.` : ''} They go by how far away each price is` : 'This chance goes by how far away the price is'}`
+        + ` and how much ${esc(S.sym)} usually moves, not by the signal. In ${CHANCE_TEST.cases.toLocaleString('en-US')} past cases, chances like these were usually right to within ${CHANCE_TEST.within} points.</p>` : '');
 
     const W = owns ? weightAdvice(S.sym, holdings.weight(S.sym)) : null;
     const fall = belowAdvice(L, A, pos, { plan: !!showPlan, help: !imported[S.sym], heavy: !!W?.heavy }), under = fall.steps.filter(s => now < s.price).pop();
@@ -681,7 +687,7 @@ export function mountChart(root, features = {}, hold = {}) {
   async function ladderRead(sym) {
     const box = $('ladder'); if (!box) return;
     if (!frameCache[sym]) { ladderPaint = decideNow = () => {}; box.innerHTML = '<p class="empty">Checking this stock…</p>'; }
-    const { fr, sg } = await frames(sym);
+    const { fr, sg, daily } = await frames(sym);
     if (disposed || sym !== S.sym) return;
     const role = roleById[S.role], f = v => money(v, sym);
     const L = readLadder({ bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, role, { fmt: f });
@@ -690,7 +696,7 @@ export function mountChart(root, features = {}, hold = {}) {
     paintHeadline(L);
     const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
     const pos = holdings.get(sym), A = adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
-    ladderPaint = () => sym === S.sym && paintLadder(L, role, fr, sg, showPlan, f, A, pos);
+    ladderPaint = () => sym === S.sym && paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily);
     ladderPaint();
     decideNow = () => { if (sym === S.sym) decideRead(sym, A, pos, fr, role); };
     decideNow();
