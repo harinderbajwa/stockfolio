@@ -6,6 +6,7 @@ import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
 import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
+import { WeeklyEmail } from "@/components/weekly-email";
 import { RobinhoodConnections, type Connection } from "@/components/robinhood-connections";
 
 export const metadata: Metadata = { title: "Account" };
@@ -26,6 +27,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         <p><Link href="/account/password">Change your password</Link></p>
       </section>
       <Robinhood user={user} returned={typeof returned === "string" ? returned : undefined} />
+      <WeeklyEmail />
       <AlertsManager />
     </main>
   );

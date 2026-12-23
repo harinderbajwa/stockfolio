@@ -37,7 +37,7 @@ export async function sendMail(m: Mail): Promise<void> {
   if (!r.ok) throw new Error(`email provider answered ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export type AlertMailInput = {

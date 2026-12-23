@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
+import { asRole, type RoleId } from "@/lib/hold";
 import { fetchQuotes, splitsSince, type Quote } from "@/lib/yahoo";
 import { renderPriceAlert, sendMail } from "./email";
 import { marketWindow } from "./rules";
@@ -35,12 +36,15 @@ export async function loadQuotes(list: string[], errors: string[]): Promise<Map<
   return quotes;
 }
 
-/** A member's email address, or null when the account is gone or suspended. */
-export async function activeEmail(db: ReturnType<typeof createAdminClient>, userId: string, now: Date): Promise<string | null> {
+/** Where to write to a member and how long they plan to hold, or null when the account is gone or suspended. */
+export async function activeMember(db: ReturnType<typeof createAdminClient>, userId: string, now: Date): Promise<{ email: string; holdFor: RoleId | null } | null> {
   const { data } = await db.auth.admin.getUserById(userId);
   const until = (data?.user as { banned_until?: string } | undefined)?.banned_until;
-  return !data?.user?.email || (until && Date.parse(until) > now.getTime()) ? null : data.user.email;
+  return !data?.user?.email || (until && Date.parse(until) > now.getTime()) ? null : { email: data.user.email, holdFor: asRole(data.user.user_metadata?.hold_for) };
 }
+
+/** A member's email address, or null when the account is gone or suspended. */
+export const activeEmail = async (...args: Parameters<typeof activeMember>): Promise<string | null> => (await activeMember(...args))?.email ?? null;
 
 export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {}): Promise<PriceReport> {
   const now = opts.now ?? new Date(), report: PriceReport = { waiting: 0, sent: 0, errors: [] };

@@ -6,12 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 /** The table, view or column is not there: its migration has not been run. */
 const NOT_SET_UP = ["42P01", "PGRST205", "42703"];
 
-/** Every stock the signed-in member owns, typed in or from their broker. Row level security limits both to their own rows. */
-export async function loadHoldings(db: Awaited<ReturnType<typeof createClient>>): Promise<{ holdings: Holding[]; failed: boolean }> {
-  const [typed, imported] = await Promise.all([
-    db.from("holdings").select("symbol, owns, paid, shares").eq("owns", true).limit(1000),
-    db.from("imported_positions").select("symbol, shares, paid").limit(1000),
-  ]);
+/**
+ * Every stock a member owns, typed in or from their broker. For the signed-in member, row level security
+ * limits both to their own rows. The admin client sees everyone's, so it must say whose with `userId`.
+ */
+export async function loadHoldings(db: Awaited<ReturnType<typeof createClient>>, userId?: string): Promise<{ holdings: Holding[]; failed: boolean }> {
+  let own = db.from("holdings").select("symbol, owns, paid, shares").eq("owns", true), theirsToo = db.from("imported_positions").select("symbol, shares, paid");
+  if (userId) { own = own.eq("user_id", userId); theirsToo = theirsToo.eq("user_id", userId); }
+  const [typed, imported] = await Promise.all([own.limit(1000), theirsToo.limit(1000)]);
   const failed = [typed.error, imported.error].some((e) => e && !NOT_SET_UP.includes(e.code));
   const num = (v: unknown) => (v == null ? null : Number(v));
   const mine = new Map((typed.data ?? []).map((r) => [r.symbol as string, { owns: true, paid: num(r.paid), shares: num(r.shares), budget: null }]));
