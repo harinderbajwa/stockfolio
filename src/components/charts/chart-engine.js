@@ -19,7 +19,7 @@ import { mountDecide } from './decide';
 import { mountParts } from './parts';
 import { mountRisk } from './risk';
 import { mountCompany } from './company';
-import { priceChances, chanceWords, AHEAD, CHANCE_TEST } from '@/lib/chart-rules/chance';
+import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
 import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 
@@ -585,13 +585,13 @@ export function mountChart(root, features = {}, hold = {}) {
   let ladderPaint = () => {}, decideNow = () => {};
   onDepth($('ladder'), 'signal', () => ladderPaint());
   /** An owner's own numbers: gain or loss so far, the price to watch, and the next price it may reach. */
-  function ownerPrices(A, pos, price, row, f) {
+  function ownerPrices(A, pos, price, row, f, odds, chance) {
     const cls = v => v >= 0 ? 'aim' : 'stop', per = v => `${f(Math.abs(v))} a share`;
     let h = '';
     if (A.gain != null) h += row(`You paid ${esc(f(pos.paid))}`, A.gain >= 0 ? `Up ${pct(A.gain).slice(1)}` : `Down ${pct(-A.gain).slice(1)}`, per(price - pos.paid), cls(A.gain));
     if (pos.shares) h += row(`Your ${esc(shareWords(pos.shares))}`, f(pos.shares * price), pos.paid ? `${price >= pos.paid ? 'gain' : 'loss'} of ${f(Math.abs(price - pos.paid) * pos.shares)}` : '');
-    if (A.exit != null) h += row('Price to watch', f(A.exit), pct(A.exit / price - 1), 'stop');
-    if (A.aim != null) h += row(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', f(A.aim), pct(A.aim / price - 1), 'aim');
+    if (A.exit != null) h += row('Price to watch', f(A.exit), pct(A.exit / price - 1), 'stop', chance(odds, odds?.stop));
+    if (A.aim != null) h += row(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', f(A.aim), pct(A.aim / price - 1), 'aim', chance(odds, odds?.aim));
     return h && `<dl class="prices">${h}</dl>`;
   }
   /** Puts new HTML in a box. When only words and numbers changed, it swaps just those, so focus, selected text and open tips stay. */
@@ -620,13 +620,22 @@ export function mountChart(root, features = {}, hold = {}) {
     const row = (label, value, note = '', cls = '', odds = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd>${odds && `<dd class="odds">${esc(odds)}</dd>`}</div>`;
     const atEntry = L.state === 'signal' && buy, away = v => pct(v / (atEntry ? p.entry : now) - 1);
     // tested on US stocks and funds only, so not for imported prices or crypto
-    const odds = showPlan && !imported[S.sym] && !S.sym.endsWith('-USD') ? priceChances({ price: now, aim: p.targets[0], stop: p.invalidation, daily, role: L.role }) : null;
-    const within = AHEAD[L.role]?.words, both = odds?.aim != null, chance = v => odds ? `${chanceWords(v)} chance ${both ? 'it gets here first' : `within ${within}`}` : '';
+    const tested = !imported[S.sym] && !S.sym.endsWith('-USD'), within = AHEAD[L.role]?.words;
+    const odds = showPlan && tested ? priceChances({ price: now, aim: p.targets[0], stop: p.invalidation, side: L.side, daily, role: L.role }) : null;
+    const ownOdds = owns && tested && A?.exit != null ? priceChances({ price: now, aim: A.aim, stop: A.exit, side: 1, daily, role: L.role, owner: true }) : null;
+    const chance = (o, v) => o ? `${chanceWords(v)} chance ${o.aim != null ? 'it gets here first' : `within ${within}`}` : '';
+    /** How far ahead the chances look, and with `full` what they are based on. */
+    const chanceNote = (o, test, full) => {
+      const both = o?.aim != null, ahead = both ? `These chances look ahead ${within}.${o.neither >= 0.025 ? ` ${chanceWords(o.neither)} chance it reaches neither price by then.` : ''}` : '';
+      const basis = `${both ? 'They go by how far away each price is' : 'This chance goes by how far away the price is'} and how much ${esc(S.sym)} usually moves, not by the signal. In ${test.cases.toLocaleString('en-US')} past cases, chances like ${both ? 'these' : 'this'} were usually right to within ${test.within} points.`;
+      const text = o ? [ahead, full ? basis : ''].filter(Boolean).join(' ') : '';
+      return text && `<p class="d">${text}</p>`;
+    };
     const prices = () => '<dl class="prices">' + row(atEntry ? 'Buy around' : 'Price now', f(atEntry ? p.entry : now))
-      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim', chance(odds?.aim)) : '')
-      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop', chance(odds?.stop)) + '</dl>'
-      + (odds ? `<p class="d">${both ? `These chances look ahead ${within}.${odds.neither >= 0.025 ? ` ${chanceWords(odds.neither)} chance it reaches neither price by then.` : ''} They go by how far away each price is` : 'This chance goes by how far away the price is'}`
-        + ` and how much ${esc(S.sym)} usually moves, not by the signal. In ${CHANCE_TEST.cases.toLocaleString('en-US')} past cases, chances like these were usually right to within ${CHANCE_TEST.within} points.</p>` : '');
+      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim', chance(odds, odds?.aim)) : '')
+      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop', chance(odds, odds?.stop)) + '</dl>'
+      // an owner has just read what the chances are based on, next to their own prices
+      + chanceNote(odds, CHANCE_TEST, !ownOdds);
 
     const W = owns ? weightAdvice(S.sym, holdings.weight(S.sym)) : null;
     const fall = belowAdvice(L, A, pos, { plan: !!showPlan, help: !imported[S.sym], heavy: !!W?.heavy }), under = fall.steps.filter(s => now < s.price).pop();
@@ -639,7 +648,7 @@ export function mountChart(root, features = {}, hold = {}) {
     let h = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}${X?.short ? `<small>${esc(X.short)}</small>` : ''}</b>`
       + (X ? `<button type="button" class="ask" data-ask aria-expanded="false" aria-label="What does this mean?"><span aria-hidden="true">?</span></button><div class="tipbox" role="status"><p><b>What it means</b>${esc(X.means)}</p><p><b>What you can do</b>${esc(X.todo)}</p></div>` : '') + '</div>'
       + `<p class="sum">${esc(V.text)}</p>`;
-    if (owns) h += ownerPrices(A, pos, now, row, f);
+    if (owns) h += ownerPrices(A, pos, now, row, f, ownOdds, chance) + chanceNote(ownOdds, OWNER_TEST, dp > 0);
     if (A && !owns && !buy) { /* nothing to buy, so no prices to act on */ }
     else if (owns && L.state !== 'wait-pullback' && L.state !== 'wait-trigger') { /* the owner's own prices say it all */ }
     else if (L.state === 'signal' && p) h += off ? '' : prices();
