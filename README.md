@@ -192,6 +192,7 @@ src/lib/quotes.ts            Latest prices, shared by all members
 src/lib/live-quotes.ts       Keeps the prices on a page current
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
 supabase/migrations/         Database schema: profiles, roles, watchlists, row level security
+data-service/                Reads company figures from SEC filings for the coming company rating (Python, not used by the site yet)
 ```
 
 Not investment advice.
