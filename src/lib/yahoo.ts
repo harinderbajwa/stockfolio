@@ -223,13 +223,17 @@ const REPORTS: [RegExp, string][] = [
 
 export type EconDay = { day: string; names: string[] };
 
-/** The US economic reports due from today to a week ahead, day by day. */
-export async function fetchEconomic(): Promise<EconDay[]> {
-  const now = Date.now(), day = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=economicEvents&lang=en-US&region=US&startDate=${now - DAY}&endDate=${now + 8 * DAY}&countPerDay=100&economicEventsHighImportanceOnly=false&economicEventsRegionFilter=US`);
-  const days = body?.finance?.result?.economicEvents;
+const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+/**
+ * The US economic reports from one day to another, day by day; without days, the next seven days.
+ * Yahoo knows them from about a month ago to about three weeks ahead.
+ */
+export async function fetchEconomic(first = nyDay(Date.now()), last = nyDay(Date.now() + 7 * DAY)): Promise<EconDay[]> {
+  const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=economicEvents&lang=en-US&region=US&startDate=${Date.parse(first) - DAY}&endDate=${Date.parse(last) + 2 * DAY}&countPerDay=100&economicEventsHighImportanceOnly=false&economicEventsRegionFilter=US`);
+  // without any events in these days Yahoo leaves the list out
+  const days = body?.finance?.result && (body.finance.result.economicEvents ?? []);
   if (!Array.isArray(days)) throw new Error("no calendar");
-  const first = day(now), last = day(now + 7 * DAY);
   return days
     .filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.timestampString) && d.timestampString >= first && d.timestampString <= last)
     .map((d) => {
@@ -238,6 +242,32 @@ export async function fetchEconomic(): Promise<EconDay[]> {
     })
     .filter((d) => d.names.length)
     .sort((a, b) => (a.day < b.day ? -1 : 1));
+}
+
+export type Report = {
+  s: string; name: string; day: string;
+  /** before the market opens, after it closes, or not known */ when: "before" | "after" | null;
+  /** profit per share, and what analysts expected */ actual: number | null; expected: number | null;
+};
+
+/** The earnings reports of these companies from one day to another, at most a year apart. */
+export async function fetchReportsOf(symbols: string[], first: string, last: string): Promise<Report[]> {
+  const parts = Array.from({ length: Math.ceil(symbols.length / 20) }, (_, i) => symbols.slice(i * 20, i * 20 + 20));
+  const bodies = await Promise.all(parts.map((p) => getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=earnings&lang=en-US&region=US&startDate=${Date.parse(first) - DAY}&endDate=${Date.parse(last) + 2 * DAY}&countPerDay=100&tickersFilter=${p.map(encodeURIComponent).join(",")}`)));
+  const own = new Set(symbols), num = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null), out = new Map<string, Report>();
+  for (const body of bodies) {
+    const days = body?.finance?.result && (body.finance.result.earnings ?? []);
+    if (!Array.isArray(days)) throw new Error("no calendar");
+    for (const d of days) {
+      const day = String(d?.timestampString);
+      if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < first || day > last) continue;
+      for (const r of d.records ?? []) if (own.has(r.ticker)) out.set(r.ticker + day, {
+        s: r.ticker, name: String(r.companyShortName || r.ticker), day, when: r.startDateTimeType === "BMO" ? "before" : r.startDateTimeType === "AMC" ? "after" : null,
+        actual: num(r.epsActual), expected: num(r.epsEstimate),
+      });
+    }
+  }
+  return [...out.values()].sort((a, b) => (a.day + a.s < b.day + b.s ? -1 : 1));
 }
 
 /** How many shares one share has become since a moment, because of stock splits. 1 without any. */

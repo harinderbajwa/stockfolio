@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { asRole, type RoleId } from "@/lib/hold";
-import { barsFor, readFrame, readLadder, roleById, TIMEFRAMES } from "@/lib/chart-rules/ladder";
+import { barsFor, readFrame, readLadder, roleById } from "@/lib/chart-rules/ladder";
 import { adviseFor, mergePosition } from "@/lib/chart-rules/position";
-import { getDaily, getIntraday } from "@/lib/prices";
 import type { StockSignal } from "@/lib/portfolio";
+import { loadBars } from "@/lib/signal-bars";
 import { createClient } from "@/lib/supabase/server";
 import { TICKER_RE, TtlCache } from "@/lib/yahoo";
 
@@ -25,21 +25,13 @@ const money = (v: number) =>
 async function read(sym: string, role: RoleId): Promise<Read> {
   const key = `${sym}:${role}`, hit = reads.get(key);
   if (hit) return hit;
-  const r = roleById[role], tfs = { bias: r.bias, setup: r.setup, trigger: r.trigger };
-  const intraday = [...new Set(Object.values(tfs).map((tf) => TIMEFRAMES[tf as keyof typeof TIMEFRAMES].src))].filter((s) => s !== "1d");
-  let complete = true;
-  const [daily, ...bars] = await Promise.all([
-    getDaily(sym),
-    ...intraday.map((s) => getIntraday(sym, s).catch(() => { complete = false; return []; })),
-  ]);
-  const toBars = (rows: (string | number)[][]) => rows.map((a) => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4], v: a[5] }));
-  const src = Object.fromEntries([["1d", toBars(daily.rows)], ...intraday.map((s, i) => [s, toBars(bars[i])])]);
+  const r = roleById[role], { name, src, complete } = await loadBars(sym, role);
   const frame = (tf: string) => readFrame(barsFor(tf, src)!, tf);
-  const R = { bias: frame(tfs.bias), setup: frame(tfs.setup), trigger: frame(tfs.trigger) };
+  const R = { bias: frame(r.bias), setup: frame(r.setup), trigger: frame(r.trigger) };
   const L = readLadder(R, r, { fmt: money });
   // The advice does not need the candles themselves, so do not keep them in memory.
   const light = Object.fromEntries(Object.entries(R).map(([k, f]) => [k, { ...f, bars: undefined }])) as Read["R"];
-  const out = { name: daily.name, spark: daily.rows.slice(-SPARK).map((x) => x[4]), R: light, L };
+  const out = { name, spark: src["1d"].slice(-SPARK).map((x) => x.c), R: light, L };
   if (complete) reads.set(key, out);
   return out;
 }
