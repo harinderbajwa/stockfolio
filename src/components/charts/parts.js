@@ -1,4 +1,4 @@
-// "Buy in parts" on the Trade signal card, for a rising stock someone wants to own: a third now,
+// "Buy in parts" under the trade signal, for a rising stock someone wants to own: a third now,
 // the rest a month apart or sooner after a drop, with an email when a part is due. The thinking is
 // in src/lib/chart-rules/parts.js. Plans live in public.buy_plans, limited to their owner by RLS.
 import { createClient } from '@/lib/supabase/client';
@@ -44,7 +44,7 @@ export function mountParts(box, ctx) {
     return `<ol>${step(1, '', 'Now', esc(partWords(x.amount, x.now, usd)))}`
       + step(2, '', `${date(next)}, or sooner if it falls to ${price2(dropPrice(x.now))}`, part)
       + step(3, '', 'A month after that, or sooner if it falls again', part) + '</ol>'
-      + (x.amount ? '' : '<p class="d">Answer the question at the top of this card and add how much you would invest to see dollars here.</p>')
+      + (x.amount ? '' : '<p class="d">Answer “Do you own it?” in the trade signal and add how much you would invest to see dollars here.</p>')
       + (broken ? `<p class="d">${esc(broken)}</p>` : plans ? `<p class="go">${btn('start', 'I bought part 1, remind me')}</p>${mailLine()}` : '');
   }
   function active(p) {

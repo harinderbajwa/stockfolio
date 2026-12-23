@@ -1,4 +1,4 @@
-// "Help me decide" on the Trade signal card, for a stock someone owns that is falling. Four
+// "Help me decide" under the trade signal, for a stock someone owns that is falling. Four
 // questions with the answers filled in, then one plain line. The thinking is in
 // src/lib/chart-rules/decide.js; headlines and earnings dates come from /api/news. The price
 // they pick lives in public.price_alerts, limited to its owner by RLS, and the alert job emails once.
@@ -66,7 +66,7 @@ export function mountDecide(box, ctx) {
   }
   function stakeStep() {
     const q = 'How much is at stake for you?', { pos, weight, gain, price } = x;
-    if (!pos.shares) return step(3, q, 'Add how many shares you own above to see this', gain == null ? '' : `<p>You are ${gainWords(gain)}.</p>`);
+    if (!pos.shares) return step(3, q, 'Add how many shares you own in the trade signal to see this', gain == null ? '' : `<p>You are ${gainWords(gain)}.</p>`);
     const worth = pos.shares * price, part = weight && (weight.share < 0.01 ? 'under 1%' : `${Math.round(weight.share * 100)}%`);
     const result = gain == null ? '' : `${gain < 0 ? 'Down' : 'Up'} ${usd(Math.abs(price - pos.paid) * pos.shares)} since you bought`;
     return step(3, q, part ? `${usd(worth)}, ${part} of your stocks` : `${usd(worth)}`,

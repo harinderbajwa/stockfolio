@@ -1,6 +1,6 @@
 // Watchlists for the chart page: named lists of tickers that each user keeps in
 // Supabase (table public.watchlists, row level security limits rows to their owner).
-// Renders into the Watchlists card and drives the Watch button beside the ticker box.
+// Renders a strip of tickers above the chart and drives the Watch button beside the ticker box.
 import { createClient } from '@/lib/supabase/client';
 import { watchQuotes } from '@/lib/live-quotes';
 import { SESSION_NAMES } from '@/lib/session';
@@ -8,7 +8,7 @@ import { SESSION_NAMES } from '@/lib/session';
 const MAX_SYMBOLS = 100;
 
 /**
- * @param {HTMLElement} box   the card body
+ * @param {HTMLElement} box   the strip
  * @param {HTMLButtonElement} star  the Watch toggle in the toolbar
  * @param {{ open: (s: string) => void, esc: (s: any) => string, money: (v: number, s: string) => string,
  *           name: (s: string) => string, store: { get: Function, set: Function }, on: Function }} ctx
@@ -17,7 +17,7 @@ export function mountWatchlists(box, star, ctx) {
   const { esc, store, on } = ctx;
   const db = createClient();
   let lists = [], sel = store.get('wl', null), current = '', canWatch = true;
-  let mode = null, msg = '', loaded = false, broken = false, quotes = {}, busy = false, disposed = false;
+  let editing = false, mode = null, msg = '', loaded = false, broken = false, quotes = {}, busy = false, disposed = false;
 
   const list = () => lists.find(l => l.id === sel) || null;
   const pct = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(2) + '%';
@@ -110,32 +110,36 @@ export function mountWatchlists(box, star, ctx) {
     if (!loaded) { box.innerHTML = '<p class="empty">Loading your watchlists…</p>'; return; }
     if (broken) { box.innerHTML = `<p class="empty">${esc(msg)}</p>`; return; }
     const l = list();
+    // Tidying the lists is rare, so its buttons show only after "Edit".
+    const edit = editing || !lists.length;
     let h = '<div class="wlhead">';
     if (lists.length) h += `<select data-a="pick" aria-label="Watchlist">${lists.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)} (${x.symbols.length})</option>`).join('')}</select>`;
-    h += `<button type="button" data-a="new" ${busy ? 'disabled' : ''}>New list</button></div>`;
+    if (edit && !mode) h += `<button type="button" data-a="new" ${busy ? 'disabled' : ''}>New list</button>` + (l ? '<button type="button" data-a="rename">Rename</button><button type="button" data-a="del">Delete list</button>' : '');
+    if (lists.length && !mode) h += `<button type="button" class="quiet" data-a="edit" aria-expanded="${editing}">${editing ? 'Done' : 'Edit'}</button>`;
+    if (l && mode === 'delete') h += `<span class="wlask">Delete ${esc(l.name)}?</span><button type="button" data-a="delyes" class="danger" ${busy ? 'disabled' : ''}>Delete</button><button type="button" data-a="cancel">Keep it</button>`;
+    h += '</div>';
     if (mode === 'new' || mode === 'rename') {
       h += `<form class="wlform" data-a="form"><input name="n" maxlength="60" required aria-label="List name" placeholder="List name" value="${mode === 'rename' && l ? esc(l.name) : ''}">`
         + `<button type="submit" ${busy ? 'disabled' : ''}>${mode === 'new' ? 'Create' : 'Save'}</button><button type="button" data-a="cancel">Cancel</button></form>`;
     }
     if (!l) {
-      h += '<p class="empty">Make a list to keep the tickers you follow, or press ☆ Watch next to the ticker box.</p>';
+      h += '<p class="empty">Make a list to keep the tickers you follow, or press ☆ Watch above.</p>';
     } else if (!l.symbols.length) {
       h += `<p class="empty">No tickers in ${esc(l.name)} yet. Open a ticker and press ☆ Watch to add it.</p>`;
     } else {
       h += '<ul class="wlitems">' + l.symbols.map(s => {
         return `<li data-s="${esc(s)}"${s === current ? ' class="cur"' : ''}><button type="button" class="go" data-go="${esc(s)}" ${s === current ? 'aria-current="true"' : ''}><b>${esc(s)}</b><span>${esc(ctx.name(s) === s ? '' : ctx.name(s))}</span></button>`
           + priceHtml(s)
-          + `<button type="button" class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}" title="Remove ${esc(s)}" ${busy ? 'disabled' : ''}>×</button>`
+          + (edit ? `<button type="button" class="x" data-rm="${esc(s)}" aria-label="Remove ${esc(s)}" title="Remove ${esc(s)}" ${busy ? 'disabled' : ''}>×</button>` : '')
           + outsideHtml(s) + '</li>';
       }).join('') + '</ul>';
     }
-    if (l && mode === 'delete') {
-      h += `<p class="wlfoot">Delete ${esc(l.name)}? <button type="button" data-a="delyes" class="danger" ${busy ? 'disabled' : ''}>Delete</button><button type="button" data-a="cancel">Keep it</button></p>`;
-    } else if (l && !mode) {
-      h += `<p class="wlfoot"><button type="button" data-a="rename">Rename</button><button type="button" data-a="del">Delete list</button></p>`;
-    }
     if (msg) h += `<p class="wlmsg" role="alert">${esc(msg)}</p>`;
+    const strip = box.querySelector('.wlitems'), shift = strip?.scrollLeft ?? 0, at = strip?.dataset.at;
     box.innerHTML = h;
+    // Keep the strip where it was scrolled to, but bring a newly opened stock into view.
+    const now = box.querySelector('.wlitems'), cur = now?.querySelector('.cur');
+    if (now) { now.dataset.at = current; now.scrollLeft = shift; if (cur && at !== current) now.scrollLeft = Math.max(0, cur.offsetLeft - now.clientWidth / 2 + cur.offsetWidth / 2); }
     if (mode === 'new' || mode === 'rename') { const i = box.querySelector('input[name="n"]'); i.focus(); i.select(); }
   }
 
@@ -151,6 +155,7 @@ export function mountWatchlists(box, star, ctx) {
     if (b.dataset.rm && l) return setSymbols(l, l.symbols.filter(s => s !== b.dataset.rm));
     const a = b.dataset.a;
     if (a === 'new' || a === 'rename' || a === 'del') { mode = a === 'del' ? 'delete' : a; msg = ''; paint(); }
+    else if (a === 'edit') { editing = !editing; paint(); box.querySelector('[data-a="edit"]')?.focus(); }
     else if (a === 'cancel') { mode = null; msg = ''; paint(); }
     else if (a === 'delyes' && l) {
       const at = lists.indexOf(l);

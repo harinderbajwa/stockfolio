@@ -3,17 +3,13 @@
    --bg is also the fog color in the pictures (scripts/home-images.py), so they melt into the page. */
 body:has(> .page) {
   color-scheme: light;
-  --bg: #dcefe7; --ink: #0c1f1a; --mute: #38564c; --panel: #cbe5da; --rule: #a9cbbd; --slate: #14503f; --red: var(--ink);
+  --bg: #dcefe7; --ink: #0c1f1a; --mute: #38564c; --panel: #cbe5da; --rule: #a9cbbd; --slate: #14503f;
 }
 /* This page keeps its own colors, so the picker would do nothing. */
-body:has(> .page) :global(.themes) { display: none; }
-body:has(> .page) :global(.topbar) { border: 0; padding-top: 8px; }
-body:has(> .page) :global(.brand) { background: none; color: var(--ink); padding: 0; font-size: 20px; letter-spacing: -.02em; }
-body:has(> .page) :global(.btn.primary) { border-radius: 0; }
-body:has(> .page) :global(.btn.primary):hover { background: var(--slate); border-color: var(--slate); }
+body:has(> .page) :global(.themes), body:has(> .page) :global(.ending) { display: none; }
 
-.page { font-family: var(--font-plain), "Helvetica Neue", Arial, sans-serif; font-size: 18px; line-height: 1.5; }
-.page h1, .page h2 { font-family: var(--font-wide), "Helvetica Neue", Arial, sans-serif; font-weight: 300; letter-spacing: -.025em; line-height: 1.1; margin: 0; text-wrap: balance; }
+.page { font-size: 18px; line-height: 1.5; }
+.page h1, .page h2 { font-family: var(--wide); font-weight: 300; letter-spacing: -.025em; line-height: 1.1; margin: 0; text-wrap: balance; }
 .page h1 { font-size: clamp(33px, 4.1vw, 58px); max-width: 13em; }
 .page h2 { font-size: clamp(28px, 2.9vw, 40px); max-width: 17em; }
 .page p { margin: 0; text-wrap: pretty; }
@@ -44,7 +40,7 @@ body:has(> .page) :global(.btn.primary):hover { background: var(--slate); border
 .seen > div > * { grid-column: 1; }
 .seen .pic { grid-column: 2; grid-row: 1 / -1; }
 .seen dt { grid-row: 1; align-self: end; font-size: 24px; }
-.seen .answer { grid-row: 2; font: 300 clamp(52px, 6vw, 84px)/1.2 var(--font-wide), sans-serif; letter-spacing: -.03em; }
+.seen .answer { grid-row: 2; font: 300 clamp(52px, 6vw, 84px)/1.2 var(--wide); letter-spacing: -.03em; }
 .seen .answer + dd { grid-row: 3 / -1; }
 .seen > div:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .seen > div:nth-child(even) > * { grid-column: 2; }
@@ -54,7 +50,7 @@ body:has(> .page) :global(.btn.primary):hover { background: var(--slate); border
 .list { padding-top: 40px; }
 .list > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 7fr); gap: 6px 40px; align-items: baseline; padding: 24px 0; border-top: 1px solid var(--rule); }
 .list dt { font-size: 20px; }
-.list .answer { font: 300 24px/1.2 var(--font-wide), sans-serif; letter-spacing: -.02em; }
+.list .answer { font: 300 24px/1.2 var(--wide); letter-spacing: -.02em; }
 .tests details { padding-top: 20px; border-top: 1px solid var(--rule); }
 .tests summary { display: inline-block; padding: 10px 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
 .tests summary:focus-visible { outline: 2px solid var(--slate); outline-offset: 2px; }

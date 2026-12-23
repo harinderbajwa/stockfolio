@@ -119,7 +119,7 @@ export function AlertsManager() {
   }
 
   return (
-    <section id="alerts" style={{ marginTop: 32 }}>
+    <section id="alerts" data-part="Email alerts">
       <h2>Email alerts</h2>
       <p className="muted">
         You get an email when a stock you chose turns into a buy signal or a warning for your trading role. Turn alerts on from the

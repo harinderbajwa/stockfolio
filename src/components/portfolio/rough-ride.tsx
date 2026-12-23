@@ -35,7 +35,7 @@ export function RoughRide({ lines, worth }: { lines: Line[]; worth: number }) {
   const top = r.risk[0], most = Math.max(...r.risk.map((x) => Math.max(x.share, x.part)));
   const stands = r.risk.length > 1 && top.share >= top.part * 1.25 && top.share >= 0.15;
   return (
-    <section aria-labelledby="rough">
+    <section aria-labelledby="rough" data-part="How rough">
       <h2 id="rough">How rough could it get?</h2>
       <div className={styles.rough}>
         <div>

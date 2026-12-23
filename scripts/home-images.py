@@ -1,4 +1,4 @@
-"""Makes the pictures on the home page. Not part of the site: run it by hand after changing a scene.
+"""Makes the pictures on the home page, and the ones behind the color themes. Not part of the site: run it by hand after changing a scene.
 
     python3 -m venv /tmp/v && /tmp/v/bin/pip install bpy numpy pillow      (bpy is Blender as a Python package)
     /tmp/v/bin/python scripts/home-images.py landscape                     (a name from SHOTS, or nothing for all)
@@ -6,6 +6,10 @@
 The hills are the closing prices of ten stocks in data/prices, side by side. The fog and the page
 background are one color, so the pictures melt into the page: change BG here and --bg in
 src/app/home.module.css together.
+
+The pictures in THEMED are for the pages inside. They hold no color, only how strong the picture is
+at each point, and the page fills them with a color from the theme (.art in src/app/globals.css).
+Each has two versions: "light" draws the shade, for light themes, and "dark" draws the light.
 """
 import sys,math,json,subprocess
 from pathlib import Path
@@ -18,10 +22,18 @@ ROOT=Path(__file__).resolve().parent.parent
 BG='#dcefe7'
 # name -> width, height, samples
 SHOTS={'landscape':(2400,1250,32),'landscape-tall':(1080,1640,28),'ending':(2200,1000,28),'calm-or-bumpy':(1200,840,32),'range':(1200,840,32),'jump':(1200,840,32)}
+THEMED={'hills':(1920,528,24)}|{f'ride-{i}':(880,640,32) for i in(1,2,3,4)}
+SHOTS|={f'{k}-{v}':s for k,s in THEMED.items() for v in('light','dark')}
 if len(sys.argv)<2:   # each picture gets a fresh Blender
     for k in SHOTS:subprocess.run([sys.executable,__file__,k],check=True)
     sys.exit()
 which=sys.argv[1];w,h,samples=SHOTS[which]
+name,_,mode=which.rpartition('-')
+if name not in THEMED:name,mode=which,''
+night=mode=='dark'
+BALL='#0c1512';HILL='#9fd0bd'
+if mode:BG,HILL=('#000000','#c8c8c8') if night else ('#ffffff','#bdbdbd')
+if night:BALL='#ffffff'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S=bpy.context.scene
 S.render.engine='CYCLES';S.cycles.samples=samples;S.cycles.use_denoising=True;S.cycles.max_bounces=6
@@ -66,15 +78,15 @@ def ball(loc,rad,m):
     me=bpy.data.meshes.new('s');bm.to_mesh(me);me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
     zm=min(v.co.z for v in me.vertices);o=bpy.data.objects.new('s',me);o.location=(loc[0],loc[1],loc[2]-zm);me.materials.append(m);S.collection.objects.link(o)
 
-if which in('landscape','landscape-tall','ending'):
-    world('#cfe6dc',.6);sky(BG)
+if name in('landscape','landscape-tall','ending','hills'):
+    world('#cfe6dc',.12 if night else .6);sky(BG)
     syms=['AAPL','MSFT','GOOGL','AMZN','JPM','META','NVDA','QQQ','SPY','TSLA']
     n=900;R=[]
     for q in syms:
         d=json.load(open(ROOT/f'data/prices/{q}.json'));p=np.log(np.array([r[4] for r in d],float));p=np.convolve(np.pad(p,6,'edge'),np.ones(13)/13,'valid')
         p=p-np.linspace(p[0],p[-1],len(p));p=np.interp(np.linspace(0,len(p)-1,n),np.arange(len(p)),p);R.append((p-p.min())/(p.max()-p.min()))
     R=np.array(R)
-    m,b=mat('#9fd0bd',.5,0,0)
+    m,b=mat(HILL,.5,0,0)
     nt=m.node_tree;cd=nt.nodes.new('ShaderNodeCameraData');mr=nt.nodes.new('ShaderNodeMapRange');mr.inputs[1].default_value=13;mr.inputs[2].default_value=46
     em=nt.nodes.new('ShaderNodeEmission');em.inputs[0].default_value=lin(BG);mx=nt.nodes.new('ShaderNodeMixShader');out=next(q for q in nt.nodes if q.type=='OUTPUT_MATERIAL')
     nt.links.new(cd.outputs['View Distance'],mr.inputs[0]);nt.links.new(mr.outputs[0],mx.inputs[0]);nt.links.new(b.outputs[0],mx.inputs[1]);nt.links.new(em.outputs[0],mx.inputs[2]);nt.links.new(mx.outputs[0],out.inputs[0])
@@ -93,18 +105,19 @@ if which in('landscape','landscape-tall','ending'):
                 b0=4*(c-1);f+=[(b0,b0+4,b0+5,b0+1),(b0+1,b0+5,b0+6,b0+2),(b0+2,b0+6,b0+7,b0+3)]
         mesh(v,f,m,False)
     ri=26;ci=int(n*.60);hx,hy,hz=X[ci],Y[ri],H[ri,ci]
-    mk,bb=mat('#0c1512',.12,0,1)
+    mk,bb=mat(BALL,.12,0,1)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=.62,location=(hx,hy,hz+.62),segments=64,ring_count=32);o=bpy.context.object;o.data.materials.append(mk);bpy.ops.object.shade_smooth()
     area((-30,14,12),(0,8,0),5,15000,'#fff4dc')
     if which=='landscape':cam((0,-13,7.2),(0,8,2.8),30,None,0,.10)
+    if name=='hills':cam((0,-13,7.2),(0,8,2.8),30,None,0,.064)
     if which=='landscape-tall':cam((1.2,-15,8.0),(2.6,8,2.8),44,None,0,.17)
     if which=='ending':cam((-7,-3.5,8.6),(hx+3.5,hy+1,hz-1.0),34,None,0,.02)
 
-if which in('calm-or-bumpy','range','jump'):
+if name in('calm-or-bumpy','range','jump') or name.startswith('ride'):
     S.render.film_transparent=True;S.render.image_settings.color_mode='RGBA'
-    world('#e6f3ed',.75)
+    world('#e6f3ed',.12 if night else .75)
     fl=mesh([(-60,-60,0),(60,-60,0),(60,60,0),(-60,60,0)],[(0,1,2,3)],mat(BG,.8)[0]);fl.is_shadow_catcher=True
-    g=mat('#9fd0bd',.5)[0];bk=mat('#0c1512',.12,0,1)[0]
+    g=mat(HILL,.5)[0];bk=mat(BALL,.12,0,1)[0]
     def slat(X,y,H,t,m=g):
         v=[];f=[]
         for c in range(len(X)):
@@ -124,6 +137,16 @@ if which in('calm-or-bumpy','range','jump'):
                 slat(X,y,[ht(x) for x in X],.07)
             bx=x0+(1.9 if not side else 1.35);y=Y[7];ball2(bx,y,max(ht(bx+d) for d in(-.12,0,.12)),.34)
         cam((0,-15,8.0),(.2,0,1.0),45)
+    if name.startswith('ride'):   # one block, from calm (1) to very bumpy (4)
+        k=int(name[-1])-1;am,fq,off,jag=[(.35,.55,1.0,0),(1.0,.75,.75,.04),(1.8,.95,.45,.14),(2.6,1.15,.25,.28)][k]
+        X=np.linspace(-1.95,1.95,260);Y=np.linspace(-2,2,17)
+        for y in Y:
+            def ht(x):
+                e=.5+.5*noise.noise(Vector(((x+2.45)*fq+5,y*fq*.55,7)))
+                return off+am*(e**(1+k/6)+jag*abs(noise.noise(Vector(((x+2.45)*3.1,y*1.2,8)))))
+            slat(X,y,[ht(x) for x in X],.07)
+        y=Y[7];ball2(-.6,y,max(ht(-.6+d) for d in(-.12,0,.12)),.34)
+        cam((0,-15,8.0),(0,0,1.15),78)
     if which=='range':
         n=24
         for i in range(n):
@@ -152,9 +175,14 @@ im=Image.open(png)
 if im.mode=='RGBA':   # tint the shadows green instead of grey, and fade them out
     a=np.asarray(im).astype(float);al=a[...,3:]/255
     sh=np.clip((1-al)*4,0,1)*(a[...,:3].max(2,keepdims=True)<60)
-    a[...,:3]=a[...,:3]*(1-sh)+np.array([28,92,72])*sh
+    a[...,:3]=a[...,:3]*(1-sh)+np.array([90,90,90] if mode else [28,92,72])*sh
     yy,xx=np.mgrid[0:im.height,0:im.width];edge=np.minimum(np.minimum(xx,im.width-1-xx)/im.width,np.minimum(yy,im.height-1-yy)/im.height)
     soft=np.clip((al-.07)/.93,0,1)*np.clip(edge/.1,0,1)[...,None]   # no flat haze, and nothing left at the edges
-    a[...,3:]=255*(al*(1-sh)+soft*sh)
+    a[...,3:]=255*(al*(1-sh)+(0 if night else soft*sh))   # there is no shadow on black
     im=Image.fromarray(a.astype('uint8'),'RGBA')
-im.save(ROOT/f'src/app/home/{which}.webp',quality=82,method=6)
+if mode:   # keep only the strength: the shade on white, or the light on black
+    page=Image.new('RGBA',im.size,BG);page.alpha_composite(im.convert('RGBA'))
+    v=np.asarray(page.convert('L')).astype(float)/255;v=v if night else 1-v
+    a=np.zeros((im.height,im.width,4),'uint8');a[...,3]=255*np.clip((v-.015)/.985,0,1)
+    Image.fromarray(a,'RGBA').save(ROOT/f'public/art/{which}.webp',quality=70,alpha_quality=80,method=6)
+else:im.save(ROOT/f'src/app/home/{which}.webp',quality=82,method=6)

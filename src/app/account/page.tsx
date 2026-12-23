@@ -15,13 +15,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   const user = await requireUser("/account");
   const returned = (await searchParams).snaptrade;
   return (
-    <main className="narrow">
+    <main className="wrap settings">
       <h1>Your account</h1>
-      <p className="muted">
-        Signed in as <b>{user.email}</b>{user.role === "admin" ? " · admin" : ""}
-      </p>
-      <NameForm fullName={user.fullName ?? ""} />
-      <p><Link href="/account/password">Change your password</Link></p>
+      <section data-part="Your details">
+        <h2>Your details</h2>
+        <p className="muted">
+          Signed in as <b>{user.email}</b>{user.role === "admin" ? " · admin" : ""}
+        </p>
+        <NameForm fullName={user.fullName ?? ""} />
+        <p><Link href="/account/password">Change your password</Link></p>
+      </section>
       <Robinhood user={user} returned={typeof returned === "string" ? returned : undefined} />
       <AlertsManager />
     </main>
@@ -45,7 +48,7 @@ async function Robinhood({ user, returned }: { user: CurrentUser; returned?: str
     if (!admin) return null;
     const missing = ["42P01", "PGRST205"].includes(links.error.code);
     return (
-      <section id="robinhood" style={{ marginTop: 32 }}>
+      <section id="robinhood" data-part="Robinhood">
         <h2>Robinhood</h2>
         <p className="notice error">
           {missing ? "Not set up yet: run the broker connections migration in Supabase." : "Could not load your connections. Reload the page to try again."}
