@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/prices/[symbol]": ["./data/prices/**/*"],
     "/api/portfolio/signals": ["./data/prices/**/*"],
+    "/admin/outlooks": ["./data/outlooks/**/*"],
   },
 };
 
