@@ -127,6 +127,7 @@ export function Portfolio({ user, holdFor, holdings, failed, problem, estimated 
               <Figure label="Since you bought" value={totals.gain} part={totals.gainPct} />
               <Figure label="Latest trading day" value={totals.day} part={totals.dayPct} />
               {outside && <Figure label={`${SESSION_NAMES[outside.session]}, ${extendedTime(outside.at)}`} value={outside.change} part={outside.part} />}
+              <p className={styles.did}><span>Against the S&amp;P 500</span><Link href="/portfolio/results">How did I do?</Link></p>
             </div>
             {quotes && totals.worth > 0 && <StockMap lines={lines} signal={signal} />}
             {quotes && (totals.unpaid > 0 || totals.unpriced > 0) && (

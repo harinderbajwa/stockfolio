@@ -1,4 +1,5 @@
 import "server-only";
+import type { Past } from "@/lib/results";
 import { latestExtended, type Extended } from "@/lib/session";
 
 // Server-side helpers for Yahoo Finance's public chart, spark and search endpoints.
@@ -89,6 +90,31 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
     rows.push([day, +o.toFixed(4), +h.toFixed(4), +l.toFixed(4), +c.toFixed(4), q.volume[i] || 0]);
   });
   return { name: res.meta.longName || res.meta.shortName || sym, rows };
+}
+
+/** Robinhood opened in 2013, so no trade in its reports is older. */
+const FIRST_TRADES = Date.UTC(2013, 0, 1) / 1000;
+
+/** Closes since 2013 with splits and dividends. Closes and dividends are per share as counted today, after all splits. */
+export async function fetchPast(sym: string): Promise<Past> {
+  const body = await getJson(`${BASE}/v8/finance/chart/${encodeURIComponent(sym)}?period1=${FIRST_TRADES}&period2=${Math.floor(Date.now() / 1000)}&interval=1d&includePrePost=false&events=div,splits`);
+  const res = body?.chart?.result?.[0];
+  if (!res?.meta) throw new Error("no data");
+  if (res.meta.currency !== "USD") throw new Error("not priced in dollars");
+  const offset = res.meta.gmtoffset ?? -5 * 3600, now = Date.now() / 1000;
+  const day = (ts: number) => new Date((ts + offset) * 1000).toISOString().slice(0, 10);
+  const out: Past = { days: [], closes: [], splits: [], dividends: [] };
+  (res.timestamp ?? []).forEach((ts: number, i: number) => {
+    const c = res.indicators.quote[0].close?.[i];
+    if (!(c > 0) || ts + 6.5 * 3600 > now || day(ts) === out.days.at(-1)) return;
+    out.days.push(day(ts));
+    out.closes.push(c);
+  });
+  type Split = { date: number; numerator: number; denominator: number };
+  for (const x of Object.values(res.events?.splits ?? {}) as Split[]) if (x.numerator > 0 && x.denominator > 0) out.splits.push([day(x.date), x.numerator / x.denominator]);
+  for (const x of Object.values(res.events?.dividends ?? {}) as { date: number; amount: number }[]) if (x.amount > 0) out.dividends.push([day(x.date), x.amount]);
+  out.splits.sort(); out.dividends.sort();
+  return out;
 }
 
 export type Quote = { s: string; price: number; prev: number | null; /** when that price was made, in seconds since 1970 */ at: number | null; /** the market is open now */ open: boolean; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null; /** lowest price of that trading day, and when the day began */ low: { price: number; since: number } | null };

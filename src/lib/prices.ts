@@ -1,7 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { fetchDaily, fetchIntraday, TtlCache, type DailyRow, type IntradayRow } from "@/lib/yahoo";
+import type { Past } from "@/lib/results";
+import { fetchDaily, fetchIntraday, fetchPast, TtlCache, type DailyRow, type IntradayRow } from "@/lib/yahoo";
 
 // Candles with their caches, shared by the chart routes and the portfolio so both always
 // read the same prices. A few main tickers also have a saved snapshot on disk, used when
@@ -48,6 +49,26 @@ export async function getDaily(sym: string): Promise<Daily> {
     if (e instanceof Error && /^upstream (5|429)|timeout|fetch failed/i.test(e.message)) throw e;
     misses.set(sym, true);
     throw new NoSuchTicker(sym);
+  }
+}
+
+const pasts = new TtlCache<Past | null>(60 * 60_000, 600);
+
+/** Everything since 2013, for looking back at trades. Null when there are no prices for this ticker; throws when they are out of reach right now. */
+export async function getPast(sym: string): Promise<Past | null> {
+  const hit = pasts.get(sym);
+  if (hit !== undefined) return hit;
+  try {
+    const got = await fetchPast(sym);
+    pasts.set(sym, got);
+    return got;
+  } catch (e) {
+    const old = pasts.get(sym, true);
+    if (old) return old;
+    // Yahoo answers 404 for a ticker it does not know, and 400 for one without prices in these years
+    if (!(e instanceof Error && /^upstream 40[04]|^no data|^not priced/.test(e.message))) throw e;
+    pasts.set(sym, null);
+    return null;
   }
 }
 

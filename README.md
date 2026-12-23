@@ -28,6 +28,8 @@ Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`)
 
 **How rough could it get?** on `/portfolio` shows what a 20% market fall may cost, the likely worth in three months and which stocks carry most of the ups and downs (`readMix` in the same file, served by `/api/portfolio/risk`). `MIX_TEST` holds the test results.
 
+**How did I do?** (`/portfolio/results`) sets a member's uploaded trades against the S&P 500: each purchase is compared with putting the same money in SPY on the same day and taking it out on the day of the sale, with dividends on both sides. It also shows which habits cost them money, and says so when that comes down to one stock or a handful of trades. The sums are in `src/lib/results.ts`, served by `/api/portfolio/results`. It needs Robinhood's account activity report, because linked accounts have no dated trades.
+
 **Signal rules** (`/admin/rules`) is read-only for the rules themselves. It is put together from the files the signals are made from, all in `src/lib/chart-rules/`: `library.js` (technical text, videos, points), `settings.js` (every number the rules use), `catalog.js` (grouping, order, everyday wording, holding times) and `impact.js` (how often each rule matters, measured on past prices; measure again after changing a rule). A new rule needs a place in `catalog.js`; until then it shows under "Not sorted yet". Reviews and notes are kept in `public.rule_reviews`: run `supabase/migrations/20261222230000_rule_reviews.sql` to switch them on. When a reviewed rule or one of its numbers changes, the page says so.
 
 Access rules live in three places, so a mistake in one doesn't open the door:

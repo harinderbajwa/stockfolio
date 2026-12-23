@@ -1,0 +1,93 @@
+/* "How did I do?" page. Colors come from the theme (src/app/themes.css). */
+.page { padding-top: 26px; padding-bottom: 32px; }
+.page h1, .page h2 { margin: 0; }
+.page h2 { font-size: 22px; }
+.page h3 { margin: 26px 0 0; font: 600 15px/1.4 var(--sans); color: var(--mute); }
+.page i { font-style: normal; }
+.page section + section, .chart ~ section { margin-top: 56px; }
+.page > :global(.notice) { margin-top: 16px; }
+.back { margin: 0 0 6px; font-size: 15px; }
+.back a { display: inline-flex; align-items: center; min-height: 32px; }
+.wait { margin-top: 24px; color: var(--mute); }
+.empty { max-width: 700px; margin-top: 20px; padding: 24px; }
+.empty p { margin: 0 0 16px; } .empty p:last-child { margin: 0; }
+.fine { max-width: 90ch; margin: 10px 0 0; font-size: 14px; color: var(--mute); }
+.under { margin: 6px 0 0; font-size: 15px; color: var(--mute); }
+
+/* the answer, over the hills of the home page */
+.summary { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: clamp(170px, 19vw, 230px); }
+.hills { position: absolute; z-index: -1; right: 0; bottom: 0; width: min(760px, 68%); height: 100%; }
+.hills { -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%), var(--hills); mask-image: linear-gradient(90deg, transparent, #000 45%), var(--hills); -webkit-mask-composite: source-in; mask-composite: intersect; -webkit-mask-size: auto, cover; mask-size: auto, cover; -webkit-mask-position: 0 0, 62% 100%; mask-position: 0 0, 62% 100%; }
+.hero, .one { margin: 0; }
+.hero b { display: block; font: 300 clamp(38px, 5.6vw, 76px)/1.15 var(--wide); letter-spacing: -.05em; }
+.hero span { font: 300 clamp(19px, 2vw, 26px)/1.3 var(--wide); letter-spacing: -.02em; }
+.one { margin-top: 10px; }
+.figures { display: flex; flex-wrap: wrap; gap: 12px 56px; padding: 18px 0; border-block: 1px solid var(--rule); }
+.figures p { margin: 0; }
+.figures span { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--mute); }
+.figures b { font-size: 24px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mine, .theirs { width: 20px; border-top: 3px solid var(--ink); }
+.theirs { border-top: 2px dashed var(--slate); }
+
+/* both gains over time */
+.chart { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 12px; margin-top: 24px; }
+.scale { position: relative; width: 72px; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.scale span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.plot { position: relative; height: clamp(220px, 26vw, 320px); cursor: crosshair; touch-action: pan-y; }
+.plot:focus-visible { outline: 2px solid var(--slate); outline-offset: 4px; }
+.plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.plot path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.you { stroke: var(--ink); stroke-width: 2.5; }
+.index { stroke: var(--slate); stroke-width: 2; stroke-dasharray: 5 5; }
+.grid, .zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--rule); }
+.grid { opacity: .5; }
+.zero { background: var(--mute); }
+.dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+.cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--mute); pointer-events: none; }
+.tip { position: absolute; z-index: 5; top: 8px; display: grid; gap: 2px; padding: 8px 12px; background: var(--ink); color: var(--bg); font-size: 14px; white-space: nowrap; pointer-events: none; }
+.tip span { display: flex; justify-content: space-between; gap: 16px; }
+.tip b { font-variant-numeric: tabular-nums; }
+.ends { grid-column: 2; display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: var(--mute); }
+
+/* habits */
+.habits { list-style: none; margin: 6px 0 0; padding: 0; }
+.habits li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 32px; padding: 14px 52px 14px 0; border-top: 1px solid var(--rule); }
+.habits b { font-weight: 600; }
+.habits p { max-width: 78ch; margin: 2px 0 0; font-size: 15px; line-height: 1.5; color: var(--mute); }
+.habits strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.habits strong i { font-size: 14px; }
+.habits :global(.ask) { top: 50%; right: 0; margin-top: -22px; }
+.habits :global(.tipbox) { left: auto; top: calc(50% + 24px); }
+
+/* stock by stock */
+.scroll { margin: 14px 0 12px; overflow-x: auto; }
+.stocks { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.stocks th, .stocks td { height: 44px; padding: 0 0 0 20px; border-top: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.stocks thead th { height: 36px; border: 0; font-size: 13px; font-weight: 400; color: var(--mute); }
+.stocks th:first-child { width: 120px; padding-left: 0; text-align: left; }
+.stocks td:last-child { font-weight: 600; }
+.stocks a { display: inline-flex; align-items: center; min-height: 40px; color: var(--ink); text-decoration: none; }
+.stocks a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.stocks small { margin-left: 8px; font-weight: 400; color: var(--mute); }
+.stocks td:nth-child(2) { width: 45%; }
+.track { position: relative; display: block; height: 12px; }
+.track::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--rule); }
+.track i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.profit { left: 50%; background: var(--up); border-radius: 0 4px 4px 0; }
+.loss { right: 50%; background: var(--down); border-radius: 4px 0 0 4px; }
+
+.how { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 14px; }
+.how summary { display: flex; align-items: center; min-height: 44px; width: max-content; color: var(--slate); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.how p { max-width: 75ch; margin: 0 0 8px; color: var(--mute); line-height: 1.5; }
+
+@media (max-width: 700px) {
+  .figures { gap: 10px 28px; }
+  .scale { width: 56px; font-size: 12px; }
+  .chart { gap: 0 8px; }
+  .habits li { grid-template-columns: minmax(0, 1fr); padding-right: 44px; }
+  .stocks thead th:nth-child(2), .stocks td:nth-child(2) { display: none; }
+  .stocks th, .stocks td { padding-left: 10px; }
+  .stocks th:first-child { width: auto; }
+  .stocks { font-size: 14px; }
+  .stocks small { display: block; margin: -10px 0 6px; }
+}
