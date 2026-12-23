@@ -10,7 +10,7 @@ from filings.instance import Tagged, whole_company
 from filings.lenders import own_debt
 from filings.market import is_split, split_factor
 from filings.printed import (
-    capital_spending_labels, cash_line, cost_label, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled,
+    capital_spending_labels, cash_line, cost_label, cost_not_printed, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled,
     net_interest_label, printed_figures, provision_label, sales_label,
 )
 from filings.ratios import MIXED, NO_DEBT as RATIO_NO_DEBT, NO_MEANING, NOT_REPORTED as RATIO_NOT_REPORTED, SHORT_HISTORY, VALID, Inputs, ratios
@@ -357,8 +357,24 @@ class Printed(unittest.TestCase):
         labels = ["CostOfRevenue", "CostOfGoodsAndServicesSold"]
         self.assertEqual(cost_label([usd("CostOfRevenue", 9, "Cost of revenue")], labels), ("CostOfRevenue", False))
         self.assertEqual(cost_label([usd("CostOfRevenue", 9, "Purchased fuel")], labels), (None, True))
+        rent = [usd("CostOfRevenue", 9, "Cost of services"), usd("OperatingLeaseExpense", 2, "Rent - cost of services")]
+        self.assertEqual(cost_label(rent, labels), (None, True))
+        drugs = [usd("CostOfRevenue", 9, "Cost of products sold"), usd("PolicyholderBenefitsAndClaimsIncurredNet", 4, "Health care costs")]
+        self.assertEqual(cost_label(drugs, labels), (None, True))
+        self.assertEqual(cost_label([usd("CostOfRevenue", 20, "Costs and expenses")], labels), (None, True))
+        # labor above a subtotal is in it, labor below is not
+        self.assertEqual(cost_label([usd("LaborAndRelatedExpense", 5, "Labor"), usd("CostOfRevenue", 9, "Total cost of revenues")], labels), ("CostOfRevenue", False))
+        self.assertEqual(cost_label([usd("CostOfRevenue", 9, "Cost of sales"), usd("LaborAndRelatedExpense", 5, "Labor and benefits")], labels), (None, True))
         self.assertTrue(leaves_out_wear([usd("CostOfRevenue", 9, "Cost of revenue (exclusive of depreciation)")], labels))
         self.assertFalse(leaves_out_wear([usd("CostOfRevenue", 9, "Cost of revenue")], labels))
+
+    def test_cost_of_sales_only_in_a_note(self):
+        facts = Facts({"facts": {"us-gaap": {"CostOfRevenue": {"units": {"USD": [
+            {"start": "2026-07-01", "end": "2026-09-30", "val": 7, "accn": "a", "form": "10-Q", "filed": "2026-11-01"}]}}}}}, "2026-12-01")
+        end = date(2026, 9, 30).toordinal()
+        self.assertTrue(cost_not_printed([usd("CostsAndExpenses", 40, "Total costs and expenses")], ["CostOfRevenue"], facts, end))
+        self.assertFalse(cost_not_printed([usd("CostOfRevenue", 7, "Cost of revenue")], ["CostOfRevenue"], facts, end))
+        self.assertFalse(cost_not_printed([usd("CostDirectMaterial", 7, "Cost of sales")], ["CostOfRevenue"], facts, end))
 
     def test_a_printed_line_is_not_called_unreported(self):
         found = printed_figures({"balance sheet": ("R2.htm", [usd("Own", 5, "Customer deposits"), usd("Assets", 9, "Total assets")])})

@@ -20,8 +20,10 @@ def common_tickers(listed):
 
 
 def kind(sic, company):
-    """bank, reit, insurer, otherfin (other financial), earlybio (drug developer without profits yet) or standard."""
+    """bank, reit, insurer, otherfin (other financial companies and listed lending funds), earlybio (drug developer without profits yet) or standard."""
     sic = int(sic or 0)
+    if not sic:  # the SEC gives investment funds that lend to companies no industry code
+        return "otherfin"
     if 6020 <= sic <= 6036 or sic == 6712:
         return "bank"
     if sic == 6798:

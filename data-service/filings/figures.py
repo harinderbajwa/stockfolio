@@ -85,6 +85,7 @@ class Company:
         self.end = self.facts.last_balance_day()
         self.debt_status = None  # set once debt has been compared with the balance sheet
         self.costs_without_wear = False  # set when the newest income statement says its cost of sales leaves depreciation out
+        self.costs_in_part = False  # set when it only prints, or labels, the cost of a part of its business
         self.mixed = set()  # (figure, years ago) left empty because its pieces come before and after a restatement
         self.reports_only_leverage = False  # small banks may leave the other capital ratios out
         self.prints = {}  # figure: whether the newest statements have a line for it, see printed.py
@@ -138,6 +139,16 @@ class Company:
             if found:
                 return found
         return MISSING
+
+    def goodwill(self, years_ago=0):
+        """Some print goodwill only in the annual report. The last amount known then stands in for an older day,
+        or a year without a purchase would look like one with a large takeover."""
+        found = self.balance(BALANCES["goodwill"], years_ago)
+        if found or not years_ago:
+            return found
+        day = self._day(years_ago)
+        known = [f for label in BALANCES["goodwill"] for e, f in self.facts.balances(label).items() if day - 460 <= e <= day]
+        return Figure(max(known, key=lambda f: f.end).value, "estimated", [(1, max(known, key=lambda f: f.end))], "last amount known on that day") if known else MISSING
 
     def equity(self, years_ago=0):
         """What belongs to the company's own shareholders. Some companies only label the total, and the share of

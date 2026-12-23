@@ -1,6 +1,6 @@
-# Company data service
+# Company data service and rating
 
-Reads company figures from SEC filings and shows, for every number, which filing it came from. It is stage 1 of the company rating. The website does not use it yet.
+`filings` reads company figures from SEC filings and shows, for every number, which filing it came from. `rating` turns them into letters from A to E and is described in [rating/README.md](rating/README.md). The website uses neither yet.
 
 It needs Python 3.11 or newer and nothing else.
 
@@ -25,6 +25,7 @@ python3 -m unittest discover -s tests
 | `companies.csv` | company | Kind, newest period, filing used, statement pages found, filings added that the bulk file lacks, and any problem |
 | `figures.csv.gz` | figure and year | Value, and whether it was read, estimated or is missing |
 | `figure_facts.csv.gz` | amount in a filing | The filed amounts behind each figure: label, period, accession number, and how often it counts (`times`, for example 1 for a full year and -1 for the part of last year taken off) |
+| `quarters.csv.gz` | figure and quarter | Single quarters, for the diagnostics next to a rating |
 | `ratios.csv.gz` | ratio | Value, reason when it is empty, and the figures it used |
 | `debt_check.csv` | company | Debt from the labels next to debt on the printed balance sheet |
 
@@ -42,7 +43,9 @@ To trace a ratio: its `uses` names the figures, `figure_facts` lists the filed a
 - **Bank capital** (`banks.py`). The common equity tier 1 ratio comes from the capital table in the filing. It is always that of the listed company, never of the bank it owns, and the lower one when two methods are shown. It stays empty when the table does not say whose ratio it is.
 - **Changed labels** (`facts.py`). Companies change labels between reports. Two labels count as one line only when they agree on the earlier periods both cover.
 - **Estimates are marked.** Interest after interest income, interest paid in cash, a share count before dilution, and profit before tax worked out from net income have the status `estimated`.
-- **Cost of sales** is left empty when the company says depreciation is not in it, or labels only a part of the business that way.
+- **Cost of sales** is left empty when the company says depreciation is not in it, labels only a part of the business that way, puts the label on its total expenses, or gives it only in a note.
+- **Lending funds** have no industry code at the SEC. They count as other financial companies and are not rated.
+- **Past years** (`archive.py`) can be read from the SEC's quarterly statement data sets instead of the pages. For 120 companies both ways gave the same value in 1,489 of 1,499 ratios; in 8 only the pages had one, mostly the bank capital ratio, and in 2 they differed.
 - **Net income and equity** leave out the share of outside owners in subsidiaries. Earnings / price adds it back when the market value counts those owners' shares.
 - **Finance leases** count as debt only when the company reports them together with debt.
 - **Shares** (`shares.py`) are the count on the cover of the newest report, with share classes added up, restated for later splits (`market.py`). Depositary shares are turned into listed shares with the ratio on the cover.
@@ -78,7 +81,10 @@ Then a second reader, written separately, looked up every filed amount behind ev
 
 **Sold businesses.** Looking up amounts can't find a sum that mixes two versions of a company. A comparison of every version of each period did. In the second group 8 of 280 sales figures and 8 of 216 operating income figures were affected, among them Honeywell's; across all companies about 1% of sales. They are now empty.
 
-The causes of all errors in the table were fixed afterwards. Cost of sales has not been measured again, so it has not shown 98%. The reasons for empty ratios have not been checked again since their last fix.
+The causes of all errors in the table were fixed afterwards. Two things were then checked again on companies not used before:
+
+- **Cost of sales:** 124 of 128 right (97%). Claude then read all 293 companies whose ratios depend on this line and fixed the 22 or so others that gave the cost of only a part. The rate on filings still to come has not been measured.
+- **Reasons for empty ratios:** 93 of 100 right. The causes of the 7 were fixed.
 
 ## Limits
 

@@ -116,6 +116,19 @@ class Store:
         rows = zip(recent["filingDate"], recent["reportDate"], recent["form"], recent["accessionNumber"], recent["primaryDocument"])
         return sorted((row for row in rows if row[2] in forms and row[0] <= as_of), reverse=True)
 
+    period_slack = 7  # days between a period's real end and the SEC's own date for it
+
+    def saved_statements(self, cik, accession):
+        """Statements that need no page, see archive.py."""
+        return None
+
+    def industry_code(self, cik, as_of):
+        """The code in force on a day; the bulk file only has today's, which `submissions` gives."""
+        return None
+
+    def saved_tags(self, cik, accession):
+        return None
+
     def page(self, cik, accession, name):
         """One file of one filing, or None when it does not exist."""
         path = self.pages / f"{accession}_{name}"

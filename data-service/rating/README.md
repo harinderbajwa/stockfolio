@@ -1,0 +1,60 @@
+# Company rating, version 0.1
+
+A letter from A to E for how a company compares with similar ones, worked out from its SEC filings. It says nothing about when to buy, and has not been shown to predict returns. The website does not use it yet.
+
+## Run it
+
+```sh
+cd data-service
+python3 -m rating --data datasets --before datasets-a-year-ago --out ratings --as-of 2026-12-22
+python3 -m rating.outcomes --store store --out ratings    # the tests; downloads about 60 quarterly files from the SEC once
+```
+
+`datasets` comes from `python3 -m filings build`. `--before` is optional and adds what changed since then.
+
+## From figures to a letter
+
+1. **Place.** Each ratio gets a place from 0 to 100 among comparable companies: the same industry and size half, else the industry, the sector, or all. A group needs 20 valid values.
+2. **Factor score.** The average place of a factor's ratios. It needs two of them, and half of those that apply.
+3. **Score.** The weighted average of the factors. A missing factor can lower it, never raise it. The score is not a percentile.
+4. **Letter.** The company's place by score among companies of its kind with sufficient coverage: A is the top 10%, B the next 20%, C the middle 40%, D the next 20%, E the last 10%.
+
+Weights: valuation 25, growth 25, profitability 18.75, financial strength 18.75, earnings quality 12.5. Forecast revisions wait for version 0.2, and price momentum is left out on purpose. All numbers are in `model.py`.
+
+**Coverage.** `Sufficient coverage`, `Partial` (shown as provisional), `Limited` (a bank without a capital ratio), `Not enough data` (no letter). `Not rated yet`: insurers, lending funds, other financial companies, and drug developers without profits.
+
+## What it writes
+
+| File | One row per |
+| --- | --- |
+| `company_ratings.csv` | company: letter, coverage, checks beside the letter, changes |
+| `factor_scores.csv` | company and factor |
+| `metric_rankings.csv.gz` | company and ratio, with the group it was compared with |
+| `sensitivity_scenarios.csv.gz` | company and other way of rating it |
+| `model_registry.json` | the rules and fingerprints of the code |
+| `validation_results.csv` | outcome and period of the tests |
+| `internal_scores.csv` | company, also those without a letter. For checking only, don't show it |
+
+## Tests against what happened next
+
+Ratings were rebuilt for June 30 of 2012 to 2025 from what had been filed by then, for every company with a public float of at least $300 million. Companies that later failed or were bought are included. The pass marks were set before the first result.
+
+Normal companies, A to E:
+
+| Outcome | 2012-2018 | 2019-2024 | Pass mark | Result |
+| --- | --- | --- | --- | --- |
+| Bankruptcy or negative equity within 2 years, % | 2.1, 2.6, 2.9, 4.4, 11.0 | 1.9, 2.4, 2.7, 4.8, 15.6 | E at least twice A, in order | Passed |
+| Return on assets a year later, points above the industry | 6.2, 2.9, 0.1, -2.2, -4.9 | 7.9, 4.0, 0.1, -2.6, -6.4 | in order | Passed |
+| The same, three years later | 4.7, 2.4, 0, -1.7, -3.5 | 5.4, 2.6, 0, -1.8, -3.8 | in order | Passed |
+| Within one letter a year later | 87.7% | 87.3% | 85% | Passed |
+| Share price return and largest fall | not tested | not tested | | Not proven |
+
+"In order" allows one neighboring pair the wrong way round.
+
+- **Valuation is not in these tests**, because there are no free prices for companies that were delisted. They cover the other four factors only.
+- **Banks:** later return and stability are in order, but only 4 of about 2,100 ratings were followed by distress, two of them A or B ones and none D or E. The letter must not be read as a bank's safety.
+- **REITs:** later return is in order, but letters change too much (81% and 85% within one letter, just below the mark), and distress was in order only in the second period.
+- **Good companies tend to stay good**, so part of the return result is no surprise. Among companies with about the same return on assets today, a better letter still went with a higher return later, though the differences are smaller.
+- **Before 2015** many companies had filed too little machine-readable history, so letters were compared with few companies in 2012 and 2013. Leaving those years out changes little.
+
+**Other weights.** Doubling strength and quality spots distress a little better (0.66 and 0.72 against 0.65 and 0.70, where 0.5 is no information) and keeps letters more stable, but follows later return less well (0.47 and 0.48 against 0.50 and 0.50). Equal weights follow later return best.

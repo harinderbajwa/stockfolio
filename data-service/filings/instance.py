@@ -22,6 +22,9 @@ def _name(tag):
 
 
 def read_instance(store, cik, accession, document):
+    saved = store.saved_tags(cik, accession)
+    if saved is not None:
+        return saved
     text = store.page(cik, accession, re.sub(r"\.htm$", "_htm.xml", document))
     if not text:
         return []
