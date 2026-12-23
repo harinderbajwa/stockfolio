@@ -3,7 +3,7 @@
 // that does not know about it is too narrow in a week with a report, and too wide in one without.
 //
 // Like risk.js this says how far a price may move, never which way. Measured in EVENT_TEST; measure
-// again after changing anything here. Pure functions, no I/O.
+// again after changing anything here, and raise RANGE_VERSION in src/lib/scorecard.ts. Pure functions, no I/O.
 import { MIN_REPORTS, REPORTS, spread, YEAR, Z80 } from './risk.js';
 
 /** The two short spans, in trading days. Three months stays with readRisk, which has a report in it nearly always. */

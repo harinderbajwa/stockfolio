@@ -51,6 +51,8 @@ body:has(> .page) :global(.themes), body:has(> .page) :global(.ending) { display
 .list > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 7fr); gap: 6px 40px; align-items: baseline; padding: 24px 0; border-top: 1px solid var(--rule); }
 .list dt { font-size: 20px; }
 .list .answer { font: 300 24px/1.2 var(--wide); letter-spacing: -.02em; }
+.page .live { padding: 24px 0; border-top: 1px solid var(--rule); }
+.live a { color: var(--ink); text-underline-offset: 5px; text-decoration-thickness: 1px; }
 .tests details { padding-top: 20px; border-top: 1px solid var(--rule); }
 .tests summary { display: inline-block; padding: 10px 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
 .tests summary:focus-visible { outline: 2px solid var(--slate); outline-offset: 2px; }
