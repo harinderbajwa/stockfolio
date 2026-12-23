@@ -1,0 +1,27 @@
+.text { max-width: 75ch; }
+ul.text { padding-left: 20px; }
+ul.text li { margin-bottom: 6px; }
+.sub { font-size: 16px; margin: 24px 0 6px; }
+.kinds { max-width: 900px; }
+.kinds th:not(:first-child), .kinds td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kinds [data-on] { background: var(--panel); }
+.kinds .muted, .kinds :global(.muted) { font-size: 14px; }
+.list { margin-bottom: 56px; scroll-margin-top: 80px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: center; margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.filters nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); color: var(--ink); font-size: 14px; text-decoration: none; }
+.filters nav a[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.filters form { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.filters input { width: 110px; min-height: 44px; font: inherit; font-size: 16px; padding: 0 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); }
+.filters button { min-height: 44px; padding: 0 14px; font-size: 14px; }
+.items { list-style: none; margin: 0; padding: 0; }
+.items > li { padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.items p { margin: 6px 0 0; font-size: 14px; max-width: 90ch; }
+.head { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
+.head > a { margin-left: auto; }
+.unsure { color: var(--wait); }
+.points { margin: 6px 0 0; padding-left: 20px; max-width: 90ch; }
+.points li { margin-top: 6px; }
+.points q { display: block; color: var(--mute); font-size: 14px; overflow-wrap: anywhere; }
+.pages { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: 12px; }
+@media (max-width: 720px) { .head > a { margin-left: 0; } }

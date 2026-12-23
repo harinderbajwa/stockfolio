@@ -68,6 +68,7 @@ export default async function AdminPage() {
     <main className="wrap">
       <h1 className={styles.title}>Admin</h1>
       <p className="muted">Only you, the site owner, can see this page.</p>
+      <p><Link href="/admin/outlooks">Outlook filings</Link>: see which company announcements the outlook parser reads badly or is unsure about.</p>
       <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
       <h2 className={styles.section}>Members</h2>
       <div className={styles.stats}>
