@@ -154,6 +154,13 @@ export type Owned = { symbol: string; shares: number; paid: number | null; /** d
 /** What was sold of one stock on one day. `cost` is what those shares were bought for; null when not known. */
 export type Sale = { symbol: string; date: string; proceeds: number | null; cost: number | null };
 
+/**
+ * Some shares that arrived on one day and left on one day (`to`, null while still held). `paid` and `got`
+ * are the prices per share, null when they came or went without one. Shares and prices are counted as on the
+ * day `on`: when they left, or the newest row about the stock, which can be a split. Unlike `owned`, never changed by typed-in averages.
+ */
+export type Piece = { symbol: string; from: string; to: string | null; on: string; shares: number; paid: number | null; got: number | null; auto: boolean };
+
 /** The average cost Robinhood showed for the shares held at the end of a day, typed in by the member. */
 export type Average = { symbol: string; on: string; shares: number; paid: number };
 
@@ -177,16 +184,16 @@ function plainRatio(ratio: number): boolean {
  * The price is null when some of the shares left came without one. `check` lists stocks that do not add up, usually
  * because the report starts after the first buy, or that had an event we cannot read; those are left out of `owned` and `sales`.
  */
-export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: Owned[]; sales: Sale[]; check: string[] } {
+export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: Owned[]; sales: Sale[]; check: string[]; pieces: Piece[] } {
   const bySymbol = new Map<string, Trade[]>();
   for (const t of trades) {
     const list = bySymbol.get(t.symbol);
     if (list) list.push(t); else bySymbol.set(t.symbol, [t]);
   }
-  const owned: Owned[] = [], sales: Sale[] = [], check: string[] = [];
+  const owned: Owned[] = [], sales: Sale[] = [], check: string[] = [], pieces: Piece[] = [];
   for (const [symbol, list] of [...bySymbol].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const lots: { shares: number; price: number | null; from: string }[] = [];
-    const sold: Sale[] = [];
+    const lots: { shares: number; price: number | null; /** the price before any average corrects it */ first: number | null; from: string; auto: boolean }[] = [];
+    const sold: Sale[] = [], left: Piece[] = [];
     const held = () => lots.reduce((s, l) => s + l.shares, 0);
     let ok = !list.some((t) => t.kind === "other");
     const byDay = new Map<string, Trade[]>();
@@ -219,20 +226,24 @@ export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: O
         // An odd ratio means there were more shares than the trades show, or that the rest of the split
         // comes a day or two later, which happens when some shares were bought just before it.
         if (plainRatio(ratio)) {
-          for (const l of lots) { l.shares *= ratio; if (l.price) l.price /= ratio; }
+          for (const l of lots) { l.shares *= ratio; if (l.price) l.price /= ratio; if (l.first) l.first /= ratio; }
           dust = dust * Math.max(1, ratio) + ROUNDED;
           part = { from: "", change: 0 };
         } else part = { from: part.from || d, change };
       }
       if (today.some((t) => t.kind === "in" || t.kind === "out")) dust += ROUNDED;
       // The file does not give times, but lists the newest first. Adding before removing gives the same result, as the oldest go first.
-      for (const t of today.toReversed()) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price, from: d });
+      for (const t of today.toReversed()) if (t.shares > 0 && t.kind !== "split" && t.kind !== "count") lots.push({ shares: t.shares, price: t.price, first: t.price, from: d, auto: !!t.auto });
       let gone = -today.filter((t) => t.shares < 0 && t.kind !== "split").reduce((s, t) => s + t.shares, 0);
       const sells = today.filter((t) => t.kind === "sell");
       let toSell = -sells.reduce((s, t) => s + t.shares, 0), cost: number | null = 0;
+      const got = sells.some((t) => t.price == null) ? null : sells.reduce((s, t) => s + t.shares * t.price!, 0) / -toSell;
       while (gone > DUST && lots.length) {
         const n = Math.min(gone, lots[0].shares), part = Math.min(n, toSell); // the rest left without being sold
         if (part > 0) { cost = cost == null || lots[0].price == null ? null : cost + part * lots[0].price; toSell -= part; }
+        const { from, first, auto } = lots[0];
+        if (part > DUST) left.push({ symbol, from, to: d, on: d, shares: part, paid: first, got, auto });
+        if (n - part > DUST) left.push({ symbol, from, to: d, on: d, shares: n - part, paid: first, got: null, auto });
         lots[0].shares -= n; gone -= n;
         if (lots[0].shares <= DUST) lots.shift();
       }
@@ -251,8 +262,11 @@ export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: O
     if (!ok || part.from) { check.push(symbol); continue; }
     if (average) settle();
     sales.push(...sold);
+    for (const p of left) pieces.push(p);
     const shares = held();
     if (shares <= dust) continue;
+    const on = list.reduce((d, t) => (t.date > d ? t.date : d), "");
+    for (const l of lots) pieces.push({ symbol, from: l.from, to: null, on, shares: l.shares, paid: l.first, got: null, auto: l.auto });
     const priced = lots.every((l) => l.price != null);
     owned.push({
       symbol,
@@ -262,7 +276,7 @@ export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: O
       estimated: estimated || !priced,
     });
   }
-  return { owned, sales, check };
+  return { owned, sales, check, pieces };
 }
 
 /** Trades as the short rows sent to the server: [date, symbol, kind, shares, price, auto]. */

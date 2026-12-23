@@ -21,7 +21,7 @@ const PAGE = 1000, AT_ONCE = 8;
 export async function readTrades(user: string, db: Db): Promise<Map<string, Trade[]>> {
   const byAccount = new Map<string, Trade[]>();
   const page = async (n: number) => {
-    const { data, error } = await db.from("broker_transactions").select("account_id, traded_on, symbol, kind, shares, price")
+    const { data, error } = await db.from("broker_transactions").select("account_id, traded_on, symbol, kind, shares, price, auto")
       .eq("user_id", user).eq("method", "csv").order("id").range(n * PAGE, (n + 1) * PAGE - 1);
     if (error) throw new Error(`Could not read the trades: ${error.message}`);
     return data;
@@ -32,7 +32,7 @@ export async function readTrades(user: string, db: Db): Promise<Map<string, Trad
     more = pages[pages.length - 1].length === PAGE;
     for (const t of pages.flat()) {
       const list = byAccount.get(t.account_id) ?? [];
-      list.push({ date: t.traded_on, symbol: t.symbol, kind: t.kind, shares: Number(t.shares), price: t.price == null ? null : Number(t.price) });
+      list.push({ date: t.traded_on, symbol: t.symbol, kind: t.kind, shares: Number(t.shares), price: t.price == null ? null : Number(t.price), auto: t.auto });
       byAccount.set(t.account_id, list);
     }
   }
