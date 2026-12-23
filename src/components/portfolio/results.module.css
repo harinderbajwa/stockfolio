@@ -1,11 +1,11 @@
 /* "How did I do?" page. Colors come from the theme (src/app/themes.css). */
 .page { padding-top: 26px; padding-bottom: 32px; }
-.page h1, .page h2 { margin: 0; }
-.page h2 { font-size: 22px; }
-.page h3 { margin: 26px 0 0; font: 600 15px/1.4 var(--sans); color: var(--mute); }
-.page i { font-style: normal; }
-.page section + section, .chart ~ section { margin-top: 56px; }
-.page > :global(.notice) { margin-top: 16px; }
+.page h1, .page h2, .inside h2 { margin: 0; }
+.page h2, .inside h2 { font-size: 22px; }
+.page h3, .inside h3 { margin: 26px 0 0; font: 600 15px/1.4 var(--sans); color: var(--mute); }
+.page i, .inside i { font-style: normal; }
+.page section + section, .inside section + section, .chart ~ section { margin-top: 56px; }
+.page > :global(.notice), .inside > :global(.notice) { margin-top: 16px; }
 .back { margin: 0 0 6px; font-size: 15px; }
 .back a { display: inline-flex; align-items: center; min-height: 32px; }
 .wait { margin-top: 24px; color: var(--mute); }

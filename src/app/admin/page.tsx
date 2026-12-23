@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getFeatureRows } from "@/lib/features";
-import { deleteUser, setFeature, setSuspended } from "./actions";
+import { getFeatureRows, getFeatures } from "@/lib/features";
+import { deleteUser, setFeature, setLayout, setSuspended } from "./actions";
 import { ActionButton, InviteForm, ScorecardForm } from "./admin-controls";
 import styles from "./admin.module.css";
 
 export const metadata: Metadata = { title: "Admin" };
+
+const LAYOUTS = [
+  { id: "new", name: "New: answer on top", text: "What to do comes first, in color. Everything else is one tap away in tabs, and the menu is a slim bar." },
+  { id: "old", name: "Previous: everything on one page", text: "The signal beside the chart, and every part of the page below it." },
+];
 
 type Row = {
   id: string;
@@ -56,7 +61,8 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
 
 export default async function AdminPage() {
   const me = await requireAdmin();
-  const [{ rows, joinedThisWeek }, features] = await Promise.all([loadUsers(), getFeatureRows()]);
+  const [{ rows, joinedThisWeek }, switches, { new_layout }] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures()]);
+  const features = switches.filter((f) => f.key !== "new_layout"); // it has its own part, above the others
   const stats = [
     [rows.length, "Members"],
     [joinedThisWeek, "Joined in the last 7 days"],
@@ -135,6 +141,26 @@ export default async function AdminPage() {
         New price ranges are saved once a week and checked every weekday after the market closes. See the <Link href="/scorecard">public scorecard</Link>. You can also run that job now, while the market is closed.
       </p>
       <ScorecardForm />
+
+      <h2 className={styles.section} data-part="Layout">Layout</h2>
+      <p className="muted">Which version of Charts, Portfolio and the menu everyone sees. Both have the same features and information. You can switch at any time; pages that are already open change when they are reloaded.</p>
+      <ul className={styles.features}>
+        {LAYOUTS.map((x) => (
+          <li key={x.id}>
+            <div>
+              <b>{x.name}</b> {new_layout === (x.id === "new") && <span className="pos">Running now</span>}
+              <br />
+              <span className="muted">{x.text}</span>
+            </div>
+            {new_layout !== (x.id === "new") && (
+              <form action={setLayout}>
+                <input type="hidden" name="layout" value={x.id} />
+                <ActionButton className="primary">Run this one</ActionButton>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
 
       <h2 className={styles.section} data-part="Features">Features</h2>
       <p className="muted">Switch parts of the app on or off for everyone. Changes apply straight away.</p>

@@ -16,7 +16,8 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function }} ctx
+ * @param {{ esc: (s: any) => string, on: Function, tab?: (() => boolean) | null }} ctx tab: says whether the tab it has to itself is
+ *   open. Without it, it opens and closes with its own button
  */
 export function mountDecide(box, ctx) {
   const { esc, on } = ctx;
@@ -25,6 +26,7 @@ export function mountDecide(box, ctx) {
   let x = null, open = '', scroll = false; // x: the stock and its figures; open: the symbol it is open for
   let picks = null, broken = '', busy = false, msg = '', draft = null, shown = '', disposed = false;
 
+  const isOpen = () => ctx.tab ? ctx.tab() : open === x.sym;
   async function loadPicks() {
     const { data, error } = await db.from('price_alerts').select('symbol, price, sent_at');
     if (disposed) return;
@@ -66,7 +68,7 @@ export function mountDecide(box, ctx) {
   }
   function stakeStep() {
     const q = 'How much is at stake for you?', { pos, weight, gain, price } = x;
-    if (!pos.shares) return step(3, q, 'Add how many shares you own in the trade signal to see this', gain == null ? '' : `<p>You are ${gainWords(gain)}.</p>`);
+    if (!pos.shares) return step(3, q, `Add how many shares you own ${ctx.tab ? 'under “Yours”' : 'in the trade signal'} to see this`, gain == null ? '' : `<p>You are ${gainWords(gain)}.</p>`);
     const worth = pos.shares * price, part = weight && (weight.share < 0.01 ? 'under 1%' : `${Math.round(weight.share * 100)}%`);
     const result = gain == null ? '' : `${gain < 0 ? 'Down' : 'Up'} ${usd(Math.abs(price - pos.paid) * pos.shares)} since you bought`;
     return step(3, q, part ? `${usd(worth)}, ${part} of your stocks` : `${usd(worth)}`,
@@ -101,8 +103,8 @@ export function mountDecide(box, ctx) {
 
   function paint() {
     if (!x) { box.hidden = true; box.innerHTML = shown = ''; return; }
-    const on = open === x.sym;
-    let h = `<button type="button" class="start" data-a="open" aria-expanded="${on}"><b>Help me decide</b><small>${on ? 'Hide' : '4 quick questions, answered for you'}</small></button>`;
+    const on = isOpen();
+    let h = ctx.tab ? '' : `<button type="button" class="start" data-a="open" aria-expanded="${on}"><b>Help me decide</b><small>${on ? 'Hide' : '4 quick questions, answered for you'}</small></button>`;
     if (on) {
       const g = got[x.sym], report = g?.earnings && !x.weight?.fund ? earningsAnswer(g.earnings, today()) : null;
       h += `<ol>${dropStep()}${newsStep()}${stakeStep()}${priceStep()}</ol>`
@@ -115,7 +117,7 @@ export function mountDecide(box, ctx) {
     box.innerHTML = shown = h;
     more.forEach(n => box.querySelector(`details[data-more="${n}"]`)?.setAttribute('open', ''));
     if (input && box.querySelector('#sf-out')) { const i = box.querySelector('#sf-out'); i.focus({ preventScroll: true }); i.setSelectionRange(...input); }
-    else if (at) (box.querySelector(`[data-a="${act}"]`) || box.querySelector('.start')).focus({ preventScroll: true });
+    else if (at) (box.querySelector(`[data-a="${act}"]`) || box.querySelector('.start, form button'))?.focus({ preventScroll: true });
     if (scroll && on) { scroll = false; box.scrollIntoView({ block: 'start' }); }
   }
   function start() { if (!picks) loadPicks(); loadNews(x.sym); }
@@ -152,8 +154,10 @@ export function mountDecide(box, ctx) {
     show(next) {
       if (next?.sym !== x?.sym) { draft = null; msg = ''; }
       x = next; paint();
-      if (x && open === x.sym) start();
+      if (x && isOpen()) start();
     },
+    /** Fills it in when its tab opens. */
+    open() { if (x) { paint(); start(); } },
     /** Opens it as soon as this stock's figures are in. */
     openFor(sym) { open = sym; scroll = true; },
     dispose() { disposed = true; },

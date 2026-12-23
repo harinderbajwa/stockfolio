@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MARKET_FALL, MIX_TEST } from "@/lib/chart-rules/risk";
 import type { Line, MixRisk } from "@/lib/portfolio";
 import styles from "./portfolio.module.css";
@@ -15,7 +15,7 @@ const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", c
 const about = (v: number) => usd(Number(v.toPrecision(v < 1000 ? 2 : 3)));
 const pct = (v: number) => (v > 0 && v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`);
 
-export function RoughRide({ lines, worth }: { lines: Line[]; worth: number }) {
+export function RoughRide({ lines, worth, empty = null }: { lines: Line[]; worth: number; /** shown until, or instead of, the answer */ empty?: ReactNode }) {
   // Whole percents, so that a price moving a little does not ask again.
   const asked = useMemo(
     () => lines.filter((l) => l.part != null && l.part >= 0.005).sort((a, b) => b.part! - a.part!).slice(0, MOST).map((l) => `${l.s}:${Math.round(l.part! * 100)}`).sort().join(),
@@ -31,7 +31,7 @@ export function RoughRide({ lines, worth }: { lines: Line[]; worth: number }) {
   }, [asked]);
 
   const r = got?.risk;
-  if (!r || !worth) return null; // the rest of the page works without it
+  if (!r || !worth) return empty; // the rest of the page works without it
   const top = r.risk[0], most = Math.max(...r.risk.map((x) => Math.max(x.share, x.part)));
   const stands = r.risk.length > 1 && top.share >= top.part * 1.25 && top.share >= 0.15;
   return (

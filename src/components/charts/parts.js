@@ -11,7 +11,8 @@ const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month:
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function }} ctx
+ * @param {{ esc: (s: any) => string, on: Function, onState: (s: { label: string, due: boolean } | null) => void }} ctx onState says in a few words where
+ *   the plan stands, or null when there is no plan and nothing to offer
  */
 export function mountParts(box, ctx) {
   const { esc, on } = ctx;
@@ -44,7 +45,7 @@ export function mountParts(box, ctx) {
     return `<ol>${step(1, '', 'Now', esc(partWords(x.amount, x.now, usd)))}`
       + step(2, '', `${date(next)}, or sooner if it falls to ${price2(dropPrice(x.now))}`, part)
       + step(3, '', 'A month after that, or sooner if it falls again', part) + '</ol>'
-      + (x.amount ? '' : '<p class="d">Answer “Do you own it?” in the trade signal and add how much you would invest to see dollars here.</p>')
+      + (x.amount ? '' : '<p class="d">Answer “Do you own it?” and add how much you would invest to see dollars here.</p>')
       + (broken ? `<p class="d">${esc(broken)}</p>` : plans ? `<p class="go">${btn('start', 'I bought part 1, remind me')}</p>${mailLine()}` : '');
   }
   function active(p) {
@@ -58,8 +59,15 @@ export function mountParts(box, ctx) {
     return h + `<p class="go">${btn('bought', `I bought part ${n}`)}${btn('stop', 'Stop this plan', 'quiet')}</p>${due ? '' : mailLine()}`;
   }
 
+  let told = '';
+  function tell(p) {
+    const due = !!p && !!(p.sent_at || partDue(p, nyToday(), x.now)), offered = x?.offer && finished !== x.sym;
+    const s = p ? { label: due ? `Time to buy part ${p.parts_done + 1}` : `Buying in parts: ${p.parts_done} of ${PARTS}`, due } : offered ? { label: 'Buy in parts', due } : null;
+    if (JSON.stringify(s) !== told) { told = JSON.stringify(s); ctx.onState(s); }
+  }
   function paint() {
     const p = x && plans?.[x.sym];
+    tell(p);
     if (!x || (!p && !(x.offer && finished !== x.sym) && !msg)) { box.hidden = true; box.innerHTML = shown = ''; return; }
     const on = open === x.sym, due = p && (p.sent_at || partDue(p, nyToday(), x.now));
     const hint = on ? 'Hide' : p ? (due ? `Time for part ${p.parts_done + 1}` : `${p.parts_done} of ${PARTS} bought, next ${date(p.next_on)}`) : 'A third now, the rest over two months';
@@ -113,6 +121,8 @@ export function mountParts(box, ctx) {
       x = next; paint();
       if (x && open === x.sym) loadMail();
     },
+    /** Opens it now, and brings it into view. */
+    open() { if (x) { open = x.sym; paint(); loadMail(); box.scrollIntoView({ block: 'nearest' }); } },
     /** Opens it as soon as this stock's figures are in. */
     openFor(sym) { open = sym; scroll = true; },
     dispose() { disposed = true; },

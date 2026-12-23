@@ -34,6 +34,17 @@ export async function setFeature(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Which layout Charts, Portfolio and the menu run in, for everyone. Adds the switch the first time, so it needs no migration. */
+export async function setLayout(form: FormData) {
+  await requireAdmin();
+  const { error } = await createAdminClient().from("features").upsert({
+    key: "new_layout", enabled: form.get("layout") === "new", label: "New layout",
+    description: "The answer on top and one thing at a time below, instead of everything on one page.", sort: 5, updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
 export async function setSuspended(form: FormData) {
   const id = await target(form);
   const suspend = form.get("suspend") === "1";

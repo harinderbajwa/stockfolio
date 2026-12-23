@@ -11,7 +11,8 @@ const MAX_SYMBOLS = 100;
  * @param {HTMLElement} box   the strip
  * @param {HTMLButtonElement} star  the Watch toggle in the toolbar
  * @param {{ open: (s: string) => void, esc: (s: any) => string, money: (v: number, s: string) => string,
- *           name: (s: string) => string, store: { get: Function, set: Function }, on: Function }} ctx
+ *           name: (s: string) => string, store: { get: Function, set: Function }, on: Function,
+ *           say: (text: string) => void }} ctx say shows a problem elsewhere on the page when the strip is closed
  */
 export function mountWatchlists(box, star, ctx) {
   const { esc, store, on } = ctx;
@@ -107,6 +108,7 @@ export function mountWatchlists(box, star, ctx) {
 
   function paint() {
     paintStar();
+    if (msg && !broken) ctx.say(msg);
     if (!loaded) { box.innerHTML = '<p class="empty">Loading your watchlists…</p>'; return; }
     if (broken) { box.innerHTML = `<p class="empty">${esc(msg)}</p>`; return; }
     const l = list();

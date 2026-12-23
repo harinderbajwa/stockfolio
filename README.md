@@ -43,6 +43,15 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 2. Each page and server action checks again with `requireUser()` / `requireAdmin()` from `src/lib/auth.ts`.
 3. Row level security in Postgres: members can read only their own profile, can't change roles and can't change feature switches. The admin area uses the secret key on the server only.
 
+## Two layouts
+
+Charts, Portfolio and the menu come in two layouts, and the owner picks which one everyone sees under **Layout** in `/admin` (the `new_layout` row in `public.features`; the first switch adds the row, so there is no migration, and without it the new layout runs).
+
+- **New, answer on top**: one coloured band says what to do, and tabs below it hold everything else, each showing its own answer. Stocks: `AnswerOnTop` in `chart-app.tsx`, `answer.js`, `tabs.js`, `my-lists.js` and `answer.css` in `src/components/charts/`. Portfolio: `src/components/portfolio/answer.tsx`. The menu is a slim bar (`.rail` in `globals.css`).
+- **Previous, everything on one page**: `OnePage` in `chart-app.tsx` and `Portfolio` in `portfolio.tsx`.
+
+Both use the same engine, prices, rules and wording. `chart-engine.js` fills the same `data-el` boxes in either one, so anything new needs a place in both sets of markup. The sections below describe the previous layout; in the new one, the Trade signal card is the band and "Why this answer", and "below" means a tab.
+
 ## Charts page: three levels of detail
 
 `/charts` is written for people new to investing. Each card (Trade signal, Chart health, Key numbers) opens in three steps: the answer, the reasons in everyday words, then the full technical read. The plain wording is in `src/lib/chart-rules/plain.js`; it only rewords what the engine found, so a new rule in `engine.js` needs a sentence there too. Chart health reads the main view of the chosen holding time, with its big picture chart above it (`readHealth` in `ladder.js`), so its answer can differ between holding times. The headline gives the same direction as the Trade signal, and both say which period they mean (`PERIOD` and `plainHeadline` in `plain.js`), because a stock can fall for days while it rises for months. Chart settings, compare, indicators and CSV import are behind **Customize**.

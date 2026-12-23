@@ -9,8 +9,9 @@ import { signOut } from "@/app/(auth)/actions";
 export async function SiteHeader({ theme }: { theme: string }) {
   const user = await getCurrentUser();
   if (user) {
+    const { new_layout } = await getFeatures();
     return (
-      <header className="side">
+      <header className={`side ${new_layout ? "rail" : ""}`}>
         <Link href="/charts" className="brand">Stockfolio</Link>
         <SideMenu admin={user.role === "admin"} />
         <div className="sidefoot">

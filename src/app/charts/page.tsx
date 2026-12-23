@@ -8,13 +8,13 @@ export const metadata: Metadata = { title: "Charts" };
 export default async function ChartsPage({ searchParams }: PageProps<"/charts">) {
   const user = await requireUser("/charts");
   const { denied } = await searchParams;
-  const { compare, csv_import, price_levels } = await getFeatures();
+  const { compare, csv_import, price_levels, new_layout } = await getFeatures();
   return (
     <>
       {denied === "admin" && (
         <div className="wrap"><p className="notice error" role="alert" style={{ marginTop: 16 }}>Only admins can open the admin area.</p></div>
       )}
-      <ChartApp features={{ compare, csv_import, price_levels }} user={user.id} holdFor={user.holdFor} />
+      <ChartApp features={{ compare, csv_import, price_levels, new_layout }} user={user.id} holdFor={user.holdFor} />
     </>
   );
 }
