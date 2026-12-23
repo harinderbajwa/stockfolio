@@ -67,12 +67,13 @@ export const SECTIONS = [
   },
   {
     id: 'owner', title: 'Advice for people who own the stock',
-    intro: 'Owners get advice based on the same signal, worked out by these rules. They never say to sell, because in our test selling on the signals did worse than holding.',
+    intro: 'Owners get advice based on the same signal, worked out by these rules. A warning never says to sell, because in our test selling on the signals did worse than holding.',
     groups: [
       { title: 'What owners are told', rules: [
         { id: 'owner-warning', name: 'Warn when the trend breaks', job: 'advice', holds: ALL, does: 'Shows a warning when a falling signal appears, or when the price falls below the price to watch.' },
         { id: 'owner-falling', name: 'Falling over the last few days, weeks or months', job: 'advice', holds: ALL, does: 'When the big picture is going down but there is no new falling signal, it says not to buy more yet.' },
         { id: 'owner-watch-price', name: 'The price to watch', job: 'feeds', holds: ALL, does: 'In a rise, the last low it was built on. Otherwise, the lower of the last two lows. Both come from the big picture chart.' },
+        { id: 'below-price', name: 'What to do if the price falls', job: 'advice', holds: ALL, does: 'Says what to do below each price on the card. Below the get-out price: sell only shares bought now. Below the price to watch: stop buying, and sell a part only if a bigger fall would hurt. In our test, selling there limited losses but did not earn more.' },
         { id: 'owner-take-profit', name: 'Take some profit near a ceiling', job: 'advice', holds: ALL, does: 'Suggests selling a part when a rising price is within one typical move of a strong level above, and the owner is ahead by at least that much.' },
         { id: 'owner-add', name: 'Hold, or add more', job: 'advice', holds: ALL, does: 'Shown when a buy signal appears for a stock they already own.' },
         { id: 'buy-parts', name: 'Buy in parts', job: 'advice', holds: ['medium', 'long'], why: 'The parts are a month apart.', does: 'Offered to anyone, owner or not, when a stock is going up overall: a third now, the rest a month apart, or sooner after a 10% fall. In our test it made a bad start hurt less, but earned slightly less on average.' },

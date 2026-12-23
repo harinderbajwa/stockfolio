@@ -173,6 +173,38 @@ export function budgetAdvice(L, A, pos, fmt) {
     + `If it goes wrong and you get out at ${fmt(invalidation)}, you would lose about ${fmt(n * (entry - invalidation))}. A sudden drop can cost more.`;
 }
 
+/**
+ * What testing showed about falling below these prices (Dec 2026: 164 large US stocks, daily prices
+ * 1995 to 2026, medium and long holding times). Over the next 60 trading days the stocks did about as
+ * well as others; 9 in 10 closed above the price again and 3 in 10 closed another 10% or more lower.
+ */
+const FALL_TEST = 'In our tests, about 9 in 10 stocks were back above a price like this within three months, and about 3 in 10 fell another 10% or more. So selling there limits a loss. It does not earn more on average.';
+const FALL_UNTESTED = 'Selling there limits a loss. We have not tested whether it earns more for a holding time this short.';
+
+/**
+ * What to do if the price falls below each price on the card, highest price first. The get-out price
+ * belongs to shares bought now; the price to watch belongs to shares the reader already had.
+ * @param {any} L readLadder result
+ * @param {Advice | null} A
+ * @param {Position | null | undefined} pos
+ * @param {{ plan: boolean, help: boolean, heavy: boolean }} on
+ *   plan: the get-out price is on the card; help: "Help me decide" can open for this stock; heavy: see weightAdvice
+ * @returns {{ steps: { price: number, title: string, text: string }[], test: string }}
+ */
+export function belowAdvice(L, A, pos, on) {
+  const owns = !!pos?.owns, steps = [];
+  if (on.plan && L.side > 0 && L.plan) steps.push(owns
+    ? { price: L.plan.invalidation, title: 'Sell only the shares you buy now',
+      text: 'That keeps the loss on them small. Keep the shares you already had: this price is not about them. If you did not buy more, there is nothing to do. Do not buy again until you see “Hold, or add more” here.' }
+    : { price: L.plan.invalidation, title: 'If you bought, sell',
+      text: `That keeps the loss small. If you did not buy, there is nothing to do. Do not buy until you see “${A ? 'The chart looks good' : 'Buy signal'}” here again.` });
+  if (owns && A?.exit != null) steps.push({ price: A.exit, title: 'Stop buying, and look again at the shares you have',
+    text: (L.side > 0 ? 'A fall that far breaks the rise' : 'A fall that far takes it out of its recent range') + ', but it is not a reason to sell everything. '
+      + (on.heavy ? 'This stock is a large part of the stocks you entered, so selling a part is the safer choice.' : 'If a bigger fall would hurt you, sell a part. If not, you can keep holding.')
+      + (on.help ? ' “Help me decide” will appear here to take you through it.' : '') });
+  return { steps: steps.sort((a, b) => b.price - a.price), test: L.role === 'medium' || L.role === 'long' ? FALL_TEST : FALL_UNTESTED };
+}
+
 /** Above this share of someone's stocks, one company gets a word of caution. */
 export const HEAVY = N.heavy;
 
