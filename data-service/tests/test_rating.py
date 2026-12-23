@@ -1,5 +1,6 @@
 import unittest
 
+from rating.app import pack
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
 from rating.past import large_enough
@@ -97,6 +98,30 @@ class PastRatings(unittest.TestCase):
         self.assertEqual(chance_lower([3], [3]), 0.5)
         self.assertAlmostEqual(rank_correlation([1, 2, 3], [10, 20, 40]), 1)
         self.assertEqual(out_of_order([1, 3, 2, 4], True), 1)
+
+
+class WebsiteFile(unittest.TestCase):
+    RANKED = {"valid": ("61.3", "0.0431537"), "not reported": ("", "")}
+
+    def row(self, cik, ticker, kind="standard", letter="B"):
+        blank = dict.fromkeys(("missing_factors", "letter_range", "previous_letter", "letter_on_normal_margins", "balance_sheet_reasons"), "")
+        return {**blank, "cik": cik, "ticker": ticker, "kind": kind, "filed": "2026-11-03", "period_end": "2026-09-26", "letter": letter, "status": SUFFICIENT, "place": "62.0", "score": "57.1", "coverage": "96.0",
+                "industry": "Chips", "warnings": "LETTER_FRAGILE FIGURES_NOT_EXTRACTED", "letters_other_methods": "C to B", "balance_sheet_check": "No flag", **{f.lower(): "50.0" for f in FACTORS}}
+
+    def rankings(self, cik, status="valid"):
+        place, value = self.RANKED[status]
+        return [{"cik": cik, "ratio": n, "status": status, "place": place, "value": value, "compared_with": "Chips", "valid_values": "40"} for f in RATIOS["standard"].values() for n in f]
+
+    def test_no_value_that_uses_a_price(self):
+        ratios = pack([self.row("1", "AB")], self.rankings("1"), {})["companies"]["1"]["ratios"]
+        self.assertEqual(ratios[0], [61, None, 0, 40])
+        self.assertEqual(ratios[4], [61, 0.04315, 0, 40])
+
+    def test_only_normal_companies_get_a_letter(self):
+        found = pack([self.row("1", "AB"), self.row("2", "CD", kind="bank"), self.row("3", "EF", kind="reit")], self.rankings("1", "not reported"), {1: ["AB", "AB-A"]})
+        self.assertEqual([c.get("letter") for c in found["companies"].values()], ["B", None, None])
+        self.assertEqual(found["symbols"], {"AB": "1", "AB-A": "1", "CD": "2", "EF": "3"})
+        self.assertEqual(found["companies"]["1"]["warnings"], ["LETTER_FRAGILE"])
 
 
 if __name__ == "__main__":

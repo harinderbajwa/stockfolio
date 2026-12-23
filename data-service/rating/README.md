@@ -1,12 +1,13 @@
 # Company rating, version 0.1
 
-A letter from A to E for how a company compares with similar ones, worked out from its SEC filings. It says nothing about when to buy, and has not been shown to predict returns. The website does not use it yet.
+A letter from A to E for how a company compares with similar ones, worked out from its SEC filings. It says nothing about when to buy, and has not been shown to predict returns. The Charts page shows the letters of normal companies.
 
 ## Run it
 
 ```sh
 cd data-service
 python3 -m rating --data datasets --before datasets-a-year-ago --out ratings --as-of 2026-12-22
+python3 -m rating.app --ratings ratings --store store      # the file the website reads, without any price
 python3 -m rating.outcomes --store store --out ratings    # the tests; downloads about 60 quarterly files from the SEC once
 ```
 

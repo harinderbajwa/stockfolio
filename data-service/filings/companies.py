@@ -1,9 +1,9 @@
 """Which companies are read, and what kind each one is."""
 import re
 
-EXCHANGES = ("NYSE", "Nasdaq", "CBOE")
+EXCHANGES = ("NYSE", "Nasdaq", "CBOE", "TXSE")
 # Listed for their bonds only; the shares belong to a parent company. The ticker does not show it.
-BONDS_ONLY = {7323: "Entergy Arkansas"}
+BONDS_ONLY = {7323: "Entergy Arkansas", 71508: "Entergy New Orleans", 41091: "Georgia Power Co", 66901: "Entergy Mississippi", 1348952: "Entergy Louisiana"}
 PREFERRED = re.compile(r"-P[A-Z]?$")
 BIOTECH = (2833, 2834, 2835, 2836, 8731)
 
