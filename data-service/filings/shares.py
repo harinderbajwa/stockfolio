@@ -42,7 +42,7 @@ def by_class(tagged, accession, cik, filed=""):
     if special:
         return Figure(total, "read", parts, "share classes added, counted in shares of the listed class")
     newest = max((t.end for t in tagged if "Diluted" in t.label and t.label.startswith("WeightedAverageNumberOf") and t.start), default=None)
-    diluted = [t for t in tagged if t.end == newest and t.start and "Diluted" in t.label and t.label.startswith("WeightedAverageNumberOf") and len(t.breakdown) == 1]
+    diluted = [t for t in tagged if t.end == newest and t.start and "Diluted" in t.label and t.label.startswith("WeightedAverageNumberOf") and len(t.breakdown) == 1 and "Class" in t.breakdown[0][0]]
     if diluted:
         shortest = min(day(t.end) - day(t.start) for t in diluted)
         top = max((t for t in diluted if day(t.end) - day(t.start) <= shortest + 5), key=lambda t: t.value)

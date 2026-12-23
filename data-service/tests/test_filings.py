@@ -1,17 +1,20 @@
 import unittest
 from datetime import date
 
+from filings.banks import LEVERAGE_ONLY, UNCLEAR, capital_ratio
 from filings.companies import common_tickers
 from filings.debt import CONFIRMED, FAILED, NO_DEBT, NOT_COMPARED, NOT_REPORTED, UNCERTAIN, confirm, read_debt
 from filings.facts import MISSING, Facts, Figure, one_quarter, twelve_months, twelve_months_of_line
 from filings.figures import Company
-from filings.instance import Tagged
+from filings.instance import Tagged, whole_company
 from filings.lenders import own_debt
 from filings.market import is_split, split_factor
 from filings.printed import (
-    capital_spending_labels, cash_line, cost_label, depreciation_labels, interest_labels, leaves_out_wear, net_interest_label, printed_figures, provision_label,
+    capital_spending_labels, cash_line, cost_label, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled,
+    net_interest_label, printed_figures, provision_label, sales_label,
 )
 from filings.ratios import MIXED, NO_DEBT as RATIO_NO_DEBT, NO_MEANING, NOT_REPORTED as RATIO_NOT_REPORTED, SHORT_HISTORY, VALID, Inputs, ratios
+from filings.restated import basis
 from filings.shares import by_class, in_listed_shares, per_listed
 from filings.statements import Line, kind_of, read_page
 
@@ -232,6 +235,76 @@ class Splits(unittest.TestCase):
         self.assertEqual(split_factor(splits, "2026-05-01", "2026-12-22"), 3)
 
 
+class WholeCompany(unittest.TestCase):
+    def tag(self, value, *breakdown):
+        return Tagged("us-gaap", "InterestExpenseNonoperating", "USD", "2025-01-01", "2025-12-31", value, breakdown)
+
+    def test_breakdowns_that_give_the_total(self):
+        party = "RelatedPartyTransactionsByRelatedPartyAxis"
+        found = whole_company([self.tag(60, (party, "NonrelatedPartyMember")), self.tag(2, (party, "RelatedPartyMember"))])
+        self.assertEqual([t.value for t in found], [62])
+        found = whole_company([self.tag(65, ("LegalEntityAxis", "ParentMember")), self.tag(65, ("LegalEntityAxis", "PartnershipMember"))])
+        self.assertEqual([t.value for t in found], [65])
+
+    def test_other_breakdowns_do_not_stand_in(self):
+        self.assertEqual(whole_company([self.tag(65, ("LegalEntityAxis", "ParentMember")), self.tag(60, ("LegalEntityAxis", "PartnershipMember"))]), [])
+        self.assertEqual(whole_company([self.tag(17, ("RealEstatePropertiesAxis", "UnconsolidatedPropertiesMember"))]), [])
+        whole = self.tag(70)
+        self.assertEqual(whole_company([whole, self.tag(65, ("RelatedPartyTransactionsByRelatedPartyAxis", "NonrelatedPartyMember"))]), [whole])
+
+
+class NotWear(unittest.TestCase):
+    def test_rented_goods_and_rent_are_left_out(self):
+        page = [usd("DepreciationOfLeasedMerchandise", 90, "Depreciation of leased merchandise"), usd("Depreciation", 10, "Depreciation of property and software development costs"),
+                usd("AmortizationOfIntangibleAssets", 4, "Amortization and impairment of intangible assets"), usd("OperatingLeaseAmortization", 7, "Amortization of right-of-use assets")]
+        self.assertEqual(depreciation_labels(page), ["Depreciation", "AmortizationOfIntangibleAssets"])
+
+
+class Restated(unittest.TestCase):
+    """A business sold in 2026: the newest report shows nine months of 2025 without it."""
+    nine, now = ("2025-01-01", "2025-09-30"), ("2026-01-01", "2026-09-30")
+
+    def verdict(self, year, first, again, *more):
+        rows = [row("2025-09-30", first, "2025-01-01", filed="2025-11-01"), row("2025-12-31", year, "2025-01-01", filed="2026-02-20"),
+                row("2025-09-30", again, "2025-01-01", filed="2026-11-01"), row("2026-09-30", 90, "2026-01-01", filed="2026-11-01"), *more]
+        facts = Facts(company_facts(Revenues=rows), "2026-12-01")
+        return basis(facts, twelve_months(facts.flows("Revenues"), date(2026, 9, 30).toordinal()))
+
+    def test_year_with_the_sold_business(self):
+        self.assertIs(self.verdict(200, 150, 80), False)
+
+    def test_year_already_without_it(self):
+        self.assertIs(self.verdict(107, 150, 80), True)
+
+    def test_change_that_came_after_the_annual_report(self):
+        quarter = [row("2025-03-31", 40, "2025-01-01", filed="2025-05-01"), row("2025-03-31", 40, "2025-01-01", filed="2026-05-01")]
+        self.assertIs(self.verdict(107, 150, 80, *quarter), False)
+
+    def test_nothing_shown_again(self):
+        self.assertIsNone(self.verdict(200, 150, 150))
+
+
+class Lines(unittest.TestCase):
+    def test_labels_on_lines_that_say_something_else(self):
+        page = [usd("GrossProfit", 40, "Income from operations"), usd("InterestExpense", 5, "Interest expense"), usd("OperatingIncomeLoss", 35, "Income before other items")]
+        self.assertEqual(mislabelled(page), {"gross_profit", "operating_income"})
+        page = [usd("GrossProfit", 40, "Gross profit"), usd("OperatingIncomeLoss", 35, "Operating income"), usd("InterestExpense", 5, "Interest expense")]
+        self.assertEqual(mislabelled(page), set())
+
+    def test_printed_total_of_sales(self):
+        page = [usd("RevenueFromContractWithCustomerExcludingAssessedTax", 90, "Product sales"), usd("Revenues", 97, "Total revenues"), usd("OtherIncome", 200, "Total other income")]
+        self.assertEqual(sales_label(page), "Revenues")
+
+    def test_cash_apart_from_restricted_cash(self):
+        page = [usd("Cash", 34, "Cash"), usd("RestrictedCash", 201, "Restricted cash"), usd("CashAndRestricted", 235, "Total cash and restricted cash")]
+        self.assertEqual(cash_line(page).value, 34)
+
+    def test_investments_among_current_assets(self):
+        total = usd("AssetsCurrent", 500, "Total current assets")
+        self.assertEqual(current_investments_line([usd("ShortTermInvestments", 12, "Short-term investments"), total]).value, 12)
+        self.assertIsNone(current_investments_line([total, usd("LongTermInvestments", 12, "Investments")]))
+
+
 class Printed(unittest.TestCase):
     def test_spending_lines(self):
         lines = [
@@ -255,7 +328,8 @@ class Printed(unittest.TestCase):
         separate = [usd("Depreciation", 10, "Depreciation"), usd("AmortizationOfIntangibleAssets", 4, "Amortization of acquired intangible assets"), usd("AmortizationOfFinancingCosts", 1, "Amortization of debt issuance costs")]
         self.assertEqual(depreciation_labels(separate), ["Depreciation", "AmortizationOfIntangibleAssets"])
         together = [usd("DepreciationDepletionAndAmortization", 14, "Depreciation and amortization"), separate[1]]
-        self.assertEqual(depreciation_labels(together), ["DepreciationDepletionAndAmortization"])
+        self.assertEqual(depreciation_labels(together), ["DepreciationDepletionAndAmortization", "AmortizationOfIntangibleAssets"])
+        self.assertEqual(depreciation_labels(together[:1] + [usd("AmortizationOfAboveAndBelowMarketLeases", 2, "Amortization of intangible assets to income")]), ["DepreciationDepletionAndAmortization"])
         split = [usd("DepreciationDepletionAndAmortization", 10, "Depreciation and amortization, excluding amortization of intangible assets"), usd("AmortizationOfIntangibleAssets", 4, "Intangible asset amortization")]
         self.assertEqual(depreciation_labels(split), ["DepreciationDepletionAndAmortization", "AmortizationOfIntangibleAssets"])
 
@@ -307,6 +381,45 @@ class Equity(unittest.TestCase):
     def test_own_label_comes_first(self):
         self.assertEqual(self.company(**{self.whole: 100, "MinorityInterest": 30, "StockholdersEquity": 71}).equity().value, 71)
         self.assertEqual(self.company(PartnersCapital=50).equity().value, 50)
+
+
+class BankCapital(unittest.TestCase):
+    name = "PARK NATIONAL CORP /OH/"
+
+    def tag(self, label, value, *members, end="2026-09-30"):
+        return Tagged("us-gaap", label, "pure" if value < 100 else "USD", None, end, value, tuple(("Axis", m) for m in members))
+
+    def ratio(self, value, *members, **more):
+        return self.tag("CommonEquityTierOneCapitalRatio", value, *members, **more)
+
+    def test_the_bank_never_stands_in_for_the_company(self):
+        self.assertEqual(capital_ratio([self.ratio(0.13, "SubsidiariesMember"), self.ratio(0.11, "ParentCompanyMember")], self.name)[0], 0.11)
+        self.assertEqual(capital_ratio([self.ratio(0.13, "ParkNationalBankMember"), self.ratio(0.12, "ParkMember")], self.name)[0], 0.12)
+        self.assertEqual(capital_ratio([self.ratio(0.13, "ParkNationalBankMember"), self.ratio(0.12)], self.name)[0], 0.12)
+        self.assertIsNone(capital_ratio([self.ratio(0.13, "ParkNationalBankMember")], self.name)[0])
+        self.assertEqual(capital_ratio([self.ratio(0.13)], self.name), (None, [], UNCLEAR))
+        self.assertEqual(capital_ratio([self.ratio(0.13)], "ZIONS BANCORPORATION, NATIONAL ASSOCIATION /UT/")[0], 0.13)
+
+    def test_what_the_rules_ask_for_is_not_the_ratio(self):
+        self.assertEqual(capital_ratio([self.ratio(0.045, "ParentCompanyMember"), self.ratio(0.07, "StandardizedApproachMember", "ParentCompanyMember"),
+                                        self.tag("CommonEquityTier1CapitaltoRiskWeightedAssets", 0.14, "ParentCompanyMember")], self.name)[0], 0.14)
+
+    def test_the_lower_of_two_ways_counts(self):
+        tags = [self.ratio(0.134, "ParentCompanyMember", "AdvancedApproachMember"), self.ratio(0.11, "ParentCompanyMember", "StandardizedApproachMember")]
+        self.assertEqual(capital_ratio(tags, self.name)[0], 0.11)
+
+    def test_percent_and_worked_out(self):
+        self.assertAlmostEqual(capital_ratio([self.ratio(13.4, "ParentCompanyMember")], self.name)[0], 0.134)
+        tags = [self.tag("TierOneRiskBasedCapital", 1.2e9, "ParentCompanyMember"), self.tag("TierOneRiskBasedCapitalToRiskWeightedAssets", 0.12, "ParentCompanyMember"),
+                self.tag("CommonEquityTierOneCapital", 1.1e9, "ParentCompanyMember")]
+        self.assertAlmostEqual(capital_ratio(tags, self.name)[0], 0.11)
+
+    def test_a_table_that_contradicts_itself(self):
+        tags = [self.ratio(0.13, "ParentCompanyMember"), self.tag("TierOneRiskBasedCapitalToRiskWeightedAssets", 0.12, "ParentCompanyMember")]
+        self.assertIsNone(capital_ratio(tags, self.name)[0])
+
+    def test_small_banks_with_only_a_leverage_ratio(self):
+        self.assertEqual(capital_ratio([self.tag("TierOneLeverageCapitalToAverageAssets", 0.1, "ParentCompanyMember")], self.name)[2], LEVERAGE_ONLY)
 
 
 class Companies(unittest.TestCase):

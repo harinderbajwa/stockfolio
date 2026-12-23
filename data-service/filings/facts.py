@@ -65,6 +65,7 @@ class Facts:
         self.cover = (company_facts or {}).get("facts", {}).get("dei", {})
         self.as_of = as_of
         self._flows = {}
+        self._history = {}
         self._balances = {}
 
     def _rows(self, family, label, unit):
@@ -81,6 +82,17 @@ class Facts:
                 for r in self._rows(self.labels, label, unit) if "start" in r
             }
         return self._flows[key]
+
+    def history(self, label, unit="USD"):
+        """{(first day, last day): [(filed, amount), ...]}: every version of a period, oldest first."""
+        key = (label, unit)
+        if key not in self._history:
+            found = {}
+            for r in self._rows(self.labels, label, unit):
+                if "start" in r:
+                    found.setdefault((day(r["start"]), day(r["end"])), []).append((r["filed"], r["val"]))
+            self._history[key] = found
+        return self._history[key]
 
     def balances(self, label, unit="USD"):
         """{day: Fact}"""
