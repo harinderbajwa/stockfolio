@@ -8,7 +8,7 @@ from filings.facts import MISSING, Facts, Figure, one_quarter, twelve_months, tw
 from filings.figures import Company
 from filings.instance import Tagged, whole_company
 from filings.lenders import own_debt
-from filings.market import is_split, split_factor
+from filings.market import is_split, price_on, split_factor
 from filings.printed import (
     capital_spending_labels, cash_line, cost_label, cost_not_printed, current_investments_line, depreciation_labels, interest_labels, leaves_out_wear, mislabelled,
     net_interest_label, printed_figures, provision_label, sales_label,
@@ -236,6 +236,12 @@ class Splits(unittest.TestCase):
 
 
 class WholeCompany(unittest.TestCase):
+    def test_price_of_an_older_day(self):
+        found = {"month_ends": {"2025-11": 40.0, "2025-12": 50.0}, "splits": [["2026-03-02", 2.0]]}
+        self.assertEqual(price_on(found, "2025-12-10"), 80)  # in shares before the later split
+        self.assertEqual(price_on(found, "2025-12-22"), 100)
+        self.assertIsNone(price_on(found, "2025-10-02"))
+
     def tag(self, value, *breakdown):
         return Tagged("us-gaap", "InterestExpenseNonoperating", "USD", "2025-01-01", "2025-12-31", value, breakdown)
 

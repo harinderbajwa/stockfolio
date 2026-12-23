@@ -13,6 +13,20 @@ python3 -m rating.outcomes --store store --out ratings    # the tests; downloads
 
 `datasets` comes from `python3 -m filings build`. `--before` is optional and adds what changed since then.
 
+## Update the website
+
+```sh
+python3 -m rating.update --work work      # about two hours with an empty store, 16 GB of disk
+```
+
+One command downloads everything fresh, picks the companies, rates them now and as of a year ago, and compares the result with the letters on the website. A stopped run goes on where it was. It replaces `data/company-rating/ratings.json` only if nothing looks wrong, and writes `work/report.md` with the changes either way. These stop it (limits in `update.py`):
+
+- fewer than 97% of the companies have a price, or more than 1% could not be read
+- 5% fewer letters, or more than 3% of the companies lost theirs
+- more than 6% of the letters moved by two or more, or more than 2% among companies without a new report
+
+Ratings need this about once a month: the page warns after 45 days and hides the letters after 120.
+
 ## From figures to a letter
 
 1. **Place.** Each ratio gets a place from 0 to 100 among comparable companies: the same industry and size half, else the industry, the sector, or all. A group needs 20 valid values.

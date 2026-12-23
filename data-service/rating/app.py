@@ -63,22 +63,26 @@ def pack(ratings, rankings, tickers):
     return {"factors": {f: RATIOS[SHOWN][f] for f in FACTORS}, "groups": list(groups), "symbols": symbols, "companies": companies}
 
 
+def website_file(ratings, store, out):
+    """Returns how many companies have a letter."""
+    rows = list(_rows(ratings / "company_ratings.csv"))
+    tickers = {}
+    for cik, _, ticker, _ in json.loads((store / "company_tickers_exchange.json").read_text())["data"]:
+        tickers.setdefault(cik, []).append(ticker)
+    head = {"as_of": rows[0]["rating_as_of"], "model": rows[0]["model_version"]}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    found = pack(rows, _rows(ratings / "metric_rankings.csv.gz"), tickers)
+    out.write_text(json.dumps({**head, **found}, separators=(",", ":")))
+    return sum("letter" in c for c in found["companies"].values())
+
+
 def main():
     parser = argparse.ArgumentParser(prog="rating.app", description=__doc__)
     parser.add_argument("--ratings", type=Path, default=Path("ratings"))
     parser.add_argument("--store", type=Path, default=Path("store"))
     parser.add_argument("--out", type=Path, default=Path("../data/company-rating/ratings.json"))
     options = parser.parse_args()
-    ratings = list(_rows(options.ratings / "company_ratings.csv"))
-    tickers = {}
-    for cik, _, ticker, _ in json.loads((options.store / "company_tickers_exchange.json").read_text())["data"]:
-        tickers.setdefault(cik, []).append(ticker)
-    days = {r["rating_as_of"] for r in ratings}
-    head = {"as_of": days.pop(), "model": ratings[0]["model_version"]}
-    options.out.parent.mkdir(parents=True, exist_ok=True)
-    found = pack(ratings, _rows(options.ratings / "metric_rankings.csv.gz"), tickers)
-    options.out.write_text(json.dumps({**head, **found}, separators=(",", ":")))
-    print(sum("letter" in c for c in found["companies"].values()), "letters,", round(options.out.stat().st_size / 1e6, 1), "MB")
+    print(website_file(options.ratings, options.store, options.out), "letters")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,8 @@ python3 -m unittest discover -s tests
 
 `--only AAPL MSFT` reads a few companies, `--only @tickers.txt` a list with one ticker per line. `--store` and `--out` choose the folders. Downloads are kept, so nothing is asked for twice and a stopped run goes on where it was. `--as-of` uses only filings of that day or earlier, so the same command shows what was known on an older day (prices are always the latest).
 
+To make the ratings on the website again, use `python3 -m rating.update`, which does all of this and more, see [rating/README.md](rating/README.md).
+
 ## What it writes
 
 | File | One row per | What |

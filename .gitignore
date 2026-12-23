@@ -42,3 +42,7 @@ next-env.d.ts
 
 # allow the example env file
 !.env.example
+
+# company data service
+data-service/store/
+data-service/work/
