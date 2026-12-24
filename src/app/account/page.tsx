@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { helperAllowed } from "@/lib/brokers/helper";
-import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
 import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
@@ -10,11 +9,10 @@ import { WeeklyEmail } from "@/components/weekly-email";
 import { RobinhoodConnections, type Connection } from "@/components/robinhood-connections";
 
 export const metadata: Metadata = { title: "Account" };
-export const maxDuration = 60; // updating holdings waits for SnapTrade
+export const maxDuration = 60; // working out holdings from a long report takes a while
 
-export default async function AccountPage({ searchParams }: PageProps<"/account">) {
+export default async function AccountPage() {
   const user = await requireUser("/account");
-  const returned = (await searchParams).snaptrade;
   return (
     <main className="wrap settings">
       <h1>Your account</h1>
@@ -26,18 +24,19 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         <NameForm fullName={user.fullName ?? ""} />
         <p><Link href="/account/password">Change your password</Link></p>
       </section>
-      <Robinhood user={user} returned={typeof returned === "string" ? returned : undefined} />
+      <Robinhood user={user} />
       <WeeklyEmail />
       <AlertsManager />
     </main>
   );
 }
 
-async function Robinhood({ user, returned }: { user: CurrentUser; returned?: string }) {
+async function Robinhood({ user }: { user: CurrentUser }) {
   const db = await createClient();
   const day = (first: boolean) => db.from("imported_trades").select("traded_on").order("traded_on", { ascending: first }).limit(1);
   const [links, owned, trades, latest, held, typed] = await Promise.all([
-    db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error"),
+    db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error")
+      .in("method", ["helper", "csv"]), // the database can still hold rows from SnapTrade, no longer used
     db.from("broker_holdings").select("method, symbol").limit(1000),
     day(true), // also shows whether uploads are set up
     day(false),
@@ -66,17 +65,15 @@ async function Robinhood({ user, returned }: { user: CurrentUser; returned?: str
   return (
     <RobinhoodConnections
       connections={links.data as Connection[]}
-      stocks={{ snaptrade: count("snaptrade"), helper: count("helper"), csv: count("csv") }}
+      stocks={{ helper: count("helper"), csv: count("csv") }}
       span={trades.data?.[0] && latest.data?.[0] ? { from: trades.data[0].traded_on, to: latest.data[0].traded_on } : undefined}
       averages={averages}
       averagesNote={admin && typed.error ? "To correct average costs, run the broker averages migration in Supabase." : undefined}
       offer={{
-        snaptrade: snaptradeConfigured() ? "ready" : admin ? "Not set up yet: add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in Vercel." : "Not available yet.",
         csv: !trades.error ? "ready" : admin ? "Not set up yet: run the broker transactions migration in Supabase." : "Not available yet.",
         helper: helperAllowed(user) ? "ready" : "Not available yet.",
       }}
       helperNote={admin && process.env.ROBINHOOD_HELPER_FOR_MEMBERS !== "true" ? "Only you, the admin, can see this option for now." : undefined}
-      returned={returned}
     />
   );
 }

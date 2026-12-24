@@ -5,7 +5,6 @@ import { requireUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
 import { createPairingCode, helperAllowed } from "@/lib/brokers/helper";
 import { EVERY } from "@/lib/brokers/holdings";
-import { describe, removeSnaptrade, snaptradeConfigured, snaptradeLink, syncSnaptrade } from "@/lib/brokers/snaptrade";
 import { goByRemaining, recount, saveAverages, saveReport, type AverageEntry } from "@/lib/brokers/csv";
 import { ACCOUNTS, checkRows } from "@/lib/brokers/trades";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,23 +12,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // What the Robinhood section of the account page can do. Every change is for the signed-in
 // member only: their id comes from the session, never from the form.
 
-export type Method = "snaptrade" | "helper" | "csv";
-export type Result = { error?: string; url?: string; command?: string; waiting?: boolean };
+export type Method = "helper" | "csv";
+export type Result = { error?: string; command?: string };
 
 const FAILED = "That did not work. Try again in a minute.";
-const isMethod = (m: unknown): m is Method => m === "snaptrade" || m === "helper" || m === "csv";
+const isMethod = (m: unknown): m is Method => m === "helper" || m === "csv";
 
-/** The address of the sign-in page that connects Robinhood through SnapTrade. */
-export async function connectSnaptrade(): Promise<Result> {
-  const user = await requireUser("/account");
-  if (!snaptradeConfigured()) return { error: "SnapTrade is not set up on this site yet." };
-  try {
-    return { url: await snaptradeLink(user.id) };
-  } catch (e) {
-    console.error("SnapTrade connect failed:", describe(e));
-    return { error: "Could not reach SnapTrade. Try again in a minute." };
-  }
-}
+const describe = (e: unknown) => (e instanceof Error ? e.message : "unknown error");
 
 /** The command that starts the helper, with a one-time code in it. */
 export async function setUpHelper(): Promise<Result> {
@@ -49,10 +38,6 @@ export async function updateNow(method: Method): Promise<Result> {
   const user = await requireUser("/account");
   if (!isMethod(method)) return { error: FAILED };
   try {
-    if (method === "snaptrade") {
-      const r = await syncSnaptrade(user.id);
-      return { waiting: r === "waiting" };
-    }
     if (method === "csv") {
       await recount(user.id);
       return {};
@@ -126,11 +111,6 @@ export async function makeActive(method: Method): Promise<Result> {
 export async function disconnect(method: Method): Promise<Result> {
   const user = await requireUser("/account");
   if (!isMethod(method)) return { error: FAILED };
-  try {
-    if (method === "snaptrade") await removeSnaptrade(user.id);
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : FAILED };
-  }
   const db = createAdminClient();
   const { error } = await db.from("broker_connections").delete().eq("user_id", user.id).eq("method", method);
   if (!error) {

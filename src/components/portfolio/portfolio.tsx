@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import { useTip, type Tip } from "@/components/explain";
@@ -79,7 +78,6 @@ export type Props = { user: string; holdFor: RoleId | null; holdings: Holding[];
 
 /** What both layouts show: prices, totals, signals and what was sold. */
 export function usePortfolio({ user, holdFor, holdings }: Props) {
-  const router = useRouter();
   const plan = useHoldPlan(user, holdFor);
   const [quotes, setQuotes] = useState<Record<string, Quote> | null>(null);
   const [past, setPast] = useState<History>({ since: {}, sold: [] });
@@ -97,10 +95,8 @@ export function usePortfolio({ user, holdFor, holdings }: Props) {
   useEffect(() => {
     let gone = false;
     fetch("/api/portfolio/history").then((r) => (r.ok ? r.json() : null)).then((h) => { if (h && !gone) setPast(h); }).catch(() => {});
-    // Bring a SnapTrade connection up to date if it is due, then show what changed.
-    fetch("/api/connections/sync", { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (r?.updated && !gone) router.refresh(); }).catch(() => {});
     return () => { gone = true; };
-  }, [router]);
+  }, []);
 
   const { lines, totals } = useMemo(() => sumUp(holdings, quotes ?? {}), [holdings, quotes]);
   const outside = useMemo(() => outsideHours(lines, quotes ?? {}), [lines, quotes]);

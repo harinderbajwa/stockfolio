@@ -42,13 +42,6 @@ export function mountHoldings(box, ctx) {
     paint();
     if (pos(sym)) onChange(); else ctx.onReady();
     priceAll();
-    // Bring a SnapTrade connection up to date if it is due, then show what changed.
-    const r = await fetch('/api/connections/sync', { method: 'POST' }).then(x => x.ok ? x.json() : null).catch(() => null);
-    if (!r?.updated || disposed) return;
-    await loadBroker();
-    if (disposed) return;
-    if (!box.contains(document.activeElement)) paint(); // do not wipe what they are typing
-    onChange(); asked = ''; priceAll();
   }
   async function loadBroker() {
     const read = columns => db.from('imported_positions').select(columns).limit(1000);

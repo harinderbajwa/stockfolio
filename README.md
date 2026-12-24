@@ -124,13 +124,11 @@ To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YO
 
 ### 5. Connect Robinhood (optional)
 
-Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. All three ways are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
+Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. Both ways are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
 
-**Through SnapTrade.** The member signs in at Robinhood and approves read-only access.
+SnapTrade was removed in December 2026. If your site ever used it: press **Disconnect** on each SnapTrade connection before deploying this version, then run `supabase/migrations/20261224000000_remove_snaptrade.sql` and delete `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY` in Vercel. A site that never used it only needs the migration.
 
-1. Create a [SnapTrade](https://snaptrade.com) account and a **commercial** API key (a personal key cannot register members).
-2. In Vercel, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY`, then redeploy.
-3. The free plan covers 5 connections. SnapTrade must approve the site before real members can connect.
+A "Connect Robinhood" button on the site itself needs Robinhood's approval: its sign-in is reported to send people back only to a program on their own computer, or to websites it has approved.
 
 **With a helper on the member's computer.** `public/stockfolio-helper.mjs` is one file with no dependencies that needs Node 20+. It signs in to Robinhood's Trading MCP server in the member's browser and can call only two tools, `get_accounts` and `get_equity_positions`. The sign-in stays in `~/.stockfolio-helper.json`, readable only by that user; account numbers are scrambled before anything is sent. Robinhood has no read-only sign-in, so the limit to reading is in the helper itself.
 
@@ -142,7 +140,7 @@ Robinhood lets people pick which shares to sell, and the report does not say whi
 
 After an upload the member lands on `/portfolio`, which adds up everything they own (typed or imported) and shows the signal for each stock. It uses the same prices, rules and wording as Charts, for the holding time saved with their account ("I plan to hold for", kept in the Supabase user metadata as `hold_for`, so it needs no migration). Time held and profit on sold stocks come only from an uploaded report.
 
-How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Portfolio or Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
+How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported and leaves typed answers alone. The helper updates while it runs on the member's computer; an update that fails or looks incomplete never replaces the last good one.
 
 ### 6. Recommended before you invite real users
 
@@ -197,9 +195,8 @@ src/app/api/quotes/          Latest prices, with pre-market and after-hours
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
 src/app/api/cron/scorecard/  Saves and checks the price ranges on /scorecard (needs CRON_SECRET)
-src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
 src/app/api/helper/          What the Robinhood helper talks to
-src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
+src/lib/brokers/             Helper keys, checks on imported holdings
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/session.ts           Pre-market and after-hours prices
