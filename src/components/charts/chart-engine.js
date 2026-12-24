@@ -633,7 +633,7 @@ export function mountChart(root, features = {}, hold = {}) {
       if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) return false;
       if (a.nodeType === 3) { if (a.data !== b.data) swaps.push(() => { a.data = b.data; }); return true; }
       if (['depth', 'role', 'do'].some(k => a.dataset?.[k] !== b.dataset?.[k]) || a.disabled !== b.disabled) return false;
-      for (const k of ['class', 'style', 'points']) if (a.getAttribute(k) !== b.getAttribute(k)) swaps.push(() => { a.setAttribute(k, b.getAttribute(k) ?? ''); });
+      for (const k of ['class', 'style']) if (a.getAttribute(k) !== b.getAttribute(k)) swaps.push(() => { a.setAttribute(k, b.getAttribute(k) ?? ''); });
       return [...a.childNodes].every((x, i) => same(x, b.childNodes[i]));
     };
     const now = [...box.childNodes], next = [...t.content.childNodes];
