@@ -748,7 +748,7 @@ export function mountChart(root, features = {}, hold = {}) {
       marks.sort((a, b) => a.at - b.at);
       // The shorter holding times look a week ahead, once we know whether a report comes in it.
       const days = L.role === 'day' || L.role === 'short', week = days ? risk.week(S.sym) : null, three = tested && daily?.length ? readRisk(daily, now) : null;
-      const range = week ? { ...week, name: 'in a week' } : three ? { low: three.low, high: three.high, name: 'in three months' } : null;
+      const range = week ? { ...week, name: 'a week' } : three ? { low: three.low, high: three.high, name: 'three months' } : null;
       const H = trend ? plainHeadline(L, trend.c, trend.s50, trend.s200) : { text: '', more: '' }, period = L.state !== 'no-data' && `${V.title} ${V.text}`.includes('over the last');
       const help = !!pos?.owns && isFalling(A) && !imported[S.sym], mail = alerts.state();
       $('answer').className = 'answer ' + V.tone;
@@ -760,7 +760,7 @@ export function mountChart(root, features = {}, hold = {}) {
           S.role === 'long' && rating?.letter && { do: 'company', label: `Company rating: ${rating.letter}` },
           mail.can && { do: 'email', label: mail.on ? '<span aria-hidden="true">🔔</span> Emails are on' : 'Email me when it is time to act', busy: mail.busy }].filter(Boolean)
           .sort((a, b) => (partsState?.due && b.do === 'parts') - (partsState?.due && a.do === 'parts')),
-        own: !pos && holdings.ready(), now, nowText: esc(f(now)), marks, range, money: v => esc(risk.about(v)),
+        own: !pos && holdings.ready(), now, nowText: esc(f(now)), marks, range, ahead: marks.some(m => m.odds) ? within : '', money: v => esc(risk.about(v)),
       }));
       tabs.say('why', checks.length ? `${passed} of ${checks.length} checks passed` : 'Not enough history');
       tabs.say('decide', '4 questions');

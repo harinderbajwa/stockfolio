@@ -66,8 +66,9 @@
 
 /* where the price can go, on one line */
 .sf-new .ruler { font-size: 15px; font-variant-numeric: tabular-nums; }
-.sf-new .ruler .reach { text-align: center; }
-.sf-new .ruler .reach small { margin-left: 6px; font-size: 14px; }
+.sf-new .ruler .key { font-size: 14px; text-wrap: balance; line-height: 1.4; text-align: center; }
+.sf-new .ruler .key b { font-weight: 700; }
+.sf-new .ruler .balls { margin-top: 8px; }
 .sf-new .ends { position: relative; height: 44px; margin-top: 2px; }
 .sf-new .ends p { position: absolute; bottom: 0; transform: translateX(-50%); text-align: center; line-height: 1.25; }
 .sf-new .ends span { display: block; font-size: 14px; }
@@ -100,7 +101,7 @@
 .sf-new .panel[data-panel="chart"] { padding: 10px 0 8px; }
 @media (min-width: 981px) { .sf-new .panel[data-panel="chart"] { flex: 1 0 auto; display: flex; } }
 .sf-new .chartarea { position: relative; top: 0; flex: 1; height: auto; min-height: 0; max-height: none; }
-.sf-new .chartarea > .chartbox { flex: 1 0 315px; }
+.sf-new .chartarea > .chartbox { flex: 1 0 298px; }
 .sf-new .chartbar .seg button, .sf-new .chartbar > button { min-height: 40px; }
 .sf-new .shape { margin-top: 6px; padding-top: 8px; }
 .sf-new .shape h2 { margin-bottom: 0; font-size: 15px; }
