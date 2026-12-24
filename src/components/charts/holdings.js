@@ -42,7 +42,7 @@ export function mountHoldings(box, ctx) {
     paint();
     if (pos(sym)) onChange(); else ctx.onReady();
     priceAll();
-    // Bring a Schwab connection up to date if it is due, then show what changed.
+    // Bring connections up to date if they are due, then show what changed.
     const r = await fetch('/api/connections/sync', { method: 'POST' }).then(x => x.ok ? x.json() : null).catch(() => null);
     if (!r?.updated || disposed) return;
     await loadBroker();

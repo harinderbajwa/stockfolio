@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 import type { CurrentUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { amount, cleanSymbol, isStale, type Import } from "./holdings";
+import { amount, cleanSymbol, type Import } from "./holdings";
 
 // Schwab, directly through its Trader API. The owner signs in on Schwab's own page, which sends them
 // back with a one-time code. We swap that for a sign-in that lasts 7 days, keep it encrypted
@@ -161,22 +161,4 @@ export async function syncSchwab(user: string): Promise<boolean> {
     await mark({ last_error: "Could not get your holdings from Schwab. We will try again." });
     throw new Error("Schwab update failed.");
   }
-}
-
-/** Updates every Schwab connection that is due, longest waiting first, until time runs out. */
-export async function syncDue(budgetMs = 45_000) {
-  const stop = Date.now() + budgetMs;
-  const report = { due: 0, updated: 0, failed: 0 };
-  if (!schwabConfigured()) return report;
-  const { data, error } = await createAdminClient().from("broker_connections").select("user_id, every, last_sync_at")
-    .eq("method", "schwab").eq("status", "connected").neq("every", "manual")
-    .order("last_sync_at", { ascending: true, nullsFirst: true }).limit(500);
-  if (error) throw new Error(`Could not read connections: ${error.message}`);
-  const due = data.filter((c) => isStale(c));
-  report.due = due.length;
-  for (const c of due) {
-    if (Date.now() > stop) break;
-    try { if (await syncSchwab(c.user_id)) report.updated++; else report.failed++; } catch { report.failed++; }
-  }
-  return report;
 }

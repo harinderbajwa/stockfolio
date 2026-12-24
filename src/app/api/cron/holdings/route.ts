@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
-import { syncDue } from "@/lib/brokers/schwab";
+import { syncDue } from "@/lib/brokers/sync";
 
 export const maxDuration = 60;
 
-// Updates Schwab holdings that are due. Runs before the alert job (vercel.json), so the
+// Updates holdings that are due. Runs before the alert job (vercel.json), so the
 // alert emails go by what members own today.
 async function handle(req: Request) {
   if (!cronAuthorized(req)) return NextResponse.json({ error: "Not allowed." }, { status: 401 });

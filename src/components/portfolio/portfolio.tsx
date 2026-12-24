@@ -97,7 +97,7 @@ export function usePortfolio({ user, holdFor, holdings }: Props) {
   useEffect(() => {
     let gone = false;
     fetch("/api/portfolio/history").then((r) => (r.ok ? r.json() : null)).then((h) => { if (h && !gone) setPast(h); }).catch(() => {});
-    // Bring a Schwab connection up to date if it is due, then show what changed.
+    // Bring connections up to date if they are due, then show what changed.
     fetch("/api/connections/sync", { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (r?.updated && !gone) router.refresh(); }).catch(() => {});
     return () => { gone = true; };
   }, [router]);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
-  disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, startSchwab, updateNow, type Method, type Result,
+  connectSnaptrade, disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, startSchwab, updateNow, type Method, type Result,
 } from "@/app/account/connections";
 import { EVERY } from "@/lib/brokers/holdings";
 import { AverageCosts, type AverageCost } from "./average-costs";
@@ -28,7 +28,7 @@ type Props = {
   connections: Connection[];
   /** How many stocks came from each connection. */
   stocks: Record<Method, number>;
-  /** Whether each way can be offered: "ready", or a note to show instead. */
+  /** Whether each way can be offered: "ready", or a note to show instead. SnapTrade is left out when it is neither ready nor in use. */
   offer: Record<Method, "ready" | string>;
   /** First and last day of the uploaded trades. */
   span?: { from: string; to: string };
@@ -36,6 +36,8 @@ type Props = {
   averages: AverageCost[];
   averagesNote?: string;
   helperNote?: string;
+  /** Set when the member has just come back from SnapTrade. */
+  returned?: string;
 };
 
 const ABOUT: Record<Method, { title: string; text: string }> = {
@@ -46,6 +48,10 @@ const ABOUT: Record<Method, { title: string; text: string }> = {
   helper: {
     title: "With a helper on your computer",
     text: "No company in between. A small program on your own computer signs in to Robinhood and sends us only your stocks, share counts and prices paid. It never sends your sign-in or account numbers. It updates while it is running on your computer.",
+  },
+  snaptrade: {
+    title: "Through SnapTrade",
+    text: "The easy way, and it works on a phone. You sign in on Robinhood's page and approve read-only access through SnapTrade, a service that links brokerage accounts. SnapTrade keeps a copy of your holdings.",
   },
   schwab: {
     title: "Straight from Schwab",
@@ -61,7 +67,7 @@ export function SchwabConnection({ c, stocks, offer, returned }: { c?: Connectio
       {c && c.status !== "waiting" && <p><Link href="/portfolio">See your portfolio</Link></p>}
       {returned === "stopped" && <p className="notice" role="status">You left before finishing, so nothing was changed.</p>}
       {returned === "failed" && <p className="notice error" role="alert">Schwab could not be connected. Try again. If it keeps failing, check that your app says Ready For Use on developer.schwab.com, and that this version&apos;s migration was run in Supabase.</p>}
-      <Way method="schwab" c={c} both={false} connections={[]} averages={[]} stocks={{ helper: 0, csv: 0, schwab: stocks }} offer={{ helper: "", csv: "", schwab: offer }} />
+      <Way method="schwab" c={c} both={false} connections={[]} averages={[]} stocks={{ snaptrade: 0, helper: 0, csv: 0, schwab: stocks }} offer={{ snaptrade: "", helper: "", csv: "", schwab: offer }} />
       <p className="muted">Only you, the admin, can see this for now. Your members can connect once Schwab has approved Stockfolio as a company.</p>
     </section>
   );
@@ -71,15 +77,17 @@ export function RobinhoodConnections(p: Props) {
   const linked = p.connections.filter((c) => c.status !== "waiting");
   // What can be used right now comes first.
   const usable = (m: Method) => p.offer[m] === "ready" || linked.some((c) => c.method === m);
-  const order = (["csv", "helper"] as const).toSorted((a, b) => Number(usable(b)) - Number(usable(a)));
+  const order = (["snaptrade", "csv", "helper"] as const).filter((m) => m !== "snaptrade" || usable(m)).toSorted((a, b) => Number(usable(b)) - Number(usable(a)));
   return (
     <section id="robinhood" data-part="Robinhood">
       <h2>Robinhood</h2>
       <p className="muted">
-        Connect your account to see everything you own on one page, with advice that fits. Pick either way. Stockfolio cannot trade for
+        Connect your account to see everything you own on one page, with advice that fits. Pick any way. Stockfolio cannot trade for
         you, and you can still type your holdings in on Charts instead.
       </p>
       {linked.length > 0 && <p><Link href="/portfolio">See your portfolio</Link></p>}
+      {p.returned === "stopped" && <p className="notice" role="status">You left before finishing, so nothing was connected.</p>}
+      {p.returned === "failed" && <p className="notice error" role="alert">Robinhood could not be connected. Try again.</p>}
       {order.map((m) => (
         <Way key={m} method={m} c={p.connections.find((c) => c.method === m)} both={linked.length > 1} {...p} />
       ))}
@@ -87,13 +95,14 @@ export function RobinhoodConnections(p: Props) {
   );
 }
 
-function Way({ method, c, both, stocks, offer, span, averages, averagesNote, helperNote }: Props & { method: Method; c?: Connection; both: boolean }) {
+function Way({ method, c, both, stocks, offer, span, averages, averagesNote, helperNote, returned }: Props & { method: Method; c?: Connection; both: boolean }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [command, setCommand] = useState("");
   const [sure, setSure] = useState(false);
   const linked = c && c.status !== "waiting";
   const can = offer[method] === "ready";
+  const waiting = method === "snaptrade" && returned === "back" && c?.status === "waiting";
   const polls = useRef(0);
 
   function run(fn: () => Promise<Result>, then?: (r: Result) => void) {
@@ -105,16 +114,16 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
     });
   }
 
-  // Look again while something is on its way from the helper.
-  const expecting = method === "helper" && ((!!command && !linked) || !!c?.sync_requested_at);
+  // Look again while something is on its way from SnapTrade (its first copy) or the helper.
+  const expecting = waiting || (method === "helper" && ((!!command && !linked) || !!c?.sync_requested_at));
   useEffect(() => {
     if (!expecting) return;
     const t = setInterval(() => {
       if (++polls.current > 40) return clearInterval(t);
-      start(async () => { await refreshAccount(); });
+      start(async () => { await (method === "snaptrade" ? updateNow("snaptrade") : refreshAccount()); });
     }, 8000);
     return () => clearInterval(t);
-  }, [expecting]);
+  }, [expecting, method]);
 
   return (
     <div className={`card ${styles.way}`}>
@@ -140,6 +149,8 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
           {c.sync_requested_at && <p className="muted" role="status">Update asked for. It arrives within about two minutes if the helper is running.</p>}
           <Settings key={JSON.stringify([c.every, c.import_paid, c.accounts])} c={c} busy={busy} onSave={(f) => run(() => saveSettings(method, f))} />
         </>
+      ) : waiting ? (
+        <p className="notice" role="status">Robinhood is sending your holdings. This can take a few minutes, and you can leave this page.</p>
       ) : null}
 
       {method === "csv" && linked && averagesNote && <p className="muted">{averagesNote}</p>}
@@ -148,6 +159,11 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
       )}
       {method === "csv" && can && <TradesUpload key={c?.last_sync_at} again={!!linked} gaps={!!c?.last_error} />}
       <div className={styles.buttons}>
+        {can && method === "snaptrade" && (!linked || c.status === "attention") && (
+          <button type="button" className="primary" disabled={busy} onClick={() => run(connectSnaptrade, (r) => { window.location.href = r.url!; })}>
+            {busy ? "One moment…" : linked ? "Sign in again" : "Connect Robinhood"}
+          </button>
+        )}
         {can && method === "schwab" && (
           <button type="button" className={linked && c.status === "connected" ? undefined : "primary"} disabled={busy} onClick={() => run(startSchwab, (r) => { window.location.href = r.url!; })}>
             {busy ? "One moment…" : linked ? "Sign in again" : "Connect Schwab"}

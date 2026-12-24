@@ -1,28 +1,15 @@
--- Stockfolio: connect Schwab directly, and stop using SnapTrade.
--- Schwab adds to what comes from Robinhood instead of replacing it. Of the Robinhood ways (helper and
--- csv) still only one counts at a time, because they describe the same account.
--- Anyone still connected through SnapTrade should press Disconnect on the account page BEFORE this
--- runs and the new version is live, because that is what ends SnapTrade's access to their account.
--- Removes what came from SnapTrade (typed, uploaded and helper holdings stay) and the keys to it.
+-- Stockfolio: connect Schwab directly.
+-- Schwab adds to what comes from Robinhood instead of replacing it. Of the Robinhood ways (helper,
+-- csv and snaptrade) still only one counts at a time, because they describe the same account.
+-- Existing connections and holdings are not changed.
 -- Needs 20261222210000_broker_averages.sql first.
 -- Run this in Supabase > SQL Editor (or with `supabase db push`). It is safe to run again.
 
-delete from public.broker_connections where method = 'snaptrade'; -- takes its holdings and keys along
-
--- Whoever went by SnapTrade now goes by the way they have left, the most recently updated one first.
-update public.broker_connections c set active = true
-where c.status <> 'waiting' and c.method <> 'schwab'
-  and not exists (select 1 from public.broker_connections a where a.user_id = c.user_id and a.active and a.method <> 'schwab')
-  and c.method = (select b.method from public.broker_connections b
-                  where b.user_id = c.user_id and b.status <> 'waiting' and b.method <> 'schwab'
-                  order by b.last_sync_at desc nulls last, b.method limit 1);
-
 alter table public.broker_connections drop constraint if exists broker_connections_method_check;
-alter table public.broker_connections add constraint broker_connections_method_check check (method in ('helper', 'csv', 'schwab'));
+alter table public.broker_connections add constraint broker_connections_method_check check (method in ('snaptrade', 'helper', 'csv', 'schwab'));
 -- When the member has to sign in at the broker again. Schwab allows 7 days.
 alter table public.broker_connections add column if not exists sign_in_by timestamptz;
 
-alter table public.broker_secrets drop column if exists snaptrade_user, drop column if exists snaptrade_secret;
 -- Schwab's long-lived sign-in, encrypted with a key that only the site has (src/lib/brokers/schwab.ts).
 alter table public.broker_secrets add column if not exists sign_in text;
 
