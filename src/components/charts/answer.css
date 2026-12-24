@@ -66,20 +66,25 @@
 
 /* where the price can go, on one line */
 .sf-new .ruler { font-size: 15px; font-variant-numeric: tabular-nums; }
-.sf-new .ruler .reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-.sf-new .ruler .reach b { font: 400 19px/1.3 var(--wide); letter-spacing: -.03em; }
-.sf-new .ruler .reach small { font-size: 14px; }
-.sf-new .track { position: relative; height: 26px; margin: 10px 0 12px; }
+.sf-new .ruler .reach { text-align: center; }
+.sf-new .ruler .reach small { margin-left: 6px; font-size: 14px; }
+.sf-new .ends { position: relative; height: 44px; margin-top: 2px; }
+.sf-new .ends p { position: absolute; bottom: 0; transform: translateX(-50%); text-align: center; line-height: 1.25; }
+.sf-new .ends span { display: block; font-size: 14px; }
+.sf-new .ends b { font: 400 19px/1.3 var(--wide); letter-spacing: -.03em; }
+.sf-new .track { position: relative; height: 26px; margin: 6px 0 10px; }
+.sf-new .track:has(svg) { margin-bottom: 20px; }
 .sf-new .track::before { content: ""; position: absolute; inset: 12px 0 auto; height: 2px; background: color-mix(in srgb, currentColor 40%, transparent); }
 .sf-new .track .span { position: absolute; top: 9px; height: 8px; background: color-mix(in srgb, currentColor 55%, transparent); }
-.sf-new .track .tick { position: absolute; top: 2px; width: 3px; height: 22px; margin-left: -1px; background: currentColor; }
+.sf-new .track svg { position: absolute; top: 6px; left: 0; width: 100%; height: 38px; overflow: visible; }
+.sf-new .track polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .sf-new .track .ball { position: absolute; top: 1px; width: 24px; height: 24px; margin-left: -12px; box-shadow: 0 0 0 2px var(--bg); }
-.sf-new .ruler dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 24px; margin: 0; }
-.sf-new .ruler dt { font-size: 14px; }
+.sf-new .ruler dl { display: flex; margin: 0; }
+.sf-new .ruler dl > div { flex: none; padding: 0 6px; text-align: center; }
+.sf-new .ruler dt { font-size: 14px; line-height: 1.3; }
 .sf-new .ruler dd { margin: 0; }
 .sf-new .ruler dd b { font-size: 19px; font-weight: 600; }
 .sf-new .ruler .odds { font-size: 14px; line-height: 1.35; }
-.sf-new .ruler .here { display: none; }
 
 /* the panels */
 .sf-new > .wrap > .hint { margin: 8px 0 0; font-size: 14px; }
@@ -91,7 +96,7 @@
 .sf-new .panel[data-panel="chart"] { padding: 10px 0 8px; }
 @media (min-width: 981px) { .sf-new .panel[data-panel="chart"] { flex: 1 0 auto; display: flex; } }
 .sf-new .chartarea { position: relative; top: 0; flex: 1; height: auto; min-height: 0; max-height: none; }
-.sf-new .chartarea > .chartbox { flex: 1 0 340px; }
+.sf-new .chartarea > .chartbox { flex: 1 0 315px; }
 .sf-new .chartbar .seg button, .sf-new .chartbar > button { min-height: 40px; }
 .sf-new .shape { margin-top: 6px; padding-top: 8px; }
 .sf-new .shape h2 { margin-bottom: 0; font-size: 15px; }

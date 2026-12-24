@@ -632,9 +632,8 @@ export function mountChart(root, features = {}, hold = {}) {
     const swaps = [], same = (a, b) => {
       if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) return false;
       if (a.nodeType === 3) { if (a.data !== b.data) swaps.push(() => { a.data = b.data; }); return true; }
-      if (a.className !== b.className) swaps.push(() => { a.className = b.className; });
       if (['depth', 'role', 'do'].some(k => a.dataset?.[k] !== b.dataset?.[k]) || a.disabled !== b.disabled) return false;
-      if (a.getAttribute('style') !== b.getAttribute('style')) swaps.push(() => { a.setAttribute('style', b.getAttribute('style') ?? ''); });
+      for (const k of ['class', 'style', 'points']) if (a.getAttribute(k) !== b.getAttribute(k)) swaps.push(() => { a.setAttribute(k, b.getAttribute(k) ?? ''); });
       return [...a.childNodes].every((x, i) => same(x, b.childNodes[i]));
     };
     const now = [...box.childNodes], next = [...t.content.childNodes];
@@ -740,7 +739,8 @@ export function mountChart(root, features = {}, hold = {}) {
       const marks = [], add = (label, at, cls, o, v, note = away(at)) => marks.push({ label, at, cls, value: esc(f(at)), note: esc(note), odds: esc(chance(o, v)) });
       if (owns && A.exit != null) add('Price to watch', A.exit, 'stop', ownOdds, ownOdds?.stop, pct(A.exit / now - 1));
       if (owns && A.aim != null) add(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', A.aim, 'aim', ownOdds, ownOdds?.aim, pct(A.aim / now - 1));
-      if (!owns && general === 'plan') {
+      // a falling stock has no price to buy or sell at, but the two prices behind its warning show how far it could go each way
+      if (general === 'plan' && !owns || showPlan && !off && !buy && !marks.length) {
         if (p.targets.length) add(buy ? 'Aim for' : 'Could fall to', p.targets[0], 'aim', odds, odds?.aim);
         add(buy ? 'Get out if it drops below' : 'Wrong if it rises above', p.invalidation, 'stop', odds, odds?.stop);
       }
