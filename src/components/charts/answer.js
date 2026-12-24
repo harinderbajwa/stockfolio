@@ -31,7 +31,7 @@ function places(marks, now, at) {
 
 /** Where the likely prices, today's price and the prices to act on lie on one line: a big ball for the price now, and a small
  *  ball with a triangle under it for each price to act on, with its words below. */
-function ruler({ now, nowText, marks, range, money }) {
+function ruler({ now, nowText, marks, range, ahead, money }) {
   if (!range && !marks.length) return '';
   const all = [now, ...marks.map(m => m.at), ...(range ? [range.low, range.high] : [])], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
   const at = v => 4 + (v - lo) / span * 92, per = v => v.toFixed(1) + '%';
@@ -44,18 +44,20 @@ function ruler({ now, nowText, marks, range, money }) {
   const side = i => apart ? i ? 'right' : 'left' : at(marks[i].at) < 10 ? 'right' : at(marks[i].at) > 90 ? 'left' : '';
   const box = i => side(i) === 'right' ? `margin-left:calc(${ball[i]} - 7px)${apart ? '' : `;width:${per(width - 4)}`}` : side(i) === 'left' ? apart ? `width:calc(${ball[i]} + 7px)` : `margin-left:calc(${ball[i]} + 7px - ${per(width - 4)});width:${per(width - 4)}`
     : `margin-left:${per(words[i] - width / 2)};width:${per(width)}`;
-  return '<div class="ruler">' + (range ? `<p class="reach">Likely ${range.name} <small>right about 8 times in 10</small></p>` : '')
+  return '<div class="ruler">' + (range ? `<p class="key"><b>Likely low and high:</b> how far it usually moves in ${range.name}, right about 8 times in 10.</p>` : '')
     + `<div class="ends">${top.map((t, i) => `<p class="${t.cls || ''}" style="left:${per(topAt[i])};width:${topWidth}%"><span>${t.label}</span> <b>${t.value}</b></p>`).join('')}</div>`
     + `<div class="track" aria-hidden="true">${range ? `<i class="span" style="left:${per(at(range.low))};width:${per(at(range.high) - at(range.low))}"></i>` : ''}`
     + `<b class="ball" style="left:${per(at(now))}"></b>${marks.map((m, i) => `<span class="spot ${m.at < now ? 'fall' : 'rise'}" style="left:${ball[i]}"><b class="ball"></b></span>`).join('')}</div>`
-    + (marks.length ? `<dl>${marks.map((m, i) => `<div class="${side(i)}" style="${box(i)}"><dt>${m.label}</dt><dd><b>${m.value}</b>${m.note ? ` <span>${m.note}</span>` : ''}</dd>${m.odds ? `<dd class="odds">${m.odds}</dd>` : ''}</div>`).join('')}</dl>` : '')
+    + (marks.length ? `<dl>${marks.map((m, i) => `<div class="${side(i)}" style="${box(i)}"><dt>${m.label}</dt><dd><b>${m.value}</b>${m.note ? ` <span>${m.note}</span>` : ''}</dd>${m.odds ? `<dd class="odds">${m.odds}</dd>` : ''}</div>`).join('')}</dl>`
+      // the two look ahead over different periods, so each says its own
+      + `<p class="key balls">${marks.length > 1 ? '<b>Small balls:</b> price levels' : '<b>Small ball:</b> a price level'} from its chart.${ahead ? ` The chance${marks.filter(m => m.odds).length > 1 ? 's look' : ' looks'} ahead ${ahead}.` : ''}</p>` : '')
     + '</div>';
 }
 
 /**
  * @param {{ sym: string, icon: string, hold: string, title: string, tip: { means: string, todo: string } | null, lines: string[], warn: string,
- *   acts: Act[], own: boolean, now: number, nowText: string, marks: Mark[], range: { low: number, high: number, name: string } | null, money: (v: number) => string }} x
- *   all texts are ready for HTML
+ *   acts: Act[], own: boolean, now: number, nowText: string, marks: Mark[], range: { low: number, high: number, name: string } | null, ahead: string, money: (v: number) => string }} x
+ *   range.name: how far ahead the likely prices look; ahead: how far the chances look, empty without any. All texts are ready for HTML
  */
 export function answerHtml(x) {
   const tip = x.tip ? `<button type="button" class="ask" data-ask aria-expanded="false" aria-label="What does this mean?"><span aria-hidden="true">?</span></button><div class="tipbox" role="status"><p><b>What it means</b>${x.tip.means}</p><p><b>What you can do</b>${x.tip.todo}</p></div>` : '';
