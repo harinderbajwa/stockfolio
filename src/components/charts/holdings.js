@@ -1,7 +1,7 @@
 // The "Do you own this stock?" question on the Trade signal card. Answering is optional:
 // without an answer the card shows the general signal. Answers live in public.holdings,
 // limited to their owner by RLS, and the alert emails use them too.
-// Stocks in a connected Robinhood account (public.imported_positions) are filled in from there,
+// Stocks in a connected brokerage account (public.imported_positions) are filled in from there,
 // and only what the account does not know is asked.
 import { createClient } from '@/lib/supabase/client';
 import { mergePosition, shareWords } from '@/lib/chart-rules/position';
@@ -23,7 +23,7 @@ export function mountHoldings(box, ctx) {
   const { esc, on, onChange } = ctx;
   const db = createClient();
   const rows = {}; // what they typed: symbol -> { owns, paid, shares, budget }
-  let fromBroker = {}; // what their Robinhood account says: symbol -> { shares, paid, estimated }
+  let fromBroker = {}; // what their brokerage accounts say: symbol -> { shares, paid, estimated, brokers }
   const quotes = {}; // symbol -> { price, fund }, for the stocks they own shares of
   let asked = '';
   const num = v => v == null ? null : +v;
@@ -42,12 +42,17 @@ export function mountHoldings(box, ctx) {
     paint();
     if (pos(sym)) onChange(); else ctx.onReady();
     priceAll();
+    // Bring a Schwab connection up to date if it is due, then show what changed.
+    const r = await fetch('/api/connections/sync', { method: 'POST' }).then(x => x.ok ? x.json() : null).catch(() => null);
+    if (!r?.updated || disposed) return;
+    await loadBroker();
+    if (disposed) return;
+    if (!box.contains(document.activeElement)) paint(); // do not wipe what they are typing
+    onChange(); asked = ''; priceAll();
   }
   async function loadBroker() {
-    const read = columns => db.from('imported_positions').select(columns).limit(1000);
-    let { data, error } = await read('symbol, shares, paid, estimated');
-    if (error && NO_TABLE.includes(error.code)) ({ data, error } = await read('symbol, shares, paid')); // before the averages migration
-    if (!error) fromBroker = Object.fromEntries(data.map(r => [r.symbol, { shares: +r.shares, paid: num(r.paid), estimated: !!r.estimated }]));
+    const { data, error } = await db.from('imported_positions').select('*').limit(1000); // newer columns are missing until their migration is run
+    if (!error) fromBroker = Object.fromEntries(data.map(r => [r.symbol, { shares: +r.shares, paid: num(r.paid), estimated: !!r.estimated, brokers: r.brokers ?? ['Robinhood'] }]));
   }
   /** An imported CSV chart is not the real stock, so the account has nothing to say about it. */
   const imported = s => s === sym && !saved ? null : fromBroker[s];
@@ -91,7 +96,7 @@ export function mountHoldings(box, ctx) {
     if (!ready || !sym) { box.innerHTML = ''; return; }
     if (box.contains(document.activeElement)) at = document.activeElement.dataset.a;
     const a = pos(sym), rh = imported(sym), dis = busy ? 'disabled' : '';
-    const known = rh ? `<div class="q"><span>You own ${esc(sym)}</span></div><p class="d">From Robinhood: ${esc(shareWords(rh.shares))}${rh.paid ? `, bought at ${esc(price(rh.paid))} on average` : ''}. <a href="/account#robinhood">Settings</a></p>`
+    const known = rh ? `<div class="q"><span>You own ${esc(sym)}</span></div><p class="d">From ${esc(rh.brokers.join(' and '))}: ${esc(shareWords(rh.shares))}${rh.paid ? `, bought at ${esc(price(rh.paid))} on average` : ''}. <a href="/account#${rh.brokers[0].toLowerCase()}">Settings</a></p>`
       + (rh.paid && rh.estimated ? '<p class="d">The average is an estimate, because you sold some. <a href="/account#averages">Enter the one Robinhood shows</a></p>' : '') : '';
     let h = known || `<div class="q"><span id="sf-own">Do you own ${esc(sym)}?</span><div class="seg" role="group" aria-labelledby="sf-own">`
       + `<button type="button" data-a="no" aria-pressed="${a?.owns === false}" ${dis}>No</button><button type="button" data-a="yes" aria-pressed="${a?.owns === true}" ${dis}>Yes</button></div></div>`;

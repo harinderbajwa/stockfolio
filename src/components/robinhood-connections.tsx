@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
-  disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, updateNow, type Method, type Result,
+  disconnect, makeActive, refreshAccount, saveSettings, setUpHelper, startSchwab, updateNow, type Method, type Result,
 } from "@/app/account/connections";
 import { EVERY } from "@/lib/brokers/holdings";
 import { AverageCosts, type AverageCost } from "./average-costs";
@@ -20,6 +20,8 @@ export type Connection = {
   sync_requested_at: string | null;
   last_sync_at: string | null;
   last_error: string | null;
+  /** When they must sign in at the broker again. */
+  sign_in_by?: string | null;
 };
 
 type Props = {
@@ -45,7 +47,25 @@ const ABOUT: Record<Method, { title: string; text: string }> = {
     title: "With a helper on your computer",
     text: "No company in between. A small program on your own computer signs in to Robinhood and sends us only your stocks, share counts and prices paid. It never sends your sign-in or account numbers. It updates while it is running on your computer.",
   },
+  schwab: {
+    title: "Straight from Schwab",
+    text: "You sign in on Schwab's own page, which also works on a phone, and pick the accounts to share. No company in between. We save your stocks, share counts and prices paid, and never your password or full account numbers. Schwab asks you to sign in again every 7 days.",
+  },
 };
+
+export function SchwabConnection({ c, stocks, offer, returned }: { c?: Connection; stocks: number; offer: "ready" | string; returned?: string }) {
+  return (
+    <section id="schwab" data-part="Schwab">
+      <h2>Schwab</h2>
+      <p className="muted">What you own at Schwab is added to your Robinhood stocks. Stockfolio only reads your account and never places orders.</p>
+      {c && c.status !== "waiting" && <p><Link href="/portfolio">See your portfolio</Link></p>}
+      {returned === "stopped" && <p className="notice" role="status">You left before finishing, so nothing was changed.</p>}
+      {returned === "failed" && <p className="notice error" role="alert">Schwab could not be connected. Try again. If it keeps failing, check that your app says Ready For Use on developer.schwab.com, and that this version&apos;s migration was run in Supabase.</p>}
+      <Way method="schwab" c={c} both={false} connections={[]} averages={[]} stocks={{ helper: 0, csv: 0, schwab: stocks }} offer={{ helper: "", csv: "", schwab: offer }} />
+      <p className="muted">Only you, the admin, can see this for now. Your members can connect once Schwab has approved Stockfolio as a company.</p>
+    </section>
+  );
+}
 
 export function RobinhoodConnections(p: Props) {
   const linked = p.connections.filter((c) => c.status !== "waiting");
@@ -112,6 +132,7 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
           {method === "csv" && span && (
             <p className="muted">Counts your trades from {longDay(span.from)} to {longDay(span.to)}. Shares you bought before that are not included.</p>
           )}
+          {c.sign_in_by && c.status === "connected" && <p className="muted">Sign in again by <When at={c.sign_in_by} /> to keep it up to date.</p>}
           {both && (c.active
             ? <p className="muted">Stockfolio goes by this one.</p>
             : <p className="muted">Not used while another one is. <button type="button" disabled={busy} onClick={() => run(() => makeActive(method))}>Use this one instead</button></p>)}
@@ -127,6 +148,11 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
       )}
       {method === "csv" && can && <TradesUpload key={c?.last_sync_at} again={!!linked} gaps={!!c?.last_error} />}
       <div className={styles.buttons}>
+        {can && method === "schwab" && (
+          <button type="button" className={linked && c.status === "connected" ? undefined : "primary"} disabled={busy} onClick={() => run(startSchwab, (r) => { window.location.href = r.url!; })}>
+            {busy ? "One moment…" : linked ? "Sign in again" : "Connect Schwab"}
+          </button>
+        )}
         {can && method === "helper" && !command && (
           <button type="button" className={linked ? undefined : "primary"} disabled={busy} onClick={() => run(setUpHelper, (r) => setCommand(r.command!))}>
             {linked ? "Set up on another computer" : "Set up the helper"}
@@ -140,7 +166,7 @@ function Way({ method, c, both, stocks, offer, span, averages, averagesNote, hel
             </>
           : <button type="button" className="danger" disabled={busy} onClick={() => setSure(true)}>{!linked ? "Cancel setup" : method === "csv" ? "Delete my trades" : "Disconnect"}</button>)}
       </div>
-      {sure && linked && <p className="muted">{method === "csv" ? "This deletes your uploaded trades and the holdings worked out from them." : "This deletes the holdings that came from it."} Anything you typed yourself stays.</p>}
+      {sure && linked && <p className="muted">{method === "csv" ? "This deletes your uploaded trades and the holdings worked out from them." : method === "schwab" ? "This deletes the holdings that came from Schwab and our saved sign-in. To end the access at Schwab too, remove Stockfolio from the connected apps in your Schwab settings." : "This deletes the holdings that came from it."} Anything you typed yourself stays.</p>}
       {!can && !linked && <p className="muted">{offer[method]}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {command && c?.status !== "connected" && <HelperSteps command={command} />}

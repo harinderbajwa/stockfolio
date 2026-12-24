@@ -28,7 +28,7 @@ export function PortfolioAnswer(props: Props) {
   if (failed) return <Failed />;
 
   const top = <div className={page.top}><h1>Your portfolio</h1>{holdings.length > 0 && <HoldPicker plan={plan} />}</div>;
-  const wrong = problem && <p className="notice">{problem} <Link href="/account#robinhood">Fix it</Link></p>;
+  const wrong = problem && <p className="notice">{problem.text} <Link href={`/account#${problem.at}`}>Fix it</Link></p>;
   if (!holdings.length) return <main className={`wrap ${page.page} ${styles.page}`}>{top}{wrong}<Empty /></main>;
 
   const ready = lines.every((l) => signals[l.s]);

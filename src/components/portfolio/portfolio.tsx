@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import { useTip, type Tip } from "@/components/explain";
@@ -74,10 +75,11 @@ function useSignals(symbols: string, role: RoleId) {
   return { signals: got.key === key ? got.signals : {}, retry: () => setTries((n) => n + 1) };
 }
 
-export type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with the Robinhood import, if anything */ problem: string | null; /** how many average prices are estimates */ estimated: number };
+export type Props = { user: string; holdFor: RoleId | null; holdings: Holding[]; failed: boolean; /** what is wrong with a broker connection, if anything, and which part of the account page fixes it */ problem: { text: string; at: string } | null; /** how many average prices are estimates */ estimated: number };
 
 /** What both layouts show: prices, totals, signals and what was sold. */
 export function usePortfolio({ user, holdFor, holdings }: Props) {
+  const router = useRouter();
   const plan = useHoldPlan(user, holdFor);
   const [quotes, setQuotes] = useState<Record<string, Quote> | null>(null);
   const [past, setPast] = useState<History>({ since: {}, sold: [] });
@@ -95,8 +97,10 @@ export function usePortfolio({ user, holdFor, holdings }: Props) {
   useEffect(() => {
     let gone = false;
     fetch("/api/portfolio/history").then((r) => (r.ok ? r.json() : null)).then((h) => { if (h && !gone) setPast(h); }).catch(() => {});
+    // Bring a Schwab connection up to date if it is due, then show what changed.
+    fetch("/api/connections/sync", { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (r?.updated && !gone) router.refresh(); }).catch(() => {});
     return () => { gone = true; };
-  }, []);
+  }, [router]);
 
   const { lines, totals } = useMemo(() => sumUp(holdings, quotes ?? {}), [holdings, quotes]);
   const outside = useMemo(() => outsideHours(lines, quotes ?? {}), [lines, quotes]);
@@ -120,7 +124,7 @@ export function Portfolio(props: Props) {
         <h1>Your portfolio</h1>
         {holdings.length > 0 && <HoldPicker plan={plan} />}
       </div>
-      {problem && <p className="notice">{problem} <Link href="/account#robinhood">Fix it</Link></p>}
+      {problem && <p className="notice">{problem.text} <Link href={`/account#${problem.at}`}>Fix it</Link></p>}
 
       {holdings.length === 0 ? <Empty /> : (
         <>

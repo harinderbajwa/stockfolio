@@ -58,6 +58,9 @@ export function parseImport(body: unknown): Import | null {
 export const EVERY = { hourly: "Every hour", daily: "Once a day", manual: "Only when I ask" } as const;
 export type Every = keyof typeof EVERY;
 
+/** Cookie that shows a member coming back from Schwab started here. */
+export const SCHWAB_STATE = "schwab_state";
+
 /** Whether a connection's holdings are due for an update. */
 export function isStale(c: { every: string; last_sync_at: string | null }, now = Date.now()): boolean {
   if (c.every === "manual") return false;
