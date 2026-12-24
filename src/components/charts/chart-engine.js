@@ -838,7 +838,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (r.trend) parts.push(`S&P 500 (SPY) ${r.trend.above ? 'above' : 'below'} its 200-day average`);
     el.hidden = !parts.length;
     el.className = 'regime ' + (r.tone > 0 ? 'up' : r.tone < 0 ? 'down' : '');
-    el.innerHTML = `<summary>Overall market: <b>${M.word}</b></summary><p>${esc(M.text)}</p><p class="d">${esc(parts.join('; '))}.</p>`;
+    el.innerHTML = `<summary>Market lately: <b>${M.word}</b></summary><p>${esc(M.text)}</p><p class="d">${esc(parts.join('; '))}.</p>`;
   }
 
   /* ---------- events ---------- */

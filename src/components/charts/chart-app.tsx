@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
 import type { RoleId } from "@/lib/hold";
 import { mountChart } from "./chart-engine";
+import { MarketsToday } from "./markets-today";
 
 /** Feature switches the owner controls from the admin area. */
 export type ChartFeatures = { compare: boolean; csv_import: boolean; price_levels: boolean; /** the answer on top and tabs below it, instead of everything on one page */ new_layout: boolean };
@@ -33,9 +34,12 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
 
   const picker = <HoldPicker plan={plan} viewing={viewing} onBack={() => engine.current?.backToPlan()} />;
   return (
-    <main className={`sf-charts ${features.new_layout ? "sf-new" : ""}`} ref={root}>
-      {features.new_layout ? <AnswerOnTop features={features} picker={picker} /> : <OnePage features={features} picker={picker} />}
-    </main>
+    <>
+      <MarketsToday wide={features.new_layout} />
+      <main className={`sf-charts ${features.new_layout ? "sf-new" : ""}`} ref={root}>
+        {features.new_layout ? <AnswerOnTop features={features} picker={picker} /> : <OnePage features={features} picker={picker} />}
+      </main>
+    </>
   );
 }
 
