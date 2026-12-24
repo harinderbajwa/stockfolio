@@ -1,4 +1,5 @@
 import "server-only";
+import type { Company, Series } from "@/lib/market";
 import type { Past } from "@/lib/results";
 import { latestExtended, type Extended } from "@/lib/session";
 
@@ -173,6 +174,46 @@ export async function fetchCloses(symbols: string[]): Promise<Map<string, Closes
     if (days.length) out.set(r.symbol, { days, closes, open, nextOpen: (hours.start > now ? hours.start : hours.start + 86_400) * 1000 });
   }
   return out;
+}
+
+/** Two years of daily prices for up to 20 symbols of any kind, up to and with the latest price. */
+export async function fetchTrends(symbols: string[]): Promise<Map<string, Series>> {
+  const body = await getJson(`${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=2y&interval=1d`);
+  if (!Array.isArray(body?.spark?.result)) throw new Error("no prices");
+  const out = new Map<string, Series>(), now = Date.now() / 1000;
+  for (const r of body.spark.result) {
+    const res = r?.response?.[0], m = res?.meta, close: (number | null)[] = res?.indicators?.quote?.[0]?.close ?? [];
+    if (!(m?.regularMarketPrice > 0) || !m.regularMarketTime) continue;
+    const day = (ts: number) => new Date((ts + (m.gmtoffset ?? 0)) * 1000).toISOString().slice(0, 10), last = day(m.regularMarketTime), hours = m.currentTradingPeriod?.regular;
+    const days: string[] = [], prices: number[] = [];
+    (res.timestamp ?? []).forEach((ts: number, i: number) => {
+      const d = day(ts), c = close[i];
+      if (typeof c !== "number" || !(c > 0) || d >= last || d === days.at(-1)) return;
+      days.push(d); prices.push(c);
+    });
+    days.push(last); prices.push(m.regularMarketPrice);
+    if (days.length > 1) out.set(r.symbol, { day: last, days, prices, open: !!hours && now >= hours.start && now < hours.end });
+  }
+  return out;
+}
+
+/** The largest US-listed companies of one of Yahoo's sector lists, with their market value and move of the day. */
+export async function fetchLargest(list: string): Promise<Company[]> {
+  const body = await getJson(`${BASE}/ws/screeners/v1/finance/screener/predefined/saved?scrIds=${list}&count=25&formatted=false&fields=symbol,shortName,marketCap,regularMarketChangePercent`);
+  const quotes = body?.finance?.result?.[0]?.quotes;
+  if (!Array.isArray(quotes)) throw new Error("no companies");
+  return quotes
+    .filter((q) => typeof q?.symbol === "string" && q.marketCap > 0 && typeof q.regularMarketChangePercent === "number")
+    .map((q) => ({ s: q.symbol, name: String(q.shortName ?? q.symbol), cap: q.marketCap, move: q.regularMarketChangePercent / 100 }));
+}
+
+/** The newest headlines that Yahoo files under a symbol of any kind, unsorted by what they are about. */
+export async function fetchHeadlines(sym: string): Promise<Headline[]> {
+  const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=0&newsCount=50&enableFuzzyQuery=false`);
+  if (!Array.isArray(body?.news)) throw new Error("no news");
+  return body.news
+    .map((n: Record<string, unknown>) => ({ title: String(n.title ?? "").trim(), url: String(n.link ?? ""), publisher: String(n.publisher ?? ""), at: Number(n.providerPublishTime) }))
+    .filter((n: Headline) => n.title && n.url.startsWith("https://") && n.at > 0);
 }
 
 export type Match = { s: string; n: string; x: string };

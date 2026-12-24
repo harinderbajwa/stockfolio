@@ -15,7 +15,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/` | everyone | Home page: what the app does, an example with made-up companies, and what our tests of the signals showed (the figures are in `src/app/page.tsx`; update them when a rule is measured again) |
 | `/scorecard` | everyone | How often our saved price ranges turned out right, live, with the past-price tests kept apart |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
-| `/charts` | members | The chart workstation |
+| `/charts` | members | The chart workstation, with "Markets today" on top |
 | `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
@@ -44,6 +44,8 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 3. Row level security in Postgres: members can read only their own profile, can't change roles and can't change feature switches. The admin area uses the secret key on the server only.
 
 ## Two layouts
+
+"Markets today", on top of `/charts` in both layouts, shows how the main markets and 11 groups of US companies moved, and why (`src/lib/market.ts` for the rules, `src/lib/market-data.ts` for the data, from Yahoo Finance). A move is compared with the last 60 trading days: about one day in five counts as bigger than usual, and the rest are called normal movement, without a cause. For a group that left the market behind it looks for a linked price (oil, gold, interest rates), one very large company, and headlines, and otherwise says that no clear reason was found. Headlines are matched by strict word rules, so some that fit are missed. Everyone shares one answer per server, made at most once a minute.
 
 Charts, Portfolio and the menu come in two layouts, and the owner picks which one everyone sees under **Layout** in `/admin` (the `new_layout` row in `public.features`; the first switch adds the row, so there is no migration, and without it the new layout runs).
 

@@ -1,0 +1,48 @@
+/* "Markets today", on top of both layouts of /charts */
+.box { padding-top: 12px; }
+.wait { display: flex; align-items: center; min-height: 97px; margin: 0; padding: 0 14px; background: var(--panel); color: var(--mute); font-size: 15px; }
+.strip { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 97px; background: var(--panel); }
+.sum { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 6px 14px; border-right: 1px solid var(--rule); }
+.sum small { color: var(--mute); font-size: 13px; line-height: 1.3; }
+.sum strong { font: 400 18px/1.25 var(--wide); letter-spacing: -.03em; }
+.sum button { min-height: 28px; padding: 0; border: 0; background: none; font-size: 13px; line-height: 1.25; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.rows ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.rows ul + ul { border-top: 1px solid var(--rule); }
+.cell { position: relative; display: block; width: 100%; height: 48px; padding: 4px 2px 4px 8px; border: 0; background: none; font-size: 13px; line-height: 1.35; text-align: left; white-space: nowrap; }
+.cell > span { display: block; overflow: hidden; color: var(--mute); text-overflow: ellipsis; }
+.cell b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cell:hover, .cell[aria-expanded="true"] { background: var(--bg); }
+.cell[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
+.cell[aria-expanded="true"] > span { color: var(--ink); }
+.cell:focus-visible { outline-offset: -3px; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--ball); vertical-align: 1px; }
+.up { color: var(--up); } .down { color: var(--down); }
+
+.why { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 1.5fr); gap: 12px 36px; padding: 16px 56px 16px 14px; border: 1px solid var(--rule); border-top: 0; font-size: 15px; }
+.why p { margin: 0; max-width: 68ch; }
+.why p + p { margin-top: 6px; }
+.why h2 { margin: 2px 0 6px; font-size: 21px; }
+.why h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.what { font-size: 14px; }
+.none { color: var(--mute); font-size: 14px; }
+.why ul { margin: 0; padding: 0; list-style: none; }
+.why ul + p { margin-top: 8px; }
+.news li + li { margin-top: 8px; }
+.news a { display: block; line-height: 1.35; }
+.news small { color: var(--mute); font-size: 13px; }
+.big li { display: flex; justify-content: space-between; gap: 12px; max-width: 260px; min-height: 26px; font-variant-numeric: tabular-nums; }
+.big b { white-space: nowrap; }
+.close { position: absolute; top: 6px; right: 6px; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; }
+
+/* not enough room for eleven side by side: the rows scroll sideways */
+@media (max-width: 1320px) {
+  .rows { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .rows ul { width: max-content; min-width: 100%; grid-auto-columns: minmax(112px, 1fr); }
+}
+@media (max-width: 760px) {
+  .box { padding-top: 4px; }
+  .strip { grid-template-columns: minmax(0, 1fr); }
+  .sum { padding: 8px 14px 6px; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .sum button { min-height: 32px; }
+  .why { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+}
