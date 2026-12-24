@@ -12,6 +12,8 @@ alter table public.broker_connections add column if not exists sign_in_by timest
 
 -- Schwab's long-lived sign-in, encrypted with a key that only the site has (src/lib/brokers/schwab.ts).
 alter table public.broker_secrets add column if not exists sign_in text;
+-- Already there, unless an early draft of this file was run, which removed them.
+alter table public.broker_secrets add column if not exists snaptrade_user text, add column if not exists snaptrade_secret text;
 
 -- One active connection for each broker, instead of one in all.
 drop index if exists public.broker_connections_one_active;
