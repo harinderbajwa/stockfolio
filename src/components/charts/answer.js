@@ -7,16 +7,32 @@
  * @typedef {{ do: string, label: string, on?: boolean, busy?: boolean }} Act
  */
 
-/** Where the likely prices, today's price and the prices to act on lie on one line. */
+/** Moves labels apart just enough that none overlap, keeping their order and staying on the line. All in percent of its width. */
+function spread(centers, width) {
+  const groups = [];
+  centers.forEach((c, i) => {
+    groups.push({ sum: c - i * width, n: 1 });
+    while (groups.length > 1 && groups.at(-2).sum / groups.at(-2).n > groups.at(-1).sum / groups.at(-1).n) { const g = groups.pop(); groups.at(-1).sum += g.sum; groups.at(-1).n += g.n; }
+  });
+  const max = 100 - width / 2 - (centers.length - 1) * width;
+  return groups.flatMap(g => Array(g.n).fill(Math.min(max, Math.max(width / 2, g.sum / g.n)))).map((y, i) => y + i * width);
+}
+
+/** Where the likely prices, today's price and the prices to act on lie on one line. Every price is written on it, at its true place;
+ *  a thin line leads from the place to the words, so prices that lie close together, or under the ball, can still be told apart. */
 function ruler({ now, nowText, marks, range, money }) {
   if (!range && !marks.length) return '';
   const all = [now, ...marks.map(m => m.at), ...(range ? [range.low, range.high] : [])], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const at = v => (4 + (v - lo) / span * 92).toFixed(1) + '%';
-  const track = `<div class="track" aria-hidden="true">${range ? `<i class="span" style="left:${at(range.low)};width:${((range.high - range.low) / span * 92).toFixed(1)}%"></i>` : ''}`
-    + marks.map(m => `<i class="tick" style="left:${at(m.at)}"></i>`).join('') + `<b class="ball" style="left:${at(now)}"></b></div>`;
-  return '<div class="ruler">' + (range ? `<p class="reach"><span>Likely ${range.name}</span> <b>${money(range.low)} to ${money(range.high)}</b><small>right about 8 times in 10</small></p>` : '')
-    + track + `<dl>${marks.map(m => `<div><dt>${m.label}</dt><dd><b>${m.value}</b>${m.note ? ` <span>${m.note}</span>` : ''}</dd>${m.odds ? `<dd class="odds">${m.odds}</dd>` : ''}</div>`).join('')}`
-    + `<div class="here"><dt>The ball is now</dt><dd><b>${nowText}</b></dd></div></dl></div>`;
+  const at = v => 4 + (v - lo) / span * 92, per = v => v.toFixed(1) + '%';
+  const top = [range && { label: 'Likely low', value: money(range.low), at: range.low }, { label: 'Price now', value: nowText, at: now, cls: 'here' }, range && { label: 'Likely high', value: money(range.high), at: range.high }].filter(Boolean);
+  const topWidth = 26, topAt = spread(top.map(t => at(t.at)), topWidth), width = [0, 60, 48, 33.3][marks.length] ?? 100 / marks.length, words = spread(marks.map(m => at(m.at)), width);
+  return '<div class="ruler">' + (range ? `<p class="reach">Likely ${range.name} <small>right about 8 times in 10</small></p>` : '')
+    + `<div class="ends">${top.map((t, i) => `<p class="${t.cls || ''}" style="left:${per(topAt[i])};width:${topWidth}%"><span>${t.label}</span> <b>${t.value}</b></p>`).join('')}</div>`
+    + `<div class="track" aria-hidden="true">${range ? `<i class="span" style="left:${per(at(range.low))};width:${per(at(range.high) - at(range.low))}"></i>` : ''}`
+    + (marks.length ? `<svg viewBox="0 0 100 36" preserveAspectRatio="none">${marks.map((m, i) => `<polyline points="${at(m.at).toFixed(1)},0 ${at(m.at).toFixed(1)},20 ${words[i].toFixed(1)},35" />`).join('')}</svg>` : '')
+    + `<b class="ball" style="left:${per(at(now))}"></b></div>`
+    + (marks.length ? `<dl>${marks.map((m, i) => `<div style="width:${width}%;margin-left:${per(words[i] - width / 2 - (i ? words[i - 1] + width / 2 : 0))}"><dt><span aria-hidden="true">${m.at < now ? '▼' : '▲'}</span> ${m.label}</dt><dd><b>${m.value}</b>${m.note ? ` <span>${m.note}</span>` : ''}</dd>${m.odds ? `<dd class="odds">${m.odds}</dd>` : ''}</div>`).join('')}</dl>` : '')
+    + '</div>';
 }
 
 /**
