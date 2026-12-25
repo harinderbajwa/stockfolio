@@ -1,23 +1,26 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
 import { createPairingCode, helperAllowed } from "@/lib/brokers/helper";
-import { EVERY } from "@/lib/brokers/holdings";
+import { EVERY, SCHWAB_STATE } from "@/lib/brokers/holdings";
+import { schwabAllowed, schwabConfigured, schwabSignIn, syncSchwab } from "@/lib/brokers/schwab";
 import { describe, removeSnaptrade, snaptradeConfigured, snaptradeLink, syncSnaptrade } from "@/lib/brokers/snaptrade";
 import { goByRemaining, recount, saveAverages, saveReport, type AverageEntry } from "@/lib/brokers/csv";
 import { ACCOUNTS, checkRows } from "@/lib/brokers/trades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// What the Robinhood section of the account page can do. Every change is for the signed-in
+// What the Robinhood and Schwab sections of the account page can do. Every change is for the signed-in
 // member only: their id comes from the session, never from the form.
 
-export type Method = "snaptrade" | "helper" | "csv";
+export type Method = "helper" | "csv" | "schwab" | "snaptrade";
 export type Result = { error?: string; url?: string; command?: string; waiting?: boolean };
 
 const FAILED = "That did not work. Try again in a minute.";
-const isMethod = (m: unknown): m is Method => m === "snaptrade" || m === "helper" || m === "csv";
+const isMethod = (m: unknown): m is Method => m === "helper" || m === "csv" || m === "schwab" || m === "snaptrade";
 
 /** The address of the sign-in page that connects Robinhood through SnapTrade. */
 export async function connectSnaptrade(): Promise<Result> {
@@ -29,6 +32,15 @@ export async function connectSnaptrade(): Promise<Result> {
     console.error("SnapTrade connect failed:", describe(e));
     return { error: "Could not reach SnapTrade. Try again in a minute." };
   }
+}
+
+/** The address of Schwab's sign-in page. */
+export async function startSchwab(): Promise<Result> {
+  const user = await requireUser("/account");
+  if (!schwabConfigured() || !schwabAllowed(user)) return { error: "Schwab is not available yet." };
+  const state = randomBytes(24).toString("base64url");
+  (await cookies()).set(SCHWAB_STATE, state, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/account", maxAge: 15 * 60 });
+  return { url: schwabSignIn(state) };
 }
 
 /** The command that starts the helper, with a one-time code in it. */
@@ -49,6 +61,10 @@ export async function updateNow(method: Method): Promise<Result> {
   const user = await requireUser("/account");
   if (!isMethod(method)) return { error: FAILED };
   try {
+    if (method === "schwab") {
+      await syncSchwab(user.id);
+      return {};
+    }
     if (method === "snaptrade") {
       const r = await syncSnaptrade(user.id);
       return { waiting: r === "waiting" };

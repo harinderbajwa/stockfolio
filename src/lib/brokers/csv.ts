@@ -105,9 +105,9 @@ export async function recount(user: string, db: Db = createAdminClient()) {
   }
 }
 
-/** After a connection ends, goes by another one the member still has, the freshest first. */
+/** After a Robinhood connection ends, goes by another one the member still has, the freshest first. */
 export async function goByRemaining(user: string, db: Db = createAdminClient()) {
-  const { data } = await db.from("broker_connections").select("method, active").eq("user_id", user).neq("status", "waiting")
+  const { data } = await db.from("broker_connections").select("method, active").eq("user_id", user).neq("method", "schwab").neq("status", "waiting")
     .order("last_sync_at", { ascending: false, nullsFirst: false });
   if (data?.length && !data.some((c) => c.active)) await db.rpc("use_broker_connection", { p_user: user, p_method: data[0].method });
 }

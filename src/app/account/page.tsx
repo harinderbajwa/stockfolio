@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { helperAllowed } from "@/lib/brokers/helper";
+import { schwabAllowed, schwabCallback, schwabConfigured } from "@/lib/brokers/schwab";
 import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
 import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
 import { WeeklyEmail } from "@/components/weekly-email";
-import { RobinhoodConnections, type Connection } from "@/components/robinhood-connections";
+import { RobinhoodConnections, SchwabConnection, type Connection } from "@/components/robinhood-connections";
 
 export const metadata: Metadata = { title: "Account" };
-export const maxDuration = 60; // updating holdings waits for SnapTrade
+export const maxDuration = 60; // working out holdings from a long report takes a while
 
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const user = await requireUser("/account");
-  const returned = (await searchParams).snaptrade;
+  const { schwab, snaptrade } = await searchParams;
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
   return (
     <main className="wrap settings">
       <h1>Your account</h1>
@@ -26,18 +28,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         <NameForm fullName={user.fullName ?? ""} />
         <p><Link href="/account/password">Change your password</Link></p>
       </section>
-      <Robinhood user={user} returned={typeof returned === "string" ? returned : undefined} />
+      <Brokers user={user} returned={{ schwab: text(schwab), snaptrade: text(snaptrade) }} />
       <WeeklyEmail />
       <AlertsManager />
     </main>
   );
 }
 
-async function Robinhood({ user, returned }: { user: CurrentUser; returned?: string }) {
+async function Brokers({ user, returned }: { user: CurrentUser; returned: { schwab?: string; snaptrade?: string } }) {
   const db = await createClient();
   const day = (first: boolean) => db.from("imported_trades").select("traded_on").order("traded_on", { ascending: first }).limit(1);
   const [links, owned, trades, latest, held, typed] = await Promise.all([
-    db.from("broker_connections").select("method, status, active, every, import_paid, accounts, sync_requested_at, last_sync_at, last_error"),
+    db.from("broker_connections").select("*"), // sign_in_by is missing until the Schwab migration is run
     db.from("broker_holdings").select("method, symbol").limit(1000),
     day(true), // also shows whether uploads are set up
     day(false),
@@ -63,20 +65,33 @@ async function Robinhood({ user, returned }: { user: CurrentUser; returned?: str
   // Stocks sold in part: only Robinhood knows which shares went, so ask for its average.
   const averages = typed.error ? [] : (held.data ?? []).filter((h) => h.estimated || entered.has(`${h.account_id} ${h.symbol}`))
     .map((h) => ({ account: h.account_id as string, symbol: h.symbol as string, shares: Number(h.shares), paid: h.paid == null ? null : Number(h.paid), estimated: h.estimated as boolean }));
+  const all = links.data as Connection[], schwab = all.find((c) => c.method === "schwab");
   return (
+    <>
     <RobinhoodConnections
-      connections={links.data as Connection[]}
-      stocks={{ snaptrade: count("snaptrade"), helper: count("helper"), csv: count("csv") }}
+      connections={all.filter((c) => c.method !== "schwab")}
+      stocks={{ snaptrade: count("snaptrade"), helper: count("helper"), csv: count("csv"), schwab: 0 }}
       span={trades.data?.[0] && latest.data?.[0] ? { from: trades.data[0].traded_on, to: latest.data[0].traded_on } : undefined}
       averages={averages}
       averagesNote={admin && typed.error ? "To correct average costs, run the broker averages migration in Supabase." : undefined}
       offer={{
-        snaptrade: snaptradeConfigured() ? "ready" : admin ? "Not set up yet: add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in Vercel." : "Not available yet.",
         csv: !trades.error ? "ready" : admin ? "Not set up yet: run the broker transactions migration in Supabase." : "Not available yet.",
         helper: helperAllowed(user) ? "ready" : "Not available yet.",
+        schwab: "",
+        snaptrade: snaptradeConfigured() ? "ready" : "", // left out of the page until its keys are set
       }}
       helperNote={admin && process.env.ROBINHOOD_HELPER_FOR_MEMBERS !== "true" ? "Only you, the admin, can see this option for now." : undefined}
-      returned={returned}
+      returned={returned.snaptrade}
     />
+    {/* Only the owner for now: Schwab's key for individuals does not cover anyone else's account. */}
+    {(schwabAllowed(user) || schwab) && (
+      <SchwabConnection
+        c={schwab}
+        stocks={count("schwab")}
+        offer={schwabConfigured() ? "ready" : `Not set up yet: add SCHWAB_APP_KEY and SCHWAB_APP_SECRET in Vercel. The callback URL of your Schwab app must be ${schwabCallback()}`}
+        returned={returned.schwab}
+      />
+    )}
+    </>
   );
 }

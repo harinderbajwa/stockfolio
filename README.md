@@ -16,7 +16,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/scorecard` | everyone | How often our saved price ranges turned out right, live, with the past-price tests kept apart |
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation, with "Markets today" on top |
-| `/account`, `/account/password` | members | Change name or password; connect Robinhood and choose its settings; list, pause and delete email alerts and picked prices |
+| `/account`, `/account/password` | members | Change name or password; connect Robinhood or Schwab and choose the settings; list, pause and delete email alerts and picked prices |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
 | `/admin/rules` | the owner only | Every signal rule in the order it is used, with its numbers, source videos and how much it matters per holding time; mark rules as reviewed and leave notes |
@@ -129,15 +129,11 @@ Without step 4, `vercel.json` still runs the job once a day after the close (16:
 
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
 
-### 5. Connect Robinhood (optional)
+### 5. Connect Robinhood and Schwab (optional)
 
-Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. All three ways are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
+Members can fill in **Do you own this stock?** from their Robinhood account instead of typing. The ways below are set up under **Robinhood** on `/account`, where the member picks which accounts to use, how often to update, and whether to bring in the price paid. Run `supabase/migrations/20261222000000_broker_connections.sql` first; until then members do not see the section.
 
-**Through SnapTrade.** The member signs in at Robinhood and approves read-only access.
-
-1. Create a [SnapTrade](https://snaptrade.com) account and a **commercial** API key (a personal key cannot register members).
-2. In Vercel, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY`, then redeploy.
-3. The free plan covers 5 connections. SnapTrade must approve the site before real members can connect.
+A "Connect Robinhood" button on the site itself needs Robinhood's approval: its sign-in is reported to send people back only to a program on their own computer, or to websites it has approved.
 
 **With a helper on the member's computer.** `public/stockfolio-helper.mjs` is one file with no dependencies that needs Node 20+. It signs in to Robinhood's Trading MCP server in the member's browser and can call only two tools, `get_accounts` and `get_equity_positions`. The sign-in stays in `~/.stockfolio-helper.json`, readable only by that user; account numbers are scrambled before anything is sent. Robinhood has no read-only sign-in, so the limit to reading is in the helper itself.
 
@@ -149,7 +145,17 @@ Robinhood lets people pick which shares to sell, and the report does not say whi
 
 After an upload the member lands on `/portfolio`, which adds up everything they own (typed or imported) and shows the signal for each stock. It uses the same prices, rules and wording as Charts, for the holding time saved with their account ("I plan to hold for", kept in the Supabase user metadata as `hold_for`, so it needs no migration). Time held and profit on sold stocks come only from an uploaded report.
 
-How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. If more than one way is connected, only the one marked active counts. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. SnapTrade connections update when Portfolio or Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
+**SnapTrade, not in use for now.** The code is kept (`src/lib/brokers/snaptrade.ts`), stays out of the page until its keys are set, and nothing else depends on it. To use it, create a [SnapTrade](https://snaptrade.com) account with a **commercial** API key, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY` in Vercel, and redeploy. The free plan covers 5 connections, and SnapTrade must approve the site before real members can connect.
+
+**Schwab, for the owner's own account.** Uses Schwab's Trader API directly (`src/lib/brokers/schwab.ts`).
+
+1. Run `supabase/migrations/20261224000000_schwab.sql`. On [developer.schwab.com](https://developer.schwab.com), request **Trader API - Individual** and create an app with the product **Accounts and Trading Production** and the callback URL `https://YOUR-DOMAIN/account/schwab`. It must match `NEXT_PUBLIC_SITE_URL` exactly. Changing the app later restarts Schwab's review.
+2. When the app says **Ready For Use**, add `SCHWAB_APP_KEY` and `SCHWAB_APP_SECRET` in Vercel and redeploy.
+3. Press **Connect Schwab** on `/account`. Schwab ends every sign-in after 7 days; the last saved holdings stay until you sign in again.
+
+Only the admin sees it, because Schwab's key for individuals covers only the owner's account. Members need Schwab's approval of your company first. Schwab has no read-only sign-in, so the limit to reading is in the code. The sign-in is saved encrypted with a key made from `SCHWAB_APP_SECRET`, and account numbers are scrambled apart from their last 3 digits.
+
+How it fits together: imported holdings live in `broker_holdings`, apart from the typed answers in `holdings`. For a stock in the account, its share count and price win; the typed price is used if the account gives none, and the money to invest is always typed. Of the ways to bring in Robinhood only the one marked active counts; Schwab is added to it. Disconnecting deletes what was imported (and the member at SnapTrade) and leaves typed answers alone. The helper updates while it runs on the member's computer, and Schwab and SnapTrade when Portfolio or Charts is opened and from `/api/cron/holdings` before the daily alert job; an update that fails or looks incomplete never replaces the last good one.
 
 ### 6. Recommended before you invite real users
 
@@ -204,9 +210,9 @@ src/app/api/quotes/          Latest prices, with pre-market and after-hours
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
 src/app/api/cron/scorecard/  Saves and checks the price ranges on /scorecard (needs CRON_SECRET)
-src/app/api/cron/holdings/   Scheduled update of SnapTrade holdings (needs CRON_SECRET)
+src/app/api/cron/holdings/   Scheduled update of Schwab and SnapTrade holdings (needs CRON_SECRET)
 src/app/api/helper/          What the Robinhood helper talks to
-src/lib/brokers/             SnapTrade, helper keys, checks on imported holdings
+src/lib/brokers/             Schwab, SnapTrade, helper keys, checks on imported holdings
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/session.ts           Pre-market and after-hours prices

@@ -4,9 +4,10 @@ import { randomUUID } from "node:crypto";
 import { Snaptrade, SnaptradeAuth, SnaptradeError } from "snaptrade-typescript-sdk";
 import { siteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { amount, cleanName, cleanSymbol, isStale, type Import } from "./holdings";
+import { amount, cleanName, cleanSymbol, type Import } from "./holdings";
 
-// Robinhood through SnapTrade. The member signs in on SnapTrade's page and approves read-only
+// Robinhood through SnapTrade. Not in use for now: it stays hidden until its two keys are set, and
+// nothing else depends on it. The member signs in on SnapTrade's page and approves read-only
 // access; we keep the user id and secret SnapTrade gives us (public.broker_secrets) and read
 // their positions with them. Everything here acts for the user id passed in, so callers must
 // have checked who is asking.
@@ -134,24 +135,6 @@ export async function syncSnaptrade(user: string): Promise<SyncResult> {
   });
   if (error) throw new Error(`Could not save the holdings: ${error.message}`);
   return saved ? "done" : "none";
-}
-
-/** Updates every SnapTrade connection that is due, longest waiting first, until time runs out. */
-export async function syncDue(budgetMs = 45_000) {
-  const stop = Date.now() + budgetMs;
-  const report = { due: 0, updated: 0, failed: 0 };
-  if (!snaptradeConfigured()) return report;
-  const { data, error } = await createAdminClient().from("broker_connections").select("user_id, every, last_sync_at")
-    .eq("method", "snaptrade").eq("status", "connected").neq("every", "manual")
-    .order("last_sync_at", { ascending: true, nullsFirst: true }).limit(500);
-  if (error) throw new Error(`Could not read connections: ${error.message}`);
-  const due = data.filter((c) => isStale(c));
-  report.due = due.length;
-  for (const c of due) {
-    if (Date.now() > stop) break;
-    try { await syncSnaptrade(c.user_id); report.updated++; } catch { report.failed++; }
-  }
-  return report;
 }
 
 /** Deletes the member at SnapTrade, which ends its access to Robinhood (and our bill for them). */
