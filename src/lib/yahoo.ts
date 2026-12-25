@@ -247,18 +247,38 @@ export function aboutCompany(title: string, tickers: string[], sym: string, name
   return short.length > 3 && title.toLowerCase().includes(short.toLowerCase());
 }
 
+/**
+ * All headlines about one company among the 50 newest that Yahoo files under it. `reach` is how far back
+ * those 50 go: only about a day for the largest companies, so before that a missing headline means nothing.
+ */
+export async function fetchCompanyNews(sym: string, name: string): Promise<{ items: Headline[]; reach: number | null }> {
+  const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=1&newsCount=50&enableFuzzyQuery=false`);
+  if (!Array.isArray(body?.news)) throw new Error("no news");
+  const seen = new Set<string>(), items: Headline[] = [];
+  let reach: number | null = null;
+  for (const n of body.news) {
+    const title = String(n.title ?? "").trim(), url = String(n.link ?? ""), tickers = Array.isArray(n.relatedTickers) ? n.relatedTickers : [], at = Number(n.providerPublishTime);
+    if (!(at > 0)) continue;
+    reach = Math.min(reach ?? at, at);
+    if (!title || !url.startsWith("https://") || seen.has(title) || !tickers.includes(sym) || !aboutCompany(title, tickers, sym, name)) continue;
+    seen.add(title);
+    items.push({ title, url, publisher: String(n.publisher ?? ""), at });
+  }
+  return { items: items.sort((a, b) => b.at - a.at), reach };
+}
+
 /** The newest headlines about one company from the last two weeks, at most three. */
 export async function fetchNews(sym: string, name: string): Promise<Headline[]> {
-  const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=1&newsCount=20&enableFuzzyQuery=false`);
-  const since = Date.now() / 1000 - 14 * 86_400, seen = new Set<string>(), out: Headline[] = [];
-  for (const n of body?.news ?? []) {
-    const title = String(n.title ?? "").trim(), url = String(n.link ?? ""), tickers = Array.isArray(n.relatedTickers) ? n.relatedTickers : [];
-    if (!title || !url.startsWith("https://") || !(n.providerPublishTime >= since) || seen.has(title)) continue;
-    if (!tickers.includes(sym) || !aboutCompany(title, tickers, sym, name)) continue;
-    seen.add(title);
-    out.push({ title, url, publisher: String(n.publisher ?? ""), at: n.providerPublishTime });
-  }
-  return out.sort((a, b) => b.at - a.at).slice(0, 3);
+  const since = Date.now() / 1000 - 14 * 86_400;
+  return (await fetchCompanyNews(sym, name)).items.filter((n) => n.at >= since).slice(0, 3);
+}
+
+/** The sector and industry Yahoo puts a company in. Null for a fund. */
+export async function fetchIndustry(sym: string): Promise<{ sector: string; industry: string } | null> {
+  const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=6&newsCount=0&listsCount=0&enableFuzzyQuery=false`);
+  if (!Array.isArray(body?.quotes)) throw new Error("no answer");
+  const q = body.quotes.find((x: { symbol?: string }) => x.symbol === sym);
+  return q?.sector ? { sector: String(q.sector), industry: String(q.industry ?? "") } : null;
 }
 
 const DAY = 86_400_000;

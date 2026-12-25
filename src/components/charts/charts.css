@@ -385,7 +385,7 @@
 .sf-charts .decide .ans { margin: 6px 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
 .sf-charts .decide .ans small { font-size: 14px; }
 .sf-charts .decide li p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
-.sf-charts .decide .cmpbar { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
+.sf-charts .decide .cmpbar { display: grid; grid-template-columns: 88px minmax(0, 1fr) 58px; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
 .sf-charts .decide .cmpbar b { text-align: right; font-variant-numeric: tabular-nums; }
 .sf-charts .decide .cmpbar .tr { height: 14px; }
 .sf-charts .decide .cmpbar i { display: block; height: 100%; border-radius: 3px; background: var(--up); }
@@ -410,3 +410,30 @@
 .sf-charts .decide .wlmsg.ok { color: inherit; }
 .sf-charts .decide .sofar { margin: 4px 0 0; padding: 16px 20px; background: var(--panel); font-size: 17px; line-height: 1.45; }
 .sf-charts .decide .sofar b { display: block; font-size: 13px; color: var(--mute); }
+
+/* "What this means for you": what we say on the left, how sure it is and the button for the reasons on the right */
+.sf-charts .means .lead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 32px; padding-bottom: 18px; }
+.sf-charts .means .lead > div { flex: 1 1 420px; }
+.sf-charts .means .lead p { margin: 0; max-width: 64ch; }
+.sf-charts .means .stance + p { margin-top: 8px; }
+.sf-charts .means ol, .sf-charts .means .links { list-style: none; margin: 0; padding: 0; }
+.sf-charts .means ol > li { padding: 16px 0; border-top: 1px solid var(--rule); }
+.sf-charts .means .says { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 32px; }
+.sf-charts .means .says > :first-child { flex: 1 1 420px; }
+.sf-charts .means h3 { margin: 0 0 4px; font-size: 18px; }
+.sf-charts .means .says p { margin: 0; max-width: 68ch; }
+.sf-charts .means .how { flex: 0 0 176px; display: grid; justify-items: start; gap: 6px; }
+.sf-charts .means .how span { font-size: 14px; font-weight: 600; color: var(--up); }
+.sf-charts .means .how .no { color: var(--wait); }
+.sf-charts .means button { min-height: 44px; }
+.sf-charts .means .reason { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px 40px; margin-top: 14px; padding: 18px; background: var(--panel); }
+.sf-charts .means h4 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); }
+.sf-charts .means dl { margin: 0; }
+.sf-charts .means dl div { display: flex; justify-content: space-between; gap: 4px 18px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.4; }
+.sf-charts .means dt { flex: 1 1 45%; }
+.sf-charts .means dd { flex: 1 1 55%; margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sf-charts .means .reason p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.sf-charts .means .links li { padding: 5px 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.sf-charts .means .unused { margin: 0; padding: 16px 0 0; border-top: 1px solid var(--rule); font-size: 15px; color: var(--mute); }
+.sf-charts .facts .figs + .d { margin: 14px 0 0; }
+.sf-new .two .facts + .facts { margin-top: 28px; }

@@ -2,7 +2,7 @@
 // panel opens in place of the chart. A panel can hold a [data-gate] element: while that is hidden, there
 // is nothing to show for this stock, so the tab goes away too.
 
-const TABS = [['chart', 'Chart'], ['decide', 'Help me decide'], ['why', 'Why this answer'], ['company', 'Company'], ['bumpy', 'How bumpy'],
+const TABS = [['chart', 'Chart'], ['means', 'What it means'], ['decide', 'Help me decide'], ['why', 'Why this answer'], ['company', 'Company'], ['bumpy', 'How bumpy'],
   ['coming', 'Coming up'], ['health', 'Chart health'], ['numbers', 'Past and numbers'], ['yours', 'Yours']];
 
 /**
@@ -61,7 +61,7 @@ export function mountTabs(bar, root, { on, onOpen }) {
     },
     /** For someone who holds for six months or more the company comes first. */
     companyFirst(first) {
-      const before = first ? button.chart : button.bumpy;
+      const before = first ? button.means : button.bumpy;
       if (button.company.nextElementSibling !== before) bar.insertBefore(button.company, before);
     },
     dispose() { watch.disconnect(); },

@@ -7,7 +7,7 @@ A letter from A to E for how a company compares with similar ones, worked out fr
 ```sh
 cd data-service
 python3 -m rating --data datasets --before datasets-a-year-ago --out ratings --as-of 2026-12-22
-python3 -m rating.app --ratings ratings --store store      # the file the website reads, without any price
+python3 -m rating.app --ratings ratings --datasets datasets --store store      # the file the website reads, without any price
 python3 -m rating.outcomes --store store --out ratings    # the tests; downloads about 60 quarterly files from the SEC once
 ```
 
