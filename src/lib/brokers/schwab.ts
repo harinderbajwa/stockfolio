@@ -124,7 +124,7 @@ export async function connectSchwab(user: string, code: string) {
   const a = await db.from("broker_connections").upsert(
     { user_id: user, method: "schwab", sign_in_by: new Date(Date.now() + DAYS * 86_400_000).toISOString() }, { onConflict: "user_id,method" });
   const b = a.error ? a : await db.from("broker_secrets").upsert(
-    { user_id: user, method: "schwab", sign_in: lock(t.refresh, user) }, { onConflict: "user_id,method" });
+    { user_id: user, method: "schwab", sign_in: lock(t.refresh, user), busy_until: null }, { onConflict: "user_id,method" });
   if (b.error) throw new Error(`Could not save the Schwab sign-in: ${b.error.message}`);
   await save(user, got);
 }
@@ -137,21 +137,50 @@ async function save(user: string, got: Import): Promise<boolean> {
   return data === true;
 }
 
-/** Fetches the holdings again and replaces the saved ones. False when nothing was updated because the member must act. */
-export async function syncSchwab(user: string): Promise<boolean> {
-  const db = createAdminClient();
-  const { data, error } = await db.from("broker_secrets").select("sign_in").eq("user_id", user).eq("method", "schwab").maybeSingle();
+/** Longer than using the sign-in can take, so only an update that broke off is ever overtaken. */
+const TURN_MS = 60_000;
+
+/**
+ * Swaps the saved sign-in for a token to read with. Schwab may replace the sign-in each time and refuse
+ * the old one from then on, so one update at a time gets a turn and the new one is saved before anything
+ * else. Null when there is nothing to do: not connected, another update has the turn, or the member
+ * signed in again or disconnected in the meantime.
+ */
+async function takeTurn(user: string): Promise<string | null> {
+  const db = createAdminClient(), now = Date.now(), until = new Date(now + TURN_MS).toISOString();
+  const { data, error } = await db.from("broker_secrets").update({ busy_until: until })
+    .eq("user_id", user).eq("method", "schwab").not("sign_in", "is", null)
+    .or(`busy_until.is.null,busy_until.lt.${new Date(now).toISOString()}`).select("sign_in");
   if (error) throw new Error(`Could not read the Schwab sign-in: ${error.message}`);
-  if (!data?.sign_in) return false;
-  const mark = (patch: object) => db.from("broker_connections").update(patch).eq("user_id", user).eq("method", "schwab");
-  try {
-    const old = unlock(data.sign_in, user);
-    const t = await tokens({ grant_type: "refresh_token", refresh_token: old });
-    if (t.refresh !== old) {
-      // Only over the one we used: the member may have signed in again in the meantime.
-      await db.from("broker_secrets").update({ sign_in: lock(t.refresh, user) }).eq("user_id", user).eq("method", "schwab").eq("sign_in", data.sign_in);
+  if (!data.length) return null;
+
+  /** Ends the turn. False when it was no longer ours, so what we know about the sign-in is out of date. */
+  const finish = async (patch: { sign_in?: string }) => {
+    for (let left = 2; ; left--) {
+      const r = await db.from("broker_secrets").update({ ...patch, busy_until: null })
+        .eq("user_id", user).eq("method", "schwab").eq("busy_until", until).select("method");
+      if (!r.error) return r.data.length > 0;
+      if (!left) throw new Error(`Could not save the Schwab sign-in: ${r.error.message}`);
+      await new Promise((ok) => setTimeout(ok, 500));
     }
-    return await save(user, await readAccounts(t.access));
+  };
+  let t: Tokens;
+  try {
+    t = await tokens({ grant_type: "refresh_token", refresh_token: unlock(data[0].sign_in, user) });
+  } catch (e) {
+    const ours = await finish({}).catch(() => true); // if this fails, the turn ends by itself
+    if (e instanceof SignInAgain && !ours) return null;
+    throw e;
+  }
+  return (await finish({ sign_in: lock(t.refresh, user) })) ? t.access : null;
+}
+
+/** Fetches the holdings again and replaces the saved ones. False when nothing was updated: the member must act, or another update is at it. */
+export async function syncSchwab(user: string): Promise<boolean> {
+  const mark = (patch: object) => createAdminClient().from("broker_connections").update(patch).eq("user_id", user).eq("method", "schwab");
+  try {
+    const access = await takeTurn(user);
+    return access !== null && await save(user, await readAccounts(access));
   } catch (e) {
     if (e instanceof SignInAgain) {
       await mark({ status: "attention", last_error: `Schwab needs you to sign in again, which it asks for every ${DAYS} days. Until then you see your last saved holdings.` });
