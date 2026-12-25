@@ -62,6 +62,31 @@
 .pl-detail dl div { display: flex; justify-content: space-between; gap: 12px; }
 .pl-detail dd { margin: 0; font-weight: 600; text-align: right; }
 
+/* a fresh look: nothing else on the page, because the rest shows what they paid */
+.planfirst:has(> .pl-fresh) > :not(.topline, .pl-fresh, footer) { display: none !important; }
+.pl-fresh:not(.pl-wait) { padding-top: 16px; }
+.sf-charts .pl-fresh h1 { margin: 0; font-size: 28px; }
+.sf-charts .pl-fresh h2 { margin: 0 0 6px; font-size: 20px; }
+.sf-charts .pl-fresh > .pl-row button { flex: none; }
+.pl-fresh p { margin: 4px 0 0; }
+.pl-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px 44px; margin: 18px 0; }
+.pl-reason { --soft: color-mix(in srgb, var(--bg) 74%, var(--ink)); display: flex; flex-direction: column; gap: 12px; padding: 22px 24px 24px; background: var(--ink); color: var(--bg); }
+.pl-reason > span { font-size: 14px; color: var(--soft); }
+.pl-reason blockquote { margin: 0 0 auto; padding-bottom: 14px; font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-line; }
+.pl-reason b { font-size: 17px; }
+.pl-reason .pl-answers { flex-wrap: wrap; }
+.sf-charts .pl-reason .pl-answers button { min-height: 44px; padding: 0 18px; border-color: var(--bg); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 600; }
+.sf-charts .pl-reason :is(.pl-chips button, .link) { border-color: var(--soft); background: none; color: inherit; font-size: 15px; }
+.sf-charts .pl-reason .pl-chips button { min-height: 44px; padding: 0 14px; }
+.sf-charts .pl-reason .pl-chips button:hover { background: color-mix(in srgb, var(--bg) 28%, var(--ink)); }
+.sf-charts .pl-reason .link { min-height: 28px; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.pl-reason .pl-because::placeholder { color: var(--soft); opacity: 1; }
+.pl-reason :is(button, input):focus-visible { outline-color: currentColor; }
+.pl-fresh ul { margin: 0; padding: 0; list-style: none; }
+.pl-fresh li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 124px; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid var(--rule); }
+.pl-fresh li > span:first-child, .pl-fresh small { font-size: 14px; color: var(--mute); }
+.pl-fresh .pl-state { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+
 /* their own plan */
 .pl-plan { --soft: color-mix(in srgb, var(--bg) 74%, var(--ink)); --edge: color-mix(in srgb, var(--bg) 28%, var(--ink)); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 22px 36px; min-height: 236px; padding: 18px 20px 14px; background: var(--ink); color: var(--bg); line-height: 1.45; }
 .pl-plan.one { display: block; min-height: 0; }
@@ -114,6 +139,7 @@
 .pl-watch .pl-chips { margin: 10px 0 6px; }
 
 @media (max-width: 1020px) {
+  .pl-two { grid-template-columns: minmax(0, 1fr); }
   .pl-top, .pl-plan { grid-template-columns: minmax(0, 1fr); }
   .pl-detail { height: auto; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 }
@@ -122,6 +148,10 @@
   .pl-detail { padding-inline: 20px; }
 }
 @media (max-width: 700px) {
+  .pl-reason { margin-inline: -20px; padding-inline: 20px; }
+  .pl-fresh li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 6px 0; }
+  .pl-fresh li b { grid-row: 2; }
+  .pl-fresh li .pl-state { grid-row: 1 / 3; grid-column: 2; }
   .pl-pic { order: -1; height: 250px; margin-inline: -20px; }
   .pl-tag.soon { display: none; }
   .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: -20px; }
