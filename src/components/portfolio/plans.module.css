@@ -16,3 +16,13 @@
 .fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 22px; }
 .fresh a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); color: var(--ink); font-weight: 600; text-decoration: none; }
 .fresh a:hover { background: var(--panel); }
+.shared.shared ul { margin-bottom: 8px; }
+.shared li { display: flex; flex-direction: column; gap: 6px; padding: 10px 0 0; border-top: 2px solid var(--ink); }
+.shared li > b { font-size: 17px; }
+.shared li > b::first-letter { text-transform: uppercase; }
+.shared > p { margin: 0; font-size: 14px; color: var(--mute); }
+.bar { height: 10px; background: var(--rule); }
+.bar i { display: block; height: 100%; background: var(--ink); }
+.shared .in { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.shared li .in a { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; height: auto; min-height: 44px; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.shared li .in a > small { margin: 0; font-weight: 400; color: var(--mute); }

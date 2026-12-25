@@ -5,6 +5,7 @@ import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
+import { AlsoMentioned } from "./also";
 import { Decide } from "./decide";
 import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
@@ -124,6 +125,7 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
       <div className="pl-words">
         <label><span className="pl-row"><b>I want to own it because</b><small>{last ? `${day(last.at)}${last.price ? `, at ${usd(last.price)}` : ""}` : ""}</small></span>
           <textarea rows={2} maxLength={2000} value={item?.why ?? ""} placeholder="Write it in your own words" onChange={(e) => store.edit(sym, { why: e.target.value })} onFocus={() => void store.openLog(sym)} onBlur={keep} /></label>
+        <AlsoMentioned sym={sym} items={state.items} />
         <GrowthOdds why={item?.why ?? ""} figures={(x.info as { figures?: CompanyFigures | null } | undefined)?.figures} />
         <label><b>When something happens, I will</b>
           <textarea rows={2} maxLength={2000} value={item?.then_do ?? ""} placeholder="Decide now, while you are calm" onChange={(e) => store.edit(sym, { then_do: e.target.value })} /></label>

@@ -65,6 +65,7 @@ Everyone reads the same research, and each member writes their own plan: why the
 - **Fresh look**: a member's reason beside today's research, with what they paid and their gain hidden, also while they note a decision, for the stocks they own (`fresh-look.tsx`, opened by `/charts?fresh=1#KO`). While it is open, `stock-plan.css` hides the rest of the page. Only the line with the stock's name and price stays, so what they paid must not be added there.
 
 - **Their own patterns**: while a member decides, `decide.tsx` shows what came of the same kind of decision before, how often their reason held at each level of sureness, and, when they just said their reason no longer holds, how often they kept the stock anyway (`src/lib/patterns.ts`). Counts only, and only from five cases on.
+- **What your reasons share**: `src/lib/shared-reasons.ts` looks for the same words in a member's reasons: a list of things outside a company, such as AI, tariffs or interest rates, and names such as Nvidia. Portfolio shows the stocks and the money behind each, and a stock's plan names the other stocks. It only says that reasons mention something. To add a theme, add its words to `THEMES`.
 
 Anything new that says something about a stock needs wording for both versions.
 

@@ -15,6 +15,7 @@ import { arrow, change, chart, count, Empty, Failed, FinePrint, pct, side, Sold,
 import { Decisions, useDecisions } from "./decisions";
 import { Results } from "./results";
 import { RoughRide } from "./rough-ride";
+import { SharedReasons } from "./shared";
 import page from "./portfolio.module.css";
 import base from "./answer.module.css";
 import styles from "./plans.module.css";
@@ -73,6 +74,7 @@ export function PortfolioPlans(props: Props) {
       {panel("plans", <>
         {looks.length > 0 && <p className={styles.fresh}><Link href={`/charts?fresh=1#${encodeURIComponent(looks[0])}`} prefetch={false}>Take a fresh look</Link> <span>{looks.length === 1 ? "Your reason" : `Your ${looks.length} reasons`} beside today’s research, without what you paid.</span></p>}
         {ready && !state.broken && (["look", "quiet", "none"] as const).map((k) => <Group key={k} k={k} list={by(k)} signal={signal} />)}
+        {ready && !state.broken && <SharedReasons items={state.items} lines={lines} worth={totals.worth} />}
         <WeeklyOffer />
       </>)}
       {panel("decided", <Decisions got={back.got} again={back.again} said={back.said} store={store} />)}
