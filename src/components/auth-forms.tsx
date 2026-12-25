@@ -35,11 +35,11 @@ export function Notice({ state }: { state: FormState }) {
   return null;
 }
 
-/** The full "not advice" wording and the box to tick under it. */
+/** The full wording: not advice, and what we save and the box to tick under it. */
 export function AgreeBox() {
   return (
     <div className="agree">
-      <p id="terms">{TERMS}</p>
+      <p id="terms" style={{ whiteSpace: "pre-line" }}>{TERMS}</p>
       <label><input type="checkbox" name="agree" value={TERMS_VERSION} aria-describedby="terms" required /> I have read this and agree</label>
     </div>
   );

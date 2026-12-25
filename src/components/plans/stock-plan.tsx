@@ -118,7 +118,7 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
         </>}
         <p className="pl-foot">
           {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}
-          Your plan is private to you.
+          Other members can’t see your plan.
         </p>
       </div>
 

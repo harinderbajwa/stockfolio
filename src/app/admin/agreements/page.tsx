@@ -41,7 +41,7 @@ export default async function AgreementsPage() {
             </table>
           </div>
           <h2 className={styles.section}>What they agreed to</h2>
-          {wordings.map((r) => <p key={r.id}><b>Version {r.version}</b><br />{r.wording}</p>)}
+          {wordings.map((r) => <p key={r.id} style={{ whiteSpace: "pre-line" }}><b>Version {r.version}</b><br />{r.wording}</p>)}
         </>
       )}
     </main>
