@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HoldPicker } from "@/components/hold-picker";
+import { toLookAt } from "@/components/plans/fresh-look";
 import type { Item } from "@/components/plans/plan-store";
 import { usePlans } from "@/components/plans/use-plans";
 import { Tabs, useTab } from "@/components/tabs";
@@ -36,7 +37,7 @@ export function PortfolioPlans(props: Props) {
   const wrong = problem && <p className="notice">{problem.text} <Link href={`/account#${problem.at}`}>Fix it</Link></p>;
   if (!list.length) return <main className={`wrap ${page.page} ${base.page}`}>{top}{wrong}<Empty plain /></main>;
 
-  const by = (k: Stand) => list.filter((x) => x.stand === k), look = by("look"), quiet = by("quiet"), ready = state.ready;
+  const by = (k: Stand) => list.filter((x) => x.stand === k), looks = toLookAt([...owned], state.items), look = by("look"), quiet = by("quiet"), ready = state.ready;
   const panel = (id: (typeof TABS)[number], children: ReactNode) => tab === id && <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className={base.panel}>{children}</div>;
   return (
     <main className={`wrap sf-new ${page.page} ${base.page}`}>
@@ -70,6 +71,7 @@ export function PortfolioPlans(props: Props) {
       {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
 
       {panel("plans", <>
+        {looks.length > 0 && <p className={styles.fresh}><Link href={`/charts?fresh=1#${encodeURIComponent(looks[0])}`} prefetch={false}>Take a fresh look</Link> <span>{looks.length === 1 ? "Your reason" : `Your ${looks.length} reasons`} beside today’s research, without what you paid.</span></p>}
         {ready && !state.broken && (["look", "quiet", "none"] as const).map((k) => <Group key={k} k={k} list={by(k)} signal={signal} />)}
         <WeeklyOffer />
       </>)}

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
-import { ANSWERS, clean, DECISIONS, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type Sure, type WatchKind } from "@/lib/plans";
+import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
+import { Decide } from "./decide";
 import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
 import { GrowthOdds } from "./odds";
@@ -29,12 +30,12 @@ function since(x: Facts, at: string): string {
   return own == null ? "" : `Since you wrote your reason on ${day(at)}, ${x.sym} ${moved(own)}${spy == null ? "" : ` and the S&P 500 ${moved(spy)}`}.`;
 }
 
-export function StockPlan({ x, state, store }: { x: Facts | null; state: Snapshot; store: PlanStore }) {
+export function StockPlan({ x, state, store, fresh }: { x: Facts | null; state: Snapshot; store: PlanStore; /** opens the fresh look */ fresh: () => void }) {
   if (!x) return <section className="pl-wait" aria-busy="true"><p>Loading…</p></section>;
-  return <Loaded key={x.sym} x={x} state={state} store={store} />;
+  return <Loaded key={x.sym} x={x} state={state} store={store} fresh={fresh} />;
 }
 
-function Loaded({ x, state, store }: { x: Facts; state: Snapshot; store: PlanStore }) {
+function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: PlanStore; fresh: () => void }) {
   const read = readPoints(x), [at, setAt] = useState("trend"), point = read.points.find((p) => p.id === at) ?? read.points[0], item = state.items[x.sym];
   return (
     <>
@@ -62,15 +63,14 @@ function Loaded({ x, state, store }: { x: Facts; state: Snapshot; store: PlanSto
         </div>
       </section>
       {x.own ? <section className="pl-plan one"><p>Plans are for US stocks, funds and crypto. This is your own file, so there is nothing for us to watch.</p></section>
-        : <Plan x={x} item={item} state={state} store={store} />}
+        : <Plan x={x} item={item} state={state} store={store} look={fresh} />}
       <NotAdvice />
     </>
   );
 }
 
-function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; state: Snapshot; store: PlanStore }) {
+function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefined; state: Snapshot; store: PlanStore; look: () => void }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
-  const [picked, setPicked] = useState(""), [because, setBecause] = useState(""); // a decision that still needs "How sure are you?"
   const { sym, pos } = x, owns = !!pos?.owns, rows = item?.rows ?? [], can = watchable(x), name = x.fundItself ? "this fund" : shortName(x.name, sym);
   const moment: Moment = { price: x.now, owned: x.answered ? owns : null, hold_for: x.L.role };
   const live = rows.filter((r) => clean(r.kind, r.value) !== null), hits = fresh(item, rows), log = item?.log ?? null, last = lastReason(item);
@@ -94,11 +94,6 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
     await store.answer(sym, a, moment);
     setBusy(false);
   }
-  async function decide(what: string, how?: Sure) {
-    setBusy(true);
-    if (await store.note(sym, "decision", what, moment, how && { sure: how, ...(because.trim() && { why: because.trim() }) })) { setOpen(true); setPicked(""); setBecause(""); }
-    setBusy(false);
-  }
   const keep = () => void store.keepReason(sym, moment), missing = cannot(x, can, rows);
   const gain = owns && pos!.paid && pos!.shares ? (x.now - pos!.paid) * pos!.shares : null;
 
@@ -117,18 +112,12 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
           </ul>
         )}
         {(open || (today && !hits.length && !decided)) && (has || !!log?.length) && <>
-          {!picked ? <>
-            <b>What did you decide?</b>
-            <div className="pl-chips">{(owns ? DECISIONS.owner : DECISIONS.other).map((d) => <button key={d} type="button" disabled={busy} onClick={() => (state.reviews ? setPicked(d) : void decide(d))}>{d}</button>)}</div>
-          </> : <>
-            <div className="pl-row"><b>{picked}. How sure are you?</b><button type="button" className="link" onClick={() => setPicked("")}>Back</button></div>
-            <input className="pl-because" type="text" maxLength={500} aria-label="Why, in a few words" placeholder="Why, in a few words (if you like)" value={because} onChange={(e) => setBecause(e.target.value)} />
-            <div className="pl-chips">{(Object.keys(SURE) as Sure[]).map((k) => <button key={k} type="button" disabled={busy} onClick={() => void decide(picked, k)}>{SURE[k]}</button>)}</div>
-          </>}
+          <Decide sym={sym} owns={owns} moment={moment} state={state} store={store} done={() => setOpen(true)} />
         </>}
         <p className="pl-foot">
           {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}
           Other members can’t see your plan.
+          {owns && !!item?.why.trim() && <button type="button" className="link" onClick={look}>Take a fresh look, without what you paid</button>}
         </p>
       </div>
 
