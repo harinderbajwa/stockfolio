@@ -127,6 +127,8 @@ export function mountRisk(box, soon, ctx) {
     about,
     /** The likely prices of this stock in a week, or null while we do not know. */
     week: sym => x?.sym === sym ? week() : null,
+    /** Days of its past reports and the next one, or null while we do not know. */
+    reports: sym => { const g = got[sym]; return g && g !== 'loading' ? g : null; },
     dispose() { disposed = true; },
   };
 }

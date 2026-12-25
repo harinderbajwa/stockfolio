@@ -3,6 +3,7 @@
 // It helps someone look at the drop calmly. It does not predict the price and it never says to
 // sell: in our test no selling rule did better than holding. Pure functions, no I/O.
 
+import { besideGroup } from './group.js';
 import { HEAVY } from './position.js';
 import { N } from './settings.js';
 
@@ -18,27 +19,34 @@ const SOON = 14;
 export const isFalling = A => !!A && (A.key === 'warn' || A.key === 'lean');
 
 /**
- * A stock's drop from its recent high, next to what the overall market did over the same days.
+ * A stock's drop from its recent high, next to what the overall market and its own industry did over the
+ * same days. The industry only has a say when its fund passed our test (see group.js).
  * @param {{ t: any, c: number }[]} stock daily candles, oldest first
  * @param {{ t: any, c: number }[]} market
  * @param {string} role holding time
- * @returns {{ since: any, stock: number, market: number, kind: 'small'|'market'|'partly'|'own' } | null}
+ * @param {{ fund: string, name: string, tested: boolean, daily: { t: any, c: number }[] } | null} [group] the fund of its industry
+ * @returns {{ since: any, stock: number, market: number, kind: 'small'|'market'|'group'|'partly'|'partgroup'|'own',
+ *   group: ({ fund: string, name: string, tested: boolean } & NonNullable<ReturnType<typeof besideGroup>>) | null } | null}
  */
-export function compareDrop(stock, market, role) {
+export function compareDrop(stock, market, role, group = null) {
   if (!stock?.length || !market?.length) return null;
   const recent = stock.slice(-(LOOKBACK[role] ?? 63) - 1), last = recent[recent.length - 1];
   const high = recent.reduce((a, b) => b.c >= a.c ? b : a);
   const from = market.findLast(b => b.t <= high.t), to = market.findLast(b => b.t <= last.t);
   if (!from || !to) return null;
   const drop = last.c / high.c - 1, m = to.c / from.c - 1;
-  const kind = drop > -0.03 ? 'small' : m <= -0.03 && m / drop >= 0.5 ? 'market' : m <= -0.02 && m / drop >= 0.25 ? 'partly' : 'own';
-  return { since: high.t, stock: drop, market: m, kind };
+  const beside = group && besideGroup(stock, group.daily, high.t, last.t, group.tested), like = beside?.suggested ?? 0, share = beside?.share ?? 0;
+  const kind = drop > -0.03 ? 'small' : m <= -0.03 && m / drop >= 0.5 ? 'market' : like <= -0.03 && share >= 0.5 ? 'group'
+    : m <= -0.02 && m / drop >= 0.25 ? 'partly' : like <= -0.02 && share >= 0.25 ? 'partgroup' : 'own';
+  return { since: high.t, stock: drop, market: m, kind, group: beside && { fund: group.fund, name: group.name, tested: group.tested, ...beside } };
 }
 
 /** The answer to "Is it just this stock?" */
 export function dropAnswer(c) {
   if (c.kind === 'small') return 'It has not dropped much';
   if (c.kind === 'market') return 'No, the whole market fell';
+  if (c.kind === 'group') return `No, ${c.group.name} fell too`;
+  if (c.kind === 'partgroup') return `Partly, ${c.group.name} fell too`;
   if (c.kind === 'partly') return 'Partly, the market fell too';
   return c.market >= 0 ? 'Yes, the market did not fall' : 'Mostly, the market fell far less';
 }
@@ -81,9 +89,9 @@ export function thinkAgainPrice(R, price) {
  *   share: the stock's part of everything they entered, when known
  */
 export function conclusion({ sym, drop, share, fund, report }) {
-  const cause = drop && { small: `${sym} has not dropped much`, market: 'The whole market is down', partly: 'The market explains part of this drop', own: `This drop is mostly about ${sym} itself` }[drop.kind];
+  const cause = drop && { small: `${sym} has not dropped much`, market: 'The whole market is down', group: `Most of this drop matches the fall of ${drop.group?.name}`, partgroup: `Part of this drop matches the fall of ${drop.group?.name}`, partly: 'The market explains part of this drop', own: `This drop is mostly about ${sym} itself` }[drop.kind];
   const part = share == null ? '' : `${share < 0.01 ? 'under 1%' : `${Math.round(share * 100)}%`} of your stocks`;
-  const it = drop?.kind === 'market' || drop?.kind === 'partly' ? sym : 'it'; // after the market, "it" would be unclear
+  const it = drop && drop.kind !== 'small' && drop.kind !== 'own' ? sym : 'it'; // after the market, "it" would be unclear
   const facts = cause && part ? `${cause}, and ${it} is ${part}.` : cause ? `${cause}.` : part ? `${sym} is ${part}.` : '';
   const todo = !fund && share != null && share > HEAVY ? 'That is a lot in one company. No rush, but put new money elsewhere.'
     : report?.soon ? `${report.text}, and the price can jump either way. No rush, but wait before buying more.`

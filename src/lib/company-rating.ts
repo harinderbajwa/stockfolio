@@ -12,14 +12,19 @@ type Stored = {
   missing?: string[];
   letter?: string; place?: number; score?: number; coverage?: number; industry?: string;
   factors?: (number | null)[]; ratios?: StoredRatio[]; warnings?: string[]; other_methods?: string[];
+  /** plain figures in dollars, in the order of FIGURES; left out when we could read none */ figures?: (number | null)[];
+  /** the ticker its number of shares belongs to */ main?: string;
   range?: string[]; before?: string; normal_margins?: string; balance_sheet?: string[];
 };
 type RatingFile = {
   as_of: string; model: string;
   factors: Record<string, string[]>; groups: string[]; symbols: Record<string, string>; companies: Record<string, Stored>;
 };
+/** The same order as FIGURES in data-service/rating/app.py. Sales and profit are of the last four quarters together. */
+const FIGURES = ["shares", "sales", "salesBefore", "profit", "cash", "debt", "quarter", "quarterBefore", "bought"] as const;
+export type CompanyFigures = Record<(typeof FIGURES)[number], number | null> & { /** a bank, insurer or lender, where cash and debt are its trade and say little by themselves */ lender: boolean; /** last day the figures cover */ end: string; filed: string; /** the day the shares were counted for */ asOf: string };
 export type RatioRow = { name: string; place: number | null; value: number | null; group: string | null; companies: number | null; why: string | null };
-export type CompanyRating = Omit<Stored, "factors" | "ratios"> & {
+export type CompanyRating = Omit<Stored, "factors" | "ratios" | "figures" | "main"> & {
   cik: string; asOf: string; model: string;
   factors?: { name: string; score: number | null; ratios: RatioRow[] }[];
 };
@@ -34,6 +39,7 @@ export async function getCompanyRating(symbol: string): Promise<CompanyRating | 
   const cik = Object.hasOwn(f.symbols, symbol) ? f.symbols[symbol] : null;
   if (!cik) return null;
   const { factors, ratios, ...rest } = f.companies[cik];
+  delete rest.figures; delete rest.main; // getCompanyFigures gives these
   let at = 0;
   return {
     ...rest, cik, asOf: f.as_of, model: f.model,
@@ -45,4 +51,18 @@ export async function getCompanyRating(symbol: string): Promise<CompanyRating | 
       }),
     })),
   };
+}
+
+/**
+ * A company's number at the SEC and its plain figures. Null when it is not in our list. The number of shares
+ * is left out for a second kind of share, because it would give a wrong market value.
+ */
+export async function getCompanyFigures(symbol: string): Promise<{ cik: string; figures: CompanyFigures | null } | null> {
+  const f = await load();
+  const cik = Object.hasOwn(f.symbols, symbol) ? f.symbols[symbol] : null;
+  if (!cik) return null;
+  const { figures, main, end, filed, kind } = f.companies[cik];
+  if (!figures) return { cik, figures: null };
+  const named = Object.fromEntries(FIGURES.map((n, i) => [n, figures[i] ?? null])) as Record<(typeof FIGURES)[number], number | null>;
+  return { cik, figures: { ...named, shares: main === symbol ? named.shares : null, lender: ["bank", "insurer", "otherfin"].includes(kind), end, filed, asOf: f.as_of } };
 }

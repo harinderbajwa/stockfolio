@@ -4,6 +4,7 @@
 // they pick lives in public.price_alerts, limited to its owner by RLS, and the alert job emails once.
 import { createClient } from '@/lib/supabase/client';
 import { conclusion, dropAnswer, earningsAnswer } from '@/lib/chart-rules/decide';
+import { GROUP_TEST } from '@/lib/chart-rules/group';
 import { gainWords } from '@/lib/chart-rules/position';
 
 const NO_TABLE = ['42P01', 'PGRST205'];
@@ -51,8 +52,15 @@ export function mountDecide(box, ctx) {
     if (!c) return step(1, 'Is it just this stock?', 'Could not compare it with the market', '');
     const top = Math.max(Math.abs(c.stock), Math.abs(c.market), 0.05);
     const bar = (name, v) => `<div class="cmpbar"><span>${esc(name)}</span><span class="tr"><i class="${v < 0 ? 'dn' : 'up'}" style="width:${Math.max(1, Math.abs(v) / top * 100).toFixed(1)}%"></i></span><b>${pct(v)}</b></div>`;
-    return step(1, 'Is it just this stock?', dropAnswer(c), bar(x.sym, c.stock) + bar('Market', c.market),
-      `<p>Both are counted from ${esc(date(c.since))}, when ${esc(x.sym)} was at its recent high. The market is the 500 largest US companies (SPY). If everything falls together, the drop may say little about the company.</p>`);
+    return step(1, 'Is it just this stock?', dropAnswer(c), bar(x.sym, c.stock) + bar('Market', c.market) + (c.group ? bar(`Its industry${c.group.tested ? '' : '*'}`, c.group.move) : ''),
+      (c.group ? groupNote(c.group) : '') + `<p>Both are counted from ${esc(date(c.since))}, when ${esc(x.sym)} was at its recent high. The market is the 500 largest US companies (SPY). If everything falls together, the drop may say little about the company.</p>`);
+  }
+  /** What its industry bar stands for, and whether it counts in the answer. */
+  function groupNote(g) {
+    const name = g.name.charAt(0).toUpperCase() + g.name.slice(1);
+    return `<p>The industry bar is ${esc(g.name)} (${esc(g.fund)}). ` + (g.suggested != null
+      ? `${esc(x.sym)} usually moves about ${g.beta.toFixed(1)} times as much as they do, so that alone would suggest ${pct(g.suggested)}. In ${GROUP_TEST.falls.toLocaleString('en-US')} past falls this came closer than the market did ${GROUP_TEST.closer} times in 100.</p>`
+      : g.tested ? 'There is too little history to use it in the answer.</p>' : `*${esc(name)} did not explain falls clearly better than the market in our test, so this bar does not count in the answer.</p>`);
   }
   function newsStep() {
     const g = got[x.sym], q = 'Is there news?';

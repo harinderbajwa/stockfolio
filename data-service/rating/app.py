@@ -1,8 +1,9 @@
 """Writes the small file that the website reads. Only normal companies carry a letter there: the tests of banks and REITs did not all pass.
 
-    python3 -m rating.app --ratings ratings --store store --out ../data/company-rating/ratings.json
+    python3 -m rating.app --ratings ratings --datasets datasets --store store --out ../data/company-rating/ratings.json
 
-The file is in a public repository, so it holds no prices. Ratios that use one give only their place."""
+The file is in a public repository, so it holds no prices. Ratios that use one give only their place. The plain figures
+come from the companies' own reports; the website works out market value and P/E with the price of the moment."""
 import argparse
 import csv
 import gzip
@@ -19,6 +20,10 @@ WARNINGS = {
     "PROFIT_FAR_ABOVE_PAST", "NEWLY_PROFITABLE", "ONE_QUARTER_DOMINATES", "CHEAP_ONLY_ON_TODAYS_MARGIN", "CHEAP_ONLY_IF_SALES_LAST",
     "MARGINS_FALLING_FASTER", "SHORT_HISTORY", "LETTER_FRAGILE",
 }
+# The same order as FIGURES in src/lib/company-rating.ts. Sales and profit are of the last four quarters together.
+FIGURES = ("shares", "sales", "sales_before", "profit", "cash", "debt", "quarter", "quarter_before", "bought")
+OUTSIDE = 0.1  # when others own more than this share of the profit, the listed shares are not the whole company, so their number is left out
+LARGE_PURCHASE = 0.1  # a purchase of at least this share of what the company owned a year earlier is worth a word
 
 
 def _rows(path):
@@ -30,8 +35,32 @@ def _whole(text):
     return round(float(text)) if text else None
 
 
-def pack(ratings, rankings, tickers):
-    """`tickers` lists every ticker of a company, by its SEC number."""
+def plain_figures(figures, quarters):
+    """The figures of FIGURES by company number, from the rows of figures.csv.gz and quarters.csv.gz. What was not read is None."""
+    names = {("shares", "0"): "shares", ("sales", "0"): "sales", ("sales", "1"): "sales_before", ("net_income", "0"): "profit", ("whole_net_income", "0"): "whole_profit", ("cash", "0"): "cash",
+             ("short_term_investments", "0"): "investments", ("debt", "0"): "debt", ("acquisitions", "0"): "bought", ("assets", "1"): "assets_before"}
+    read = {}
+    for r in figures:
+        name = names.get((r["figure"], r["years_ago"]))
+        if name and r["status"] == "read":
+            read.setdefault(r["cik"], {})[name] = float(r["value"])
+    for r in quarters:
+        if r["figure"] == "sales" and r["quarters_ago"] in ("0", "4") and r["value"]:
+            read.setdefault(r["cik"], {})["quarter" if r["quarters_ago"] == "0" else "quarter_before"] = float(r["value"])
+    found = {}
+    for cik, f in read.items():
+        if "cash" in f:
+            f["cash"] += f.get("investments", 0)
+        if f.get("bought", 0) < LARGE_PURCHASE * f.get("assets_before", float("inf")):
+            f.pop("bought", None)
+        if abs(f.get("whole_profit", 0) - f.get("profit", 0)) > OUTSIDE * abs(f.get("profit", 0)):
+            f.pop("shares", None)
+        found[cik] = [None if f.get(n) is None else int(float(f"{f[n]:.6g}")) for n in FIGURES]
+    return found
+
+
+def pack(ratings, rankings, tickers, figures=None):
+    """`tickers` lists every ticker of a company, by its SEC number, and `figures` its plain figures."""
     groups, companies, symbols = {}, {}, {}
     ratios = {}
     for r in rankings:
@@ -45,6 +74,8 @@ def pack(ratings, rankings, tickers):
         for symbol in {r["ticker"], *tickers.get(int(r["cik"]), ())}:
             symbols[symbol] = r["cik"]
         found = companies[r["cik"]] = {"kind": r["kind"], "filed": r["filed"], "end": r["period_end"]}
+        if figures and r["cik"] in figures:
+            found |= {"main": r["ticker"], "figures": figures[r["cik"]]}
         if r["kind"] != SHOWN:
             continue
         if not r["letter"]:
@@ -63,7 +94,7 @@ def pack(ratings, rankings, tickers):
     return {"factors": {f: RATIOS[SHOWN][f] for f in FACTORS}, "groups": list(groups), "symbols": symbols, "companies": companies}
 
 
-def website_file(ratings, store, out):
+def website_file(ratings, datasets, store, out):
     """Returns how many companies have a letter."""
     rows = list(_rows(ratings / "company_ratings.csv"))
     tickers = {}
@@ -71,7 +102,8 @@ def website_file(ratings, store, out):
         tickers.setdefault(cik, []).append(ticker)
     head = {"as_of": rows[0]["rating_as_of"], "model": rows[0]["model_version"]}
     out.parent.mkdir(parents=True, exist_ok=True)
-    found = pack(rows, _rows(ratings / "metric_rankings.csv.gz"), tickers)
+    figures = plain_figures(_rows(datasets / "figures.csv.gz"), _rows(datasets / "quarters.csv.gz"))
+    found = pack(rows, _rows(ratings / "metric_rankings.csv.gz"), tickers, figures)
     out.write_text(json.dumps({**head, **found}, separators=(",", ":")))
     return sum("letter" in c for c in found["companies"].values())
 
@@ -79,10 +111,11 @@ def website_file(ratings, store, out):
 def main():
     parser = argparse.ArgumentParser(prog="rating.app", description=__doc__)
     parser.add_argument("--ratings", type=Path, default=Path("ratings"))
+    parser.add_argument("--datasets", type=Path, default=Path("datasets"))
     parser.add_argument("--store", type=Path, default=Path("store"))
     parser.add_argument("--out", type=Path, default=Path("../data/company-rating/ratings.json"))
     options = parser.parse_args()
-    print(website_file(options.ratings, options.store, options.out), "letters")
+    print(website_file(options.ratings, options.datasets, options.store, options.out), "letters")
 
 
 if __name__ == "__main__":

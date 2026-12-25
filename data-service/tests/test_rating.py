@@ -1,6 +1,6 @@
 import unittest
 
-from rating.app import pack
+from rating.app import pack, plain_figures
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
 from rating.past import large_enough
@@ -124,6 +124,17 @@ class WebsiteFile(unittest.TestCase):
         self.assertEqual([c.get("letter") for c in found["companies"].values()], ["B", None, None])
         self.assertEqual(found["symbols"], {"AB": "1", "AB-A": "1", "CD": "2", "EF": "3"})
         self.assertEqual(found["companies"]["1"]["warnings"], ["LETTER_FRAGILE"])
+
+    def test_plain_figures(self):
+        row = lambda figure, years, value, status="read": {"cik": "1", "figure": figure, "years_ago": years, "value": value, "status": status}
+        figures = [row("shares", "0", "189091968"), row("sales", "0", "1863207000"), row("sales", "2", "5"), row("debt", "0", "0"), row("net_income", "0", "", "missing"),
+                   row("cash", "0", "548863000"), row("short_term_investments", "0", "323713000"), row("acquisitions", "0", "100"), row("assets", "1", "2000")]
+        quarters = [{"cik": "1", "figure": "sales", "quarters_ago": q, "value": v} for q, v in (("0", "540189000"), ("1", "9"), ("4", "268027000"))]
+        found = plain_figures(figures, quarters)
+        self.assertEqual(found, {"1": [189092000, 1863210000, None, None, 872576000, 0, 540189000, 268027000, None]})
+        others = plain_figures([row("shares", "0", "100"), row("net_income", "0", "30"), row("whole_net_income", "0", "100")], [])
+        self.assertEqual(others["1"][:4], [None, None, None, 30])
+        self.assertEqual(pack([self.row("1", "AB")], self.rankings("1"), {}, found)["companies"]["1"]["main"], "AB")
 
 
 class Update(unittest.TestCase):

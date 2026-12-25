@@ -19,13 +19,14 @@ import { mountDecide } from './decide';
 import { mountParts } from './parts';
 import { mountRisk } from './risk';
 import { mountCompany } from './company';
+import { mountMeans } from './means';
 import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
 import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
 import { answerHtml } from './answer';
-import { readRisk } from '@/lib/chart-rules/risk';
+import { earningsMove, readMix, readRisk } from '@/lib/chart-rules/risk';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -121,7 +122,7 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => decide.dispose());
   const parts = mountParts($('parts'), { esc, on, onState: next => { partsState = next; again(); } });
   cleanups.push(() => parts.dispose());
-  const risk = mountRisk($('risk'), $('coming'), { esc, onRead: x => { if (!tabbed) return; tabs.say('bumpy', x.ride); tabs.say('coming', x.soon); again(); } });
+  const risk = mountRisk($('risk'), $('coming'), { esc, onRead: x => { if (tabbed) { tabs.say('bumpy', x.ride); tabs.say('coming', x.soon); } again(); } });
   cleanups.push(() => risk.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
@@ -214,9 +215,23 @@ export function mountChart(root, features = {}, hold = {}) {
   let rating = null; // the company's letter and its words, once known
   const company = mountCompany({ first: $('company-first')?.closest('.sec') ?? null, below: $('company').parentElement, line: $('company-line') }, {
     esc, on, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
-    onRead: V => { rating = V; if (!tabbed) return; tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : 'No letter', V?.tone); again(); },
+    onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
+  const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => { if (tabbed) tabs.say('means', `${n} points, and why`); } });
+  /** Its industry, news, filings, last report and figures, with the prices of the industry's fund: symbol -> { info, fund }. While loading it is {}, and info is null when that failed. */
+  const about = {};
+  let market = null; // daily prices of the S&P 500 fund
+  async function aboutRead(sym) {
+    if (imported[sym] || sym.endsWith('-USD') || (about[sym] && about[sym].info !== null)) return;
+    const a = about[sym] = {};
+    const [info] = await Promise.all([fetch('/api/about/' + encodeURIComponent(sym)).then(r => r.ok ? r.json() : null).catch(() => null), market ? null : load('SPY').then(d => { market = d; }, () => {})]);
+    if (info?.group) a.fund = await load(info.group.fund).catch(() => null);
+    a.info = info;
+    if (!disposed && sym === S.sym) { ladderPaint(); decideNow(); }
+  }
+  /** Its industry's fund with prices, as compareDrop wants it, or null. */
+  const groupOf = sym => { const a = about[sym]; return a?.info?.group && a.fund ? { ...a.info.group, daily: a.fund } : null; };
 
   /* ---------- controls ---------- */
   const paintPresets = () => { $('presets').innerHTML = PRESETS.map(([n, ids], i) => `<button type="button" data-preset="${i}" aria-pressed="${showing() === ids.join()}">${n}</button>`).join(''); };
@@ -732,7 +747,23 @@ export function mountChart(root, features = {}, hold = {}) {
       h += '<p class="d">Signals use closed candles only. Earnings, news and analyst views are not in them yet.</p>';
     }
     if (tabbed) paintAnswer();
+    paintMeans();
     refill($('ladder'), h + depthBar('signal', 'Why?', 'Show technical detail') + '<p class="fine">Based on price patterns only. Not financial advice.</p>');
+
+    /** "What this means for you": all of it line by line, each with its reasons. */
+    function paintMeans() {
+      const sym = S.sym;
+      if (!tested || !daily?.length) { means.show(null); return; }
+      const q = quotes[sym], a = about[sym] ?? {}, info = a.info, reports = risk.reports(sym);
+      // today's price as a candle of its own, so that a move of today counts too
+      const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : '', live = day > daily[daily.length - 1].t ? [...daily, { t: day, c: q.price }] : daily;
+      means.show({
+        sym, L, A, pos, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund, title: X?.short || V.title, tone: V.tone, weight: owns ? holdings.weight(sym) : null, heavy: !!W?.heavy,
+        drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null,
+        ride: readRisk(daily, now), week: risk.week(sym), earnings: reports ? earningsMove(daily, reports.past) : null, fall: owns && market ? readMix([{ s: sym, part: 1, daily }], market)?.fall ?? null : null,
+        exact: f, about: risk.about,
+      });
+    }
 
     /** The band on top of the page: what to do, why in a sentence, and the prices to act on. */
     function paintAnswer() {
@@ -790,6 +821,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const price = quotes[sym]?.price ?? fr[role.trigger]?.close;
     parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: offerParts(L, A, role.id) });
     riskRead(sym);
+    aboutRead(sym);
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
@@ -825,7 +857,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const [daily, market] = await Promise.all([load(sym), load('SPY')].map(p => p.catch(() => null)));
     if (disposed || sym !== S.sym || role.id !== S.role) return;
     const now = priceNow(sym, fr[role.trigger].close);
-    decide.show({ sym, pos, price: now, now, gain: atNow(A, pos, now).gain, drop: compareDrop(daily, market, role.id), weight: holdings.weight(sym), idea: thinkAgainPrice({ bias: fr[role.bias], setup: fr[role.setup] }, Math.min(fr[role.trigger].close, now)) });
+    decide.show({ sym, pos, price: now, now, gain: atNow(A, pos, now).gain, drop: compareDrop(daily, market, role.id, groupOf(sym)), weight: holdings.weight(sym), idea: thinkAgainPrice({ bias: fr[role.bias], setup: fr[role.setup] }, Math.min(fr[role.trigger].close, now)) });
   }
   async function regimeRead() {
     const el = $('regime'); if (!el) return;

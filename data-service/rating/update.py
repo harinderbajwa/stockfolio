@@ -182,7 +182,7 @@ def run(store, work, website):
         done(before=year_before(store, market, tickers, as_of, work))
     write(work / "datasets", work / "ratings", as_of, work / "datasets-before")
     made = work / "ratings.json"
-    website_file(work / "ratings", store.folder, made)
+    website_file(work / "ratings", work / "datasets", store.folder, made)
     old, new = json.loads(website.read_text()), json.loads(made.read_text())
     found = changes(old, new)
     prices = sum(bool((market.get(t) or {}).get("price")) for t in tickers) / len(tickers)

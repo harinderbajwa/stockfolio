@@ -178,11 +178,13 @@ function OnePage({ features, picker }: Layout) {
           </div>
         </div>
 
+        <section className="sec means" data-part="What it means" hidden><h2>What this means for you</h2><div data-el="means" /></section>
         <section className="sec company" data-part="Company rating" hidden><h2>Company rating</h2><div data-el="company" /></section>
         <section className="sec risk" data-part="How bumpy" hidden><h2>How bumpy is it?</h2><div className="bumpy" data-el="risk" /></section>
         <section className="sec risk" data-part="Coming up" hidden><h2>Coming up</h2><div className="pair" data-el="coming" /></section>
         <section className="sec health" data-part="Chart health"><h2>Chart health</h2><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></section>
         <section className="sec facts" data-part="Key numbers"><h2>Key numbers</h2><div data-el="facts" /></section>
+        <section className="sec facts" data-part="Company numbers" hidden><h2>Company numbers</h2><div data-el="figures" /></section>
         <section className="sec" data-part="How it has done"><h2>How it has done</h2><div className="rets" data-el="rets" /></section>
         <section className="sec trades" data-part="Your trades" data-el="trades" hidden />
         <section className="sec" data-part="Your price lines" hidden={!features.price_levels}>
@@ -245,6 +247,7 @@ function AnswerOnTop({ features, picker }: Layout) {
           <div className="shape" data-el="shape" hidden />
         </div>
       </section>
+      <section className="panel" data-panel="means" hidden><div className="means" data-gate hidden><div data-el="means" /></div></section>
       <section className="panel" data-panel="decide" hidden><div className="decide" data-el="decide" data-gate hidden /></section>
       <section className="panel" data-panel="why" hidden><div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div></section>
       <section className="panel" data-panel="company" hidden><div className="company" data-gate hidden><div data-el="company" /></div></section>
@@ -253,7 +256,10 @@ function AnswerOnTop({ features, picker }: Layout) {
       <section className="panel" data-panel="health" hidden><div className="read" data-el="read"><p className="empty">Reading the chart…</p></div></section>
       <section className="panel two" data-panel="numbers" hidden>
         <div><h2>How it has done</h2><div className="rets" data-el="rets" /></div>
-        <div className="facts"><h2>Key numbers</h2><div data-el="facts" /></div>
+        <div>
+          <div className="facts"><h2>Key numbers</h2><div data-el="facts" /></div>
+          <div className="facts" hidden><h2>Company numbers</h2><div data-el="figures" /></div>
+        </div>
       </section>
       <section className="panel" data-panel="yours" hidden>
         <div className="mine">
