@@ -108,7 +108,7 @@ export function mountChart(root, features = {}, hold = {}) {
   let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
   const icache = {}, frameCache = {};
 
-  let partsState = null; // what "Buy in parts" has to say: { label, due }, or null
+  let partsState = null; // what "Buy in parts" has to say: { label, due, plan }, or null
   let stale = false; // the chart was drawn while its panel was closed, so it had no size
   const tabs = tabbed ? mountTabs($('tabs'), root, { on, names: plans ? { means: 'Every reason' } : {}, onOpen: id => {
     if (id === 'chart' && stale) render(false);
@@ -811,7 +811,8 @@ export function mountChart(root, features = {}, hold = {}) {
   function paintFacts(L, role, fr, f, pos, daily, now) {
     const sym = S.sym, V = factVerdict(L), basic = !!imported[sym] || sym.endsWith('-USD'); // no company, and our tests do not cover it
     const gain = pos?.owns && pos.paid && now ? now / pos.paid - 1 : null;
-    tabs.say('yours', !pos ? 'Do you own it?' : !pos.owns ? 'Not owned' : gain != null ? `${gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(gain)).slice(1)}` : 'You own it', gain != null ? gain >= 0 ? 'up' : 'down' : '');
+    // a "Buy in parts" plan started in the version with signals goes on here, and nothing else on the page shows it
+    tabs.say('yours', partsState?.plan || (!pos ? 'Do you own it?' : !pos.owns ? 'Not owned' : gain != null ? `${gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(gain)).slice(1)}` : 'You own it'), !partsState?.plan && gain != null ? gain >= 0 ? 'up' : 'down' : '');
     if (!daily?.length) { means.show(null); return; }
     const x = known(L, role, fr, f, daily, now);
     means.show(basic ? null : { ...x, A: null, pos: null, weight: null, heavy: false, fall: null, plain: true, title: V.title, tone: V.tone });

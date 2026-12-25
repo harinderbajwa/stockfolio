@@ -11,8 +11,8 @@ const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month:
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, onState: (s: { label: string, due: boolean } | null) => void }} ctx onState says in a few words where
- *   the plan stands, or null when there is no plan and nothing to offer
+ * @param {{ esc: (s: any) => string, on: Function, onState: (s: { label: string, due: boolean, plan: string } | null) => void }} ctx onState says in a few words where
+ *   the plan stands (`plan`: the same without telling them to buy, empty without a plan), or null when there is no plan and nothing to offer
  */
 export function mountParts(box, ctx) {
   const { esc, on } = ctx;
@@ -62,7 +62,7 @@ export function mountParts(box, ctx) {
   let told = '';
   function tell(p) {
     const due = !!p && !!(p.sent_at || partDue(p, nyToday(), x.now)), offered = x?.offer && finished !== x.sym;
-    const s = p ? { label: due ? `Time to buy part ${p.parts_done + 1}` : `Buying in parts: ${p.parts_done} of ${PARTS}`, due } : offered ? { label: 'Buy in parts', due } : null;
+    const s = p ? { label: due ? `Time to buy part ${p.parts_done + 1}` : `Buying in parts: ${p.parts_done} of ${PARTS}`, due, plan: due ? `Part ${p.parts_done + 1} is due` : `Part ${p.parts_done + 1} on ${date(p.next_on)}` } : offered ? { label: 'Buy in parts', due, plan: '' } : null;
     if (JSON.stringify(s) !== told) { told = JSON.stringify(s); ctx.onState(s); }
   }
   function paint() {
