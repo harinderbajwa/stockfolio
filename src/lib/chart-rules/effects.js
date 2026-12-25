@@ -3,8 +3,6 @@
 //  - before a report: the signal the same rules would give if the price rose or fell by the stock's
 //    usual move. Which of the two will happen, nobody can say: our tests found no way to tell.
 // Measured in EFFECT_TEST; measure again after changing anything here. Pure functions, no I/O.
-import { barsFor, readFrame, readLadder } from './ladder.js';
-import { adviseFor } from './position.js';
 
 /**
  * What testing showed (Dec 2026: 10,600 past reports of 385 large US stocks, 2004 to 2026, medium
@@ -38,21 +36,11 @@ export function withDay(src, price) {
     ...(k === '1d' ? [flat(dayOf(next), last.v)] : Array.from({ length: 7 }, (_, i) => flat(next + 9.5 * 3600 + i * 3600, d[d.length - 1]?.v ?? 0)))]]));
 }
 
-/**
- * The advice for an owner, from the same rules as the Trade signal card.
- * @param {Src} src @param {{ bias: string, setup: string, trigger: string }} role @param {any} pos @param {(n: number) => string} fmt
- */
-export function signalAt(src, role, pos, fmt) {
-  const frame = tf => readFrame(barsFor(tf, src), tf);
-  const R = { bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) };
-  return adviseFor(readLadder(R, role, { fmt }), R, pos, fmt);
-}
-
-/** How good a signal is for an owner: 2 going up, 1 no clear direction, 0 falling. "Take some profit" comes in a rise, so it counts as going up. */
-const rank = A => !A || A.key === 'none' ? null : A.key === 'trim' ? 2 : { up: 2, wait: 1, down: 0 }[A.tone] ?? null;
+/** The direction as a number: 2 going up, 1 no clear direction, 0 falling. `rising` is for a reading that comes in a rise with another tone. */
+const rank = A => !A || A.key === 'none' ? null : A.rising ? 2 : { up: 2, wait: 1, down: 0 }[A.tone] ?? null;
 /**
  * Whether a signal became better or worse: 1, -1, or 0 for about the same. Null when there was none.
- * @param {{ key: string, tone: string } | null} a @param {{ key: string, tone: string } | null} b
+ * @param {{ key: string, tone: string, rising?: boolean } | null} a @param {{ key: string, tone: string, rising?: boolean } | null} b
  */
 export function shift(a, b) {
   const x = rank(a), y = rank(b);

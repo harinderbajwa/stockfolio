@@ -2,8 +2,10 @@ import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
 import { factVerdict } from "@/lib/chart-rules/facts";
-import { plainVerdict } from "@/lib/chart-rules/plain";
-import { adviseFor, budgetAdvice, gainWords, mergePosition, shareWords } from "@/lib/chart-rules/position";
+import { gainWords, mergePosition, shareWords } from "@/lib/chart-rules/position";
+import { signalMail } from "@/lib/advice/email";
+import { adviseFor, budgetAdvice } from "@/lib/advice/position";
+import { plainVerdict } from "@/lib/advice/words";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { getFeatures } from "@/lib/features";
@@ -206,7 +208,7 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
       const R = { bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) };
       const L = readLadder(R, role, { fmt: money });
       const pos = factsOnly ? null : positions.get(`${a.user_id}:${sym}`) ?? null;
-      const advice = adviseFor(L, R, pos, money);
+      const advice = factsOnly ? null : adviseFor(L, R, pos, money);
       const next = { state: advice?.state ?? (L.state as string), side: L.side as number };
       const kind = decide(a, next, { role: a.role, notifyForming: a.notify_forming, now, owns: pos?.owns });
       const checkedAt = now.toISOString();
@@ -221,24 +223,20 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
 
       const to = emails.get(a.user_id);
       if (!to || !(await isActive(a.user_id))) continue;
-      const p = L.plan;
       // Without an answer about owning it, a downward signal is still a warning, not a call to sell.
-      const warning = !advice && L.side < 0 ? plainVerdict(L) : null;
+      const warning = !factsOnly && !advice && L.side < 0 ? plainVerdict(L) : null;
       const chartUrl = `${site}/charts?role=${a.role}#${encodeURIComponent(sym)}`;
       const unsubscribeUrl = `${site}/alerts/unsubscribe?t=${a.unsubscribe_token}`;
       const facts = factsOnly ? factVerdict(L) : null;
       const mail = renderAlert({
-        kind,
         symbol: sym,
         name: loaded.name,
         roleName: role.name,
         roleHolds: role.holds,
-        title: facts?.title ?? advice?.title ?? warning?.title ?? L.title,
-        summary: L.summary,
-        advice: facts && { text: `${facts.text} This says what the price did. It does not tell what comes next.`, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] }
-          || advice && { text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) }
-          || warning && { text: warning.text, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] },
-        plan: p && !facts ? { side: p.side, entry: money(p.entry), invalidation: money(p.invalidation), targets: [...new Set<string>(p.targets.map(money))].slice(0, 2), rr: p.rr } : null,
+        ...(facts && { title: facts.title, text: `${facts.text} This says what the price did. It does not tell what comes next.`, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] }
+          || advice && { title: advice.title, text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) }
+          || warning && { title: warning.title, text: warning.text, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] }
+          || signalMail(kind, sym, L, money)),
         chartUrl,
         manageUrl: `${site}/account#alerts`,
         unsubscribeUrl,

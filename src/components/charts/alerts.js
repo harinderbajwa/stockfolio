@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, roleName: (id: string) => string, onChange: () => void }} ctx onChange runs when state() may have changed
+ * @param {{ esc: (s: any) => string, on: Function, plain: boolean, roleName: (id: string) => string, onChange: () => void }} ctx plain: say what
+ *   the price did and not what to do, where members write their own plans. onChange runs when state() may have changed
  */
 export function mountAlerts(box, ctx) {
   const { esc, on, roleName } = ctx;
@@ -55,8 +56,8 @@ export function mountAlerts(box, ctx) {
       h += `<p class="on"><span aria-hidden="true">🔔</span> Email alerts on for <b>${esc(sym)}</b> · ${r}. <button type="button" data-a="off" ${dis}>Turn off</button></p>`
         + `<label class="chk"><input type="checkbox" data-a="forming" ${a.notify_forming ? 'checked' : ''} ${dis}> Also email me when it gets close</label>`;
     } else {
-      h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> Email me when it is time to act</button></p>`
-        + `<p class="d">You get an email when ${pos?.owns ? `${esc(sym)} gets a warning, or it is time to take some profit or add more` : pos ? `${esc(sym)} turns into a buy signal` : `${esc(sym)} turns into a buy signal or a warning`} (${r}).</p>`;
+      h += `<p><button type="button" data-a="on" ${dis}><span aria-hidden="true">🔔</span> ${ctx.plain ? 'Email me when it turns' : 'Email me when it is time to act'}</button></p>`
+        + `<p class="d">You get an email when ${ctx.plain ? `${esc(sym)} starts another step up or down` : pos?.owns ? `${esc(sym)} gets a warning, or it is time to take some profit or add more` : pos ? `${esc(sym)} turns into a buy signal` : `${esc(sym)} turns into a buy signal or a warning`} (${r}).</p>`;
     }
     const others = rows.filter(x => x.symbol === sym && x.role !== role && x.enabled).map(x => roleName(x.role));
     if (others.length) h += `<p class="d">Also on for ${esc(sym)} with: ${others.map(esc).join(', ')}.</p>`;

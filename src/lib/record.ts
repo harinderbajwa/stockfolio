@@ -1,4 +1,5 @@
 import "server-only";
+import { adviseFor } from "@/lib/advice/position.js";
 import { FUND_LIST } from "@/lib/chart-rules/group.js";
 import { readingOf, resultOf, SPANS } from "@/lib/chart-rules/record.js";
 import { getCompanyRating } from "@/lib/company-rating";
@@ -102,7 +103,7 @@ export async function runRecord(seconds = 240): Promise<RecordResult> {
         for (const d of open) if (d.symbol === symbol) { const r = resultOf(d, days, src); if (r) results.push(r); }
         if (!src || src["1d"].at(-1)?.t !== day || src["1d"].length < 2) continue;
         const rating = await getCompanyRating(symbol).catch(() => null);
-        const x = readingOf({ symbol, src, market: spyBars, fund: funds.has(symbol), reports: reports?.get(symbol) ?? null, letter: rating?.letter ?? rating?.group ?? null, place: rating?.place == null ? null : Math.round(rating.place), version: RECORD_VERSION });
+        const x = readingOf({ symbol, src, market: spyBars, fund: funds.has(symbol), reports: reports?.get(symbol) ?? null, letter: rating?.letter ?? rating?.group ?? null, place: rating?.place == null ? null : Math.round(rating.place), version: RECORD_VERSION, advise: adviseFor });
         readings.push(x.reading); signals.push(...x.signals);
       }
     });

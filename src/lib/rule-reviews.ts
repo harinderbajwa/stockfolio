@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { BY_HOLDING, HEALTH } from "@/lib/chart-rules/impact";
-import { SECTIONS } from "@/lib/chart-rules/catalog";
-import { ruleById, RULES, SOURCES } from "@/lib/chart-rules/library";
+import { SECTIONS } from "@/lib/advice/catalog";
+import { LESSONS, SOURCES } from "@/lib/advice/lessons";
+import { ruleById, RULES } from "@/lib/chart-rules/library";
 import { SETTINGS } from "@/lib/chart-rules/settings";
 import type { RoleId } from "@/lib/hold";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,7 +46,8 @@ function shown(value: number, unit: string): string {
 }
 
 function view(e: Entry): RuleView {
-  const lib = (ruleById as Record<string, LibraryRule | undefined>)[e.id];
+  const rule = (ruleById as Record<string, object | undefined>)[e.id];
+  const lib = rule && ({ ...rule, ...(LESSONS as Record<string, object>)[e.id] } as LibraryRule);
   const settings = Object.values(SETTINGS).filter((s) => s.rule === e.id);
   const counts = e.job === "points" || !!e.health;
   const technical = lib
@@ -81,7 +83,7 @@ export function ruleSections(): RuleSection[] {
   if (rest.length) {
     sections.push({
       id: "unsorted", title: "Not sorted yet", intro: "New rules that still need a place in one of the groups above.",
-      groups: [{ title: "New", rules: rest.map((r) => view({ id: r.id, does: r.summary, job: r.auto === "no" ? "off" : "info", holds: ["day", "short", "medium", "long"] })) }],
+      groups: [{ title: "New", rules: rest.map((r) => view({ id: r.id, does: (LESSONS as Record<string, { summary: string }>)[r.id].summary, job: r.auto === "no" ? "off" : "info", holds: ["day", "short", "medium", "long"] })) }],
     });
   }
   return sections;

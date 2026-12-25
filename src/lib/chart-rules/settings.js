@@ -1,6 +1,6 @@
 // The numbers the signal rules use, in one place.
 //
-// engine.js, ladder.js, position.js and decide.js read them from here, and the owner's rules
+// engine.js, ladder.js and src/lib/advice read them from here, and the owner's rules
 // page (/admin/rules) lists them from here, so what the page shows is always what the code does.
 // Changing one changes signals and alert emails for every member.
 //

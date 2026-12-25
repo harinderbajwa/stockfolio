@@ -203,7 +203,8 @@ const dirOf = t => t === 'up' ? 1 : t === 'down' ? -1 : 0;
 const word = { up: 'uptrend', down: 'downtrend', range: 'range' };
 
 /**
- * Read a role's three time frames together and decide the signal.
+ * Read a role's three time frames together and decide the signal. It gives a state and what each chart
+ * did, never what to do: `facts.js` puts it in words, and `src/lib/advice` does for the version with signals.
  * @param {{ bias: any, setup: any, trigger: any }} R readFrame results
  * @param {{ id: string }} role
  * @param {{ fmt?: (n:number)=>string }} [opts]
@@ -214,17 +215,17 @@ export function readLadder(R, role, opts = {}) {
   const B = R.bias, S = R.setup, T = R.trigger;
   if (!B?.ok || !S?.ok || !T?.ok) {
     const miss = [['bias', B], ['setup', S], ['trigger', T]].filter(([, f]) => !f?.ok).map(([k, f]) => `${k} chart: ${f?.reason || 'no data'}`);
-    return { state: 'no-data', role: role.id, side: 0, title: 'Not enough data', summary: miss.join('; ') + '.', why, plan: null, aligned: null };
+    return { state: 'no-data', role: role.id, side: 0, missing: miss.join('; ') + '.', why, plan: null, aligned: null };
   }
   const price = T.close, dir = dirOf(B.trend), sDir = dirOf(S.trend), tDir = dirOf(T.trend);
   const names = { bias: TIMEFRAMES[B.tf].label, setup: TIMEFRAMES[S.tf].label, trigger: TIMEFRAMES[T.tf].label };
 
   why.push({ ok: dir !== 0, rule: 'top-down', text: `${names.bias} (bias): ${word[B.trend]}${B.protBroken ? ', its protected level just broke' : ''}.` });
-  if (!dir) return { state: 'stand-aside', role: role.id, side: 0, title: 'Stand aside', summary: `The ${names.bias.toLowerCase()} chart is ranging, so there is no direction to trade with. Wait for it to trend.`, why, plan: null, aligned: false };
+  if (!dir) return { state: 'stand-aside', role: role.id, side: 0, why, plan: null, aligned: false };
 
   const aligned = sDir === dir;
   why.push({ ok: aligned ? true : null, rule: 'top-down', text: aligned ? `${names.setup} (setup) agrees: ${word[S.trend]}.`
-    : `${names.setup} (setup) is ${sDir ? 'against it, which inside a bigger trend is a pullback' : 'ranging'}; follow the bias and let the trigger chart say when (b38).` });
+    : `${names.setup} (setup) is ${sDir ? 'against it, which inside a bigger trend is a pullback' : 'ranging'}.` });
 
   /* point of interest on the setup chart: a zone or open gap in the bias direction (b22, b37) */
   const near = (lo, hi) => price >= lo - N.nearArea * S.atr && price <= hi + N.nearArea * S.atr;
@@ -240,7 +241,7 @@ export function readLadder(R, role, opts = {}) {
     const checks = poi.kind === 'order-block' ? ` Checklist: ${poi.swept ? 'liquidity swept' : 'no sweep'}, ${poi.force ? 'left with force' : 'no displacement'}, ${poi.fresh ? 'untouched' : 'already revisited'}.` : '';
     why.push({ ok: atPoi || touched ? (poi.valid ? true : null) : false, rule: poi.kind === 'gap' ? 'fair-value-gap' : 'order-block',
       text: `Point of interest on the ${names.setup.toLowerCase()} chart: ${poi.label} ${fmt(poi.lo)} to ${fmt(poi.hi)}, ${atPoi ? 'price is in it now' : touched ? 'price came into it recently' : 'not reached yet'}.${checks}` });
-  } else why.push({ ok: false, rule: 'pullback-needs-poi', text: `No zone or open gap on the ${names.setup.toLowerCase()} chart to buy a pullback from. Entering just because price dipped is the mistake b22 warns about.` });
+  } else why.push({ ok: false, rule: 'pullback-needs-poi', text: `No zone or open gap on the ${names.setup.toLowerCase()} chart near the price.` });
 
   /* trigger: a recent break of structure on the small chart in the bias direction */
   const lb = T.lastBreak, nT = T.n;
@@ -269,23 +270,9 @@ export function readLadder(R, role, opts = {}) {
   if (rr != null) why.push({ ok: rr >= N.minReward, rule: 'reward-to-risk', text: `Reward to risk ${rr.toFixed(1)} to 1 to the next pool at ${fmt(targets[0])}.${rr < N.minReward ? ' Below two to one.' : ''}` });
 
   const plan = inval != null ? { side: dir, entry: price, invalidation: inval, targets, rr, riskPct: risk / price } : null;
-  const side = dir > 0 ? 'Buy' : 'Downward';
-  let state, title, summary;
-  if (fired && plan && rr != null && rr >= N.minReward && (room == null || room >= N.minRoom)) {
-    state = 'signal'; title = `${side} signal`;
-    summary = `${dir > 0 ? 'Buy' : 'Turning down'} near ${fmt(price)}. Wrong on a ${names.trigger.toLowerCase()} close ${dir > 0 ? 'below' : 'above'} ${fmt(inval)}; first target ${fmt(targets[0])}.`;
-  } else if (fired && plan) {
-    state = 'poor-rr'; title = `${side} setup, poor reward`;
-    summary = rr == null ? 'The trigger fired but there is no clear target in the loaded history.' : `The trigger fired but the target or the next level is too close for the risk. Skip it or wait for a better price.`;
-  } else if (poi && (atPoi || touched)) {
-    state = 'wait-trigger'; title = `${side} setup forming`;
-    summary = `Price is at a ${names.setup.toLowerCase()} point of interest. Wait for a ${names.trigger.toLowerCase()} break of structure ${dir > 0 ? 'up' : 'down'} before acting.`;
-  } else {
-    state = 'wait-pullback'; title = `Wait for a pullback`;
-    summary = poi ? `The ${names.bias.toLowerCase()} trend is ${word[B.trend]}. Wait for price to come back to ${fmt(poi.lo)} to ${fmt(poi.hi)}; do not chase.`
-      : `The ${names.bias.toLowerCase()} trend is ${word[B.trend]}, but there is no zone to trade from yet. Do not chase.`;
-  }
-  return { state, role: role.id, side: dir, title, summary, why, plan, aligned, poi };
+  const state = fired && plan ? rr != null && rr >= N.minReward && (room == null || room >= N.minRoom) ? 'signal' : 'poor-rr'
+    : poi && (atPoi || touched) ? 'wait-trigger' : 'wait-pullback';
+  return { state, role: role.id, side: dir, why, plan, aligned, poi };
 }
 
 /* ---------- suggesting a role for a stock ---------- */
@@ -320,8 +307,8 @@ export function suggestRole(frames, daily) {
 /* ---------- market regime ---------- */
 
 /**
- * Market regime banner: Nasdaq (QQQ) against its 21-day EMA, where two closes above give the
- * timing model's buy signal (b06), and the S&P 500 (SPY) against its 200-day average (v12).
+ * Market regime banner: Nasdaq (QQQ) against its 21-day EMA, where two closes above switch
+ * the timing model on (b06), and the S&P 500 (SPY) against its 200-day average (v12).
  */
 export function marketRegime(qqq, spy) {
   const out = {};

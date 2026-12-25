@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { emailConfigured } from "@/lib/alerts/email";
 import { getCurrentUser } from "@/lib/auth";
 import { PARTS_TEST } from "@/lib/chart-rules/parts.js";
-import { explainSignal } from "@/lib/chart-rules/plain.js";
+import { explainSignal } from "@/lib/advice/words.js";
 import { RISK_TEST } from "@/lib/chart-rules/risk.js";
 import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
@@ -48,7 +48,7 @@ const PLANS = [
 ];
 
 // What our own tests showed (Dec 2026). Buy signals, warnings and waiting: 2012 to 2026. Shapes: 1995 to 2026.
-// Update these when a signal rule changes and is measured again. The app's own notes are in plain.js.
+// Update these when a signal rule changes and is measured again. The app's own notes are in src/lib/advice/words.js.
 // A test with a picture is shown large; the others follow in a list.
 type Test = { q: string; a: "Yes" | "A little" | "Usually not" | "No"; text: string; pic?: StaticImageData; alt?: string };
 const TESTS: Test[] = [

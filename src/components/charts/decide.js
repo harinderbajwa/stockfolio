@@ -1,9 +1,10 @@
 // "Help me decide" under the trade signal, for a stock someone owns that is falling. Four
 // questions with the answers filled in, then one plain line. The thinking is in
-// src/lib/chart-rules/decide.js; headlines and earnings dates come from /api/news. The price
+// src/lib/chart-rules/decide.js and src/lib/advice/decide.js; headlines and earnings dates come from /api/news. The price
 // they pick lives in public.price_alerts, limited to its owner by RLS, and the alert job emails once.
 import { createClient } from '@/lib/supabase/client';
-import { conclusion, dropAnswer, earningsAnswer } from '@/lib/chart-rules/decide';
+import { conclusion } from '@/lib/advice/decide';
+import { dropAnswer, earningsAnswer } from '@/lib/chart-rules/decide';
 import { GROUP_TEST } from '@/lib/chart-rules/group';
 import { gainWords } from '@/lib/chart-rules/position';
 

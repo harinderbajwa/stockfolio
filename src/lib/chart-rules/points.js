@@ -41,7 +41,7 @@ const gap = (id, label, tile, head, text, test = 'There is nothing to test yet.'
  */
 export function readPoints(x) {
   const { L, info, drop, ride, rating, sym } = x, fund = x.fundItself;
-  const lines = Object.fromEntries(readMeans({ ...x, A: null, pos: null, weight: null, heavy: false, plain: true }).lines.map(l => [l.id, l]));
+  const lines = Object.fromEntries(readMeans({ ...x, pos: null, weight: null, heavy: false }).lines.map(l => [l.id, l]));
   const from = (id, label, tile, state) => { const { head, text, used, rule, test } = lines[id]; return { id, label, tile, state, head, text, used, rule, test }; };
   const wait = (id, label) => gap(id, label, 'Checking…', 'We are looking this up', 'It takes a few seconds.', '');
   const S = L.side, none = L.state === 'no-data';

@@ -8,7 +8,6 @@ import { priceChances } from './chance.js';
 import { compareDrop } from './decide.js';
 import { MONTH, readRange, WEEK } from './events.js';
 import { barsFor, readFrame, readHealth, readLadder, roleById, ROLES } from './ladder.js';
-import { adviseFor } from './position.js';
 import { earningsMove, readRisk, spread, YEAR, Z80 } from './risk.js';
 
 /** Trading days ahead at which we look back. 1, 15, 126 and 252 are the holding times of AHEAD in chance.js. */
@@ -31,10 +30,11 @@ const dayOf = t => typeof t === 'number' ? new Date(t * 1000).toISOString().slic
 /**
  * Everything we say about one stock after one close.
  * @param {{ symbol: string, src: Record<string, any[]>, market: { t: string, c: number }[], fund: boolean,
- *   reports: { past: string[], next: string | null } | null, letter?: string | null, place?: number | null, version: number }} x
+ *   reports: { past: string[], next: string | null } | null, letter?: string | null, place?: number | null, version: number, advise: Function }} x
+ *   advise: adviseFor in src/lib/advice/position.js, handed in so that this file, like all shared research, does not depend on advice
  *   src: closed candles by source interval, all up to the same close. reports: null when they could not be loaded
  */
-export function readingOf({ symbol, src, market, fund, reports, letter = null, place = null, version }) {
+export function readingOf({ symbol, src, market, fund, reports, letter = null, place = null, version, advise }) {
   const daily = src['1d'], last = daily[daily.length - 1], price = last.c, made_on = last.t, risk = readRisk(daily, price);
   const known = fund ? null : reports?.past.length ? reports : undefined; // undefined: we can't tell
   const range = n => known === undefined ? null : readRange(daily, price, n, known);
@@ -49,7 +49,7 @@ export function readingOf({ symbol, src, market, fund, reports, letter = null, p
     const R = Object.fromEntries(['bias', 'setup', 'trigger'].map(x => [x, readFrame(barsFor(role[x], src), role[x])]));
     const L = readLadder(R, role), H = readHealth(role, src, { market, marketName: 'SPY' }), fmt = v => v.toFixed(2);
     // with a gain far above one usual move, and with a loss: the only two cases in which an owner's advice differs
-    const say = pos => adviseFor(L, R, pos, fmt), out = say({ owns: false }), ahead = say({ owns: true, paid: price / 2 }), behind = say({ owns: true, paid: price * 1.25 });
+    const say = pos => advise(L, R, pos, fmt), out = say({ owns: false }), ahead = say({ owns: true, paid: price / 2 }), behind = say({ owns: true, paid: price * 1.25 });
     const plan = L.plan, own = ahead.exit != null, odds = (aim, stop, side, owner) => priceChances({ price, aim, stop, side, daily, role: role.id, owner });
     const p = plan && odds(plan.targets[0], plan.invalidation, L.side, false), q = own ? odds(ahead.aim, ahead.exit, 1, true) : null, part = v => v == null ? null : round(v / price);
     return {

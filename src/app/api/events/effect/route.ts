@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { around, shift, signalAt, until, withDay } from "@/lib/chart-rules/effects";
+import { signalAt } from "@/lib/advice/effects";
+import { around, shift, until, withDay } from "@/lib/chart-rules/effects";
 import { factsAt } from "@/lib/chart-rules/facts";
 import { getFeatures } from "@/lib/features";
 import { roleById } from "@/lib/chart-rules/ladder";
@@ -23,7 +24,7 @@ const MAX = 8;
 const money = (v: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v);
 
-type Advice = { key: string; title: string; tone: string } | null;
+type Advice = { key: string; title: string; tone: string; rising?: boolean } | null;
 const sig = (a: Advice): Sig | null => (a && a.key !== "none" ? { title: a.title, tone: a.tone as Tone } : null);
 
 async function effect(s: string, day: string, role: RoleId, pos: unknown, facts: boolean): Promise<Effect> {

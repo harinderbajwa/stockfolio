@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { JOBS } from "@/lib/chart-rules/catalog";
+import { JOBS } from "@/lib/advice/catalog";
 import type { RoleId } from "@/lib/hold";
 import type { Review, RuleSection, RuleView } from "@/lib/rule-reviews";
 import { saveReview } from "./actions";

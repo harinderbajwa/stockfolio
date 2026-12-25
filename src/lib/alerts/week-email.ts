@@ -1,4 +1,4 @@
-import { explainSignal } from "@/lib/chart-rules/plain";
+import { explainSignal } from "@/lib/advice/words";
 import { esc } from "./email";
 import type { Week } from "./week";
 
