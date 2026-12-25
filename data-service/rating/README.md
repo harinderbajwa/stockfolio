@@ -89,3 +89,21 @@ Tested on the same past ratings, 2013-2018 and 2019-2024. The first try, with on
 Too few of them failed to say anything about safety, and share prices were not tested.
 
 **Other weights.** Doubling strength and quality spots distress a little better (0.66 and 0.72 against 0.65 and 0.70, where 0.5 is no information) and keeps letters more stable, but follows later return less well (0.47 and 0.48 against 0.50 and 0.50). Equal weights follow later return best.
+
+## How often sales keep growing
+
+```sh
+python3 -m rating.odds --store store --past store/past/past.pkl    # half a minute; writes ../data/growth-odds.json
+```
+
+It needs `companyfacts.zip` in the store and `past.pkl`, which `rating.outcomes` makes. Each case is an ordinary company on June 30 of 2012 to 2025 with a public float of at least $300 million, including those that later failed or were bought: 25,082 cases of 3,452 companies. Cases are grouped by the growth of the last year and by yearly sales. A year's growth is read from that year's annual report, which prints the year before beside it. Companies that stopped reporting before the time was up are left out of the count, and the page says how many.
+
+The test makes the counts from what was known by June 2019 and compares them with what followed from later starts, for growth of 0, 5, 10, 15, 20 and 30% a year:
+
+| Years | Error with groups | Without groups | Largest gap between said and happened |
+| --- | --- | --- | --- |
+| 1 | 0.178 | 0.195 | 6 points |
+| 2 | 0.178 | 0.184 | 8 points |
+| 3 | 0.175 | 0.175 | 10 points |
+
+Over three years the groups help for growth of 15% or more a year and not below it. Over five years the counts were off by up to 19 points, because sales everywhere grew faster after 2020, so the website doesn't show five years. Other groupings were not tried.

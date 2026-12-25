@@ -4,8 +4,10 @@ import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { ANSWERS, clean, DECISIONS, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type Sure, type WatchKind } from "@/lib/plans";
+import type { CompanyFigures } from "@/lib/company-rating";
 import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
+import { GrowthOdds } from "./odds";
 import { Picture } from "./picture";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import "./stock-plan.css";
@@ -133,6 +135,7 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
       <div className="pl-words">
         <label><span className="pl-row"><b>I want to own it because</b><small>{last ? `${day(last.at)}${last.price ? `, at ${usd(last.price)}` : ""}` : ""}</small></span>
           <textarea rows={2} maxLength={2000} value={item?.why ?? ""} placeholder="Write it in your own words" onChange={(e) => store.edit(sym, { why: e.target.value })} onFocus={() => void store.openLog(sym)} onBlur={keep} /></label>
+        <GrowthOdds why={item?.why ?? ""} figures={(x.info as { figures?: CompanyFigures | null } | undefined)?.figures} />
         <label><b>When something happens, I will</b>
           <textarea rows={2} maxLength={2000} value={item?.then_do ?? ""} placeholder="Decide now, while you are calm" onChange={(e) => store.edit(sym, { then_do: e.target.value })} /></label>
       </div>

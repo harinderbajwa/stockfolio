@@ -23,7 +23,7 @@ type RatingFile = {
 };
 /** The same order as FIGURES in data-service/rating/app.py. Sales and profit are of the last four quarters together. */
 const FIGURES = ["shares", "sales", "salesBefore", "profit", "cash", "debt", "quarter", "quarterBefore", "bought"] as const;
-export type CompanyFigures = Record<(typeof FIGURES)[number], number | null> & { /** a bank, insurer or lender, where cash and debt are its trade and say little by themselves */ lender: boolean; /** last day the figures cover */ end: string; filed: string; /** the day the shares were counted for */ asOf: string; /** set when the debt is from the report before: the last day that one covers */ debtEnd?: string };
+export type CompanyFigures = Record<(typeof FIGURES)[number], number | null> & { /** an ordinary company: not a bank, insurer, property trust or drug developer without profits */ usual: boolean; /** a bank, insurer or lender, where cash and debt are its trade and say little by themselves */ lender: boolean; /** last day the figures cover */ end: string; filed: string; /** the day the shares were counted for */ asOf: string; /** set when the debt is from the report before: the last day that one covers */ debtEnd?: string };
 export type RatioRow = { name: string; place: number | null; value: number | null; group: string | null; companies: number | null; why: string | null };
 export type CompanyRating = Omit<Stored, "factors" | "ratios" | "figures" | "main"> & {
   cik: string; asOf: string; model: string;
@@ -65,5 +65,5 @@ export async function getCompanyFigures(symbol: string): Promise<{ cik: string; 
   const { figures, main, end, filed, kind } = f.companies[cik];
   if (!figures) return { cik, figures: null };
   const named = Object.fromEntries(FIGURES.map((n, i) => [n, figures[i] ?? null])) as Record<(typeof FIGURES)[number], number | null>;
-  return { cik, figures: { ...named, shares: main === symbol ? named.shares : null, lender: ["bank", "insurer", "otherfin"].includes(kind), end, filed, asOf: f.as_of } };
+  return { cik, figures: { ...named, shares: main === symbol ? named.shares : null, usual: kind === "standard", lender: ["bank", "insurer", "otherfin"].includes(kind), end, filed, asOf: f.as_of } };
 }

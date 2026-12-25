@@ -87,6 +87,17 @@
 .pl-words label { display: flex; flex-direction: column; gap: 2px; }
 .pl-words textarea { box-sizing: border-box; width: 100%; min-height: 58px; max-height: 190px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: inherit; font: 17px/1.4 var(--sans); resize: none; field-sizing: content; }
 .pl-plan :is(textarea, input)::placeholder { color: var(--soft); opacity: 1; }
+.sf-charts .pl-plan button.pl-oddsopen { align-self: flex-start; margin-top: -8px; }
+.pl-odds { display: flex; flex-direction: column; gap: 6px; margin-top: -4px; font-size: 15px; }
+.pl-odds :is(input, select) { min-height: 32px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; }
+.pl-odds input { width: 40px; text-align: right; }
+.pl-odds select option { color: var(--ink); background: var(--bg); }
+.pl-dots { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 4px 3px; max-width: 340px; }
+.pl-dots i { aspect-ratio: 1; border: 1px solid var(--soft); border-radius: 50%; }
+.pl-dots .on { border-color: currentColor; background: currentColor; }
+.pl-odds details { font-size: 14px; color: var(--soft); }
+.pl-odds summary { min-height: 28px; cursor: pointer; }
+.pl-odds details p + p { margin-top: 6px; }
 .pl-plan .pl-watch { gap: 0; }
 .pl-item { display: flex; align-items: center; gap: 6px; min-height: 40px; border-bottom: 1px solid var(--edge); }
 .pl-item > span { flex: none; }

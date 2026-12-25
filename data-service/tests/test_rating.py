@@ -3,6 +3,7 @@ import unittest
 from rating.app import pack, plain_figures
 from rating.groups import grouped, groups, insurer_scores
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
+from rating.odds import group, share, yearly
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
 from rating.past import large_enough
 from rating.scoring import Company, factor_scores, industry, letters, places, rank, rate, score, status
@@ -20,6 +21,18 @@ def company(id, kind="standard", sic=3674, assets=None, value=None, **changed):
 class Rating(unittest.TestCase):
     def test_places_share_ties(self):
         self.assertEqual(places({"a": 1, "b": 2, "c": 2, "d": 4}), {"a": 25, "b": 62.5, "c": 62.5, "d": 100})
+
+    def test_yearly_growth_is_read_from_one_report(self):
+        def fact(year, value, filed):
+            return {"form": "10-K", "accn": filed, "filed": filed, "start": f"{year}-01-01", "end": f"{year}-12-31", "val": value}
+        rows = [fact(2019, 100e6, "2020-02-01"), fact(2018, 80e6, "2020-02-01"), fact(2020, 90e6, "2021-02-01"), fact(2019, 60e6, "2021-02-01"), fact(2020, 95e6, "2022-02-01")]
+        found = yearly({"facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}})
+        self.assertEqual([(filed, now, round(growth, 4)) for filed, _, now, growth in found], [("2020-02-01", 100e6, 0.25), ("2021-02-01", 90e6, 0.5)])  # 2019 was restated without a business that was sold
+
+    def test_odds_groups(self):
+        self.assertEqual(group({"growth": -0.1, "sales": 5e8}), (0, 0))
+        self.assertEqual(group({"growth": 0.2, "sales": 1e9}), (4, 1))
+        self.assertEqual(share([0, 0.1, 0.2, 0.3], 0.2), 0.5)
 
     def test_industry(self):
         self.assertEqual(industry(3674, 49), "Chips")
