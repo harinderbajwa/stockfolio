@@ -8,8 +8,9 @@ export type Mail = {
   subject: string;
   html: string;
   text: string;
-  unsubscribeUrl: string;
-  oneClickUrl: string;
+  /** Both for emails that someone can stop. */
+  unsubscribeUrl?: string;
+  oneClickUrl?: string;
 };
 
 export function emailConfigured(): boolean {
@@ -27,10 +28,7 @@ export async function sendMail(m: Mail): Promise<void> {
       subject: m.subject,
       html: m.html,
       text: m.text,
-      headers: {
-        "List-Unsubscribe": `<${m.oneClickUrl}>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      },
+      headers: m.oneClickUrl ? { "List-Unsubscribe": `<${m.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
     }),
     signal: AbortSignal.timeout(15_000),
   });

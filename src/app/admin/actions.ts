@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { sendTest } from "@/lib/alerts/check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { FEATURE_KEYS } from "@/lib/features";
@@ -95,6 +96,17 @@ export async function updateScorecard(): Promise<AdminState> {
     return { message: `${note}${scored ? ` Checked ${scored} earlier ranges.` : ""}` };
   } catch (e) {
     return { error: `Could not update the scorecard: ${e instanceof Error ? e.message : "try again later."}` };
+  }
+}
+
+/** Sends the owner a test email, and shows what the mail service says when it does not go out. */
+export async function testEmail(): Promise<AdminState> {
+  const me = await requireAdmin();
+  try {
+    await sendTest(me.email);
+    return { message: `Sent to ${me.email}. If it is not there in a few minutes, look in your spam folder.` };
+  } catch (e) {
+    return { error: `Not sent. ${e instanceof Error ? e.message : "Try again later."}` };
   }
 }
 

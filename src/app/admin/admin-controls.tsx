@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { inviteUser, updateRecord, updateScorecard } from "./actions";
+import { inviteUser, testEmail, updateRecord, updateScorecard } from "./actions";
 
 /** Submit button that can ask for confirmation first and shows when it's working. */
 export function ActionButton({ children, confirm, className }: { children: React.ReactNode; confirm?: string; className?: string }) {
@@ -39,6 +39,17 @@ export function ScorecardForm() {
   return (
     <form action={action} className="form">
       <div><button type="submit" disabled={pending}>{pending ? "Working…" : "Update the scorecard now"}</button></div>
+      {state?.error && <p className="notice error" role="alert">{state.error}</p>}
+      {state?.message && <p className="notice ok" role="status">{state.message}</p>}
+    </form>
+  );
+}
+
+export function TestEmailForm() {
+  const [state, action, pending] = useActionState(testEmail, undefined);
+  return (
+    <form action={action} className="form">
+      <div><button type="submit" disabled={pending}>{pending ? "Sending…" : "Send me a test email"}</button></div>
       {state?.error && <p className="notice error" role="alert">{state.error}</p>}
       {state?.message && <p className="notice ok" role="status">{state.message}</p>}
     </form>

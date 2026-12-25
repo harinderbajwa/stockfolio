@@ -147,6 +147,8 @@ Without step 4, `vercel.json` still runs the job once a day after the close (16:
 
 **The weekly email.** Members can ask for one email every Saturday about the stocks they own: what needs a look, what changed since a week ago, and what is coming up in the next 7 days. It is off until they turn it on, on `/account` or `/portfolio`. Run `supabase/migrations/20261223100000_weekly_emails.sql` to switch it on. It needs the same sender and secret as above, but not step 4: `vercel.json` runs `/api/cron/weekly` on Saturday morning, and on Sunday for anyone not reached on Saturday. The content is worked out in `src/lib/alerts/week.ts` from the same rules as Portfolio and Events, and worded in `src/lib/alerts/week-email.ts`. `/api/portfolio/week` shows a signed-in member this week's email without sending it. One run handles as many members as fit in about 35 seconds; with many hundreds of members, call the job more often on weekends (nobody gets the same week twice).
 
+**No emails?** `/admin#emails` lists what is still missing and sends you a test email, with the mail service's own answer when it is refused.
+
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.
 
 ### 5. Connect Robinhood and Schwab (optional)

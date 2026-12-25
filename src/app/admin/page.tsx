@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { agreements, TERMS_VERSION } from "@/lib/terms";
+import { checkEmails } from "@/lib/alerts/check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFeatureRows, getFeatures } from "@/lib/features";
 import { deleteUser, setFeature, setLayout, setSuspended } from "./actions";
-import { ActionButton, InviteForm, ScorecardForm } from "./admin-controls";
+import { ActionButton, InviteForm, ScorecardForm, TestEmailForm } from "./admin-controls";
 import styles from "./admin.module.css";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -70,7 +71,7 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
 
 export default async function AdminPage() {
   const me = await requireAdmin();
-  const [{ rows, joinedThisWeek }, switches, { new_layout, member_plans }] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures()]);
+  const [{ rows, joinedThisWeek }, switches, { new_layout, member_plans }, emails] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures(), checkEmails(me.id)]);
   const features = switches.filter((f) => f.key !== "new_layout" && f.key !== "member_plans"); // they have their own parts, above the others
   const stats = [
     [rows.length, "Members"],
@@ -147,6 +148,18 @@ export default async function AdminPage() {
           </tbody>
         </table>
       </div>
+
+      <h2 className={styles.section} data-part="Emails" id="emails">Emails</h2>
+      <p className="muted">What has to be in place before an alert or reminder reaches you.</p>
+      <ul className={styles.steps}>
+        {emails.map((s) => (
+          <li key={s.name}>
+            <span className={s.ok ? "pos" : s.ok === false ? "neg" : "muted"}><span aria-hidden="true">{s.ok ? "✓" : s.ok === false ? "✕" : "–"}</span><span className="sr-only">{s.ok ? "Fine: " : s.ok === false ? "Needs you: " : "Note: "}</span></span>
+            <b>{s.name}</b><span>{s.text}</span>
+          </li>
+        ))}
+      </ul>
+      <TestEmailForm />
 
       <h2 className={styles.section} data-part="Scorecard">Scorecard</h2>
       <p className="muted">
