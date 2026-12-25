@@ -158,6 +158,8 @@ def read_company(store, cik, as_of, market=None):
     found = ratios(inputs, sort)
     for name in readers:  # the newest year is kept also when no ratio of this kind of company needs it
         inputs.figure(name)
+    if sort == "insurer":  # for the growth of its equity, see rating/groups.py
+        inputs.figure("equity", 1)
     for name in LONG_HISTORY:  # to compare today's margin with the company's own past
         for years in range(LONG_YEARS):
             inputs.figure(name, years)

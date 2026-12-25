@@ -1,6 +1,7 @@
 import unittest
 
 from rating.app import pack, plain_figures
+from rating.groups import grouped, groups, insurer_scores
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
 from rating.past import large_enough
@@ -78,6 +79,32 @@ class Rating(unittest.TestCase):
         self.assertEqual(set(registry()["ratios"]), used)
 
 
+class Groups(unittest.TestCase):
+    def test_two_years_together(self):
+        now = {i: i for i in range(1, 11)}
+        self.assertEqual("".join(grouped(now, now)[i][0] for i in now), "bbbmmmmttt")
+        self.assertNotIn(1, grouped(now, {i: i for i in range(2, 11)}))
+        self.assertEqual(grouped(now, {**now, 10: -20})[10], "bottom")
+
+    def test_insurers(self):
+        good, poor = (20, 100, 500, 80), (-5, 50, 500, 60)
+        found = insurer_scores({1: good, 2: poor, 3: (None, 90, None, None)})
+        self.assertEqual(found, {1: 100, 2: 50})  # the third has one of the four figures
+
+    def test_each_kind_by_itself(self):
+        banks = [company(i, kind="bank") for i in range(1, 41)]
+        for c in banks:
+            c.more["figures"] = {}
+        insurers = [company(100 + i, kind="insurer", assets=1000) for i in range(10)]
+        for i, c in enumerate(insurers):
+            c.more["figures"] = {("net_income", 0): i, ("equity", 0): 100 + i, ("equity", 1): 100}
+        found = groups(banks + insurers, banks + insurers)
+        self.assertEqual(sum(g == "top" for id, (g, _) in found.items() if id >= 100), 3)
+        self.assertEqual(found[109][0], "top")
+        self.assertNotIn("Valuation", found[1][1])
+        self.assertEqual(len(found), 50)
+
+
 class PastRatings(unittest.TestCase):
     def test_distress_counts_only_what_came_within_two_years(self):
         day = "2015-06-30"
@@ -124,6 +151,8 @@ class WebsiteFile(unittest.TestCase):
         self.assertEqual([c.get("letter") for c in found["companies"].values()], ["B", None, None])
         self.assertEqual(found["symbols"], {"AB": "1", "AB-A": "1", "CD": "2", "EF": "3"})
         self.assertEqual(found["companies"]["1"]["warnings"], ["LETTER_FRAGILE"])
+        with_group = pack([self.row("2", "CD", kind="bank")], [], {}, None, {"2": {"group": "top", "parts": {"Growth": 80}}})["companies"]["2"]
+        self.assertEqual((with_group["group"], "letter" in with_group), ("top", False))
 
     def test_plain_figures(self):
         row = lambda figure, years, value, status="read": {"cik": "1", "figure": figure, "years_ago": years, "value": value, "status": status}

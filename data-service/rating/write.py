@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from . import diagnostics as d
+from .groups import groups
 from .load import load
 from .model import FACTORS, LETTERS, LIMITED, NO_DEBT, PARTIAL, RATIOS, VERSION, WITH_LETTER, registry
 from .scoring import VALID, letters, rate
@@ -53,7 +54,8 @@ def write(source, folder, as_of, before=None):
     folder.mkdir(parents=True, exist_ok=True)
     rated = rate(load(source))
     cheap, ways = d.valuations(rated.companies), d.scenarios(rated)
-    old = rate(load(before)) if before else None
+    earlier = load(before) if before else None
+    old = rate(earlier) if before else None
     companies, rankings, factors, internal, sensitivity = [], [], [], [], []
     for c in rated.companies:
         row, state = c.more["row"], rated.status[c.id]
@@ -93,6 +95,9 @@ def write(source, folder, as_of, before=None):
             sensitivity += [{"cik": c.id, "ticker": c.ticker, "method": name, "score": _round(w[c.id][0], 2), "place": _round(w[c.id][2]), "letter": w[c.id][1], "model_version": VERSION} for name, w in ways.items() if c.id in w]
     for name, rows in (("company_ratings.csv", companies), ("factor_scores.csv", factors), ("metric_rankings.csv.gz", rankings), ("sensitivity_scenarios.csv.gz", sensitivity), ("internal_scores.csv", internal)):
         _write(folder, name, rows)
+    if before:  # banks, insurers and trusts get a group instead of a letter, from two years together
+        found = groups(rated.companies, earlier)
+        (folder / "groups.json").write_text(json.dumps({id: {"group": g, "parts": {n: None if p is None else round(p) for n, p in parts.items()}} for id, (g, parts) in found.items()}))
     (folder / "model_registry.json").write_text(json.dumps(registry(), indent=1))
     counts = {}
     for state in rated.status.values():

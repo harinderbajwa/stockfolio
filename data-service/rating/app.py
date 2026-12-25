@@ -1,4 +1,5 @@
 """Writes the small file that the website reads. Only normal companies carry a letter there: the tests of banks and REITs did not all pass.
+Banks, insurers and REITs carry one of three groups instead, see groups.py.
 
     python3 -m rating.app --ratings ratings --datasets datasets --store store --out ../data/company-rating/ratings.json
 
@@ -59,8 +60,8 @@ def plain_figures(figures, quarters):
     return found
 
 
-def pack(ratings, rankings, tickers, figures=None):
-    """`tickers` lists every ticker of a company, by its SEC number, and `figures` its plain figures."""
+def pack(ratings, rankings, tickers, figures=None, standing=None):
+    """`tickers` lists every ticker of a company, by its SEC number, `figures` its plain figures and `standing` what groups.py found."""
     groups, companies, symbols = {}, {}, {}
     ratios = {}
     for r in rankings:
@@ -77,6 +78,7 @@ def pack(ratings, rankings, tickers, figures=None):
         if figures and r["cik"] in figures:
             found |= {"main": r["ticker"], "figures": figures[r["cik"]]}
         if r["kind"] != SHOWN:
+            found |= (standing or {}).get(r["cik"], {})
             continue
         if not r["letter"]:
             found["missing"] = r["missing_factors"].split()
@@ -103,7 +105,9 @@ def website_file(ratings, datasets, store, out):
     head = {"as_of": rows[0]["rating_as_of"], "model": rows[0]["model_version"]}
     out.parent.mkdir(parents=True, exist_ok=True)
     figures = plain_figures(_rows(datasets / "figures.csv.gz"), _rows(datasets / "quarters.csv.gz"))
-    found = pack(rows, _rows(ratings / "metric_rankings.csv.gz"), tickers, figures)
+    saved = ratings / "groups.json"
+    standing = json.loads(saved.read_text()) if saved.exists() else None
+    found = pack(rows, _rows(ratings / "metric_rankings.csv.gz"), tickers, figures, standing)
     out.write_text(json.dumps({**head, **found}, separators=(",", ":")))
     return sum("letter" in c for c in found["companies"].values())
 

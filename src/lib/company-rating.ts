@@ -11,6 +11,7 @@ type Stored = {
   kind: string; filed: string; end: string;
   missing?: string[];
   letter?: string; place?: number; score?: number; coverage?: number; industry?: string;
+  /** banks, insurers and property trusts, instead of a letter: where it stands among its own kind, and the places of its parts */ group?: "top" | "middle" | "bottom"; parts?: Record<string, number | null>;
   factors?: (number | null)[]; ratios?: StoredRatio[]; warnings?: string[]; other_methods?: string[];
   /** plain figures in dollars, in the order of FIGURES; left out when we could read none */ figures?: (number | null)[];
   /** the ticker its number of shares belongs to */ main?: string;
@@ -22,7 +23,7 @@ type RatingFile = {
 };
 /** The same order as FIGURES in data-service/rating/app.py. Sales and profit are of the last four quarters together. */
 const FIGURES = ["shares", "sales", "salesBefore", "profit", "cash", "debt", "quarter", "quarterBefore", "bought"] as const;
-export type CompanyFigures = Record<(typeof FIGURES)[number], number | null> & { /** a bank, insurer or lender, where cash and debt are its trade and say little by themselves */ lender: boolean; /** last day the figures cover */ end: string; filed: string; /** the day the shares were counted for */ asOf: string };
+export type CompanyFigures = Record<(typeof FIGURES)[number], number | null> & { /** a bank, insurer or lender, where cash and debt are its trade and say little by themselves */ lender: boolean; /** last day the figures cover */ end: string; filed: string; /** the day the shares were counted for */ asOf: string; /** set when the debt is from the report before: the last day that one covers */ debtEnd?: string };
 export type RatioRow = { name: string; place: number | null; value: number | null; group: string | null; companies: number | null; why: string | null };
 export type CompanyRating = Omit<Stored, "factors" | "ratios" | "figures" | "main"> & {
   cik: string; asOf: string; model: string;
