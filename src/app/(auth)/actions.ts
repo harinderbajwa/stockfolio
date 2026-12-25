@@ -43,7 +43,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
 
   // For an email that already has an account, Supabase answers with a made-up user without identities.
   // If saving fails, the first page with a signal asks again.
-  if (data.user?.identities?.length) await saveAgreement(data.user.id).catch(() => false);
+  if (data.user?.identities?.length) await saveAgreement(data.user.id, "sign-up").catch(() => false);
 
   // With email confirmation turned off in Supabase, the user is signed in straight away.
   if (data.session) redirect("/charts");
@@ -57,7 +57,7 @@ export async function agree(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
-  if (!(await saveAgreement(auth.user.id).catch(() => false))) return { error: "Could not save that. Try again." };
+  if (!(await saveAgreement(auth.user.id, "member").catch(() => false))) return { error: "Could not save that. Try again." };
   refresh();
 }
 

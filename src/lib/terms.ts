@@ -9,8 +9,12 @@ export const TERMS =
 
 export const TERMS_SHORT = "General information, not advice for you personally. Signals and ranges are often wrong, and you can lose money.";
 
+/** Where someone ticked the box: on the sign-up form, or on the page for members who had not agreed yet. */
+export type Place = "sign-up" | "member";
+export const PLACES: Record<Place, string> = { "sign-up": "Sign-up form", member: "Asked after signing in" };
+
 /** One time that someone agreed. */
-export type Agreed = { version: string; at: string };
+export type Agreed = { version: string; at: string; place?: Place };
 
 /** Every time this person agreed, oldest first, from what is saved with their account. */
 export const agreements = (saved: unknown): Agreed[] =>

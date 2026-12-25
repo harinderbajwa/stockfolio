@@ -45,7 +45,7 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 
 ## "Not advice" wording
 
-The full text, the short line and their version are in `src/lib/terms.ts`. People tick a box under the full text to create an account. Members who never saw it (they joined earlier or were invited) get the same text once, in place of the first page with signals they open. The version and time they agreed are kept in the account's `app_metadata.terms` in Supabase, which only the secret key can write, so there is no migration. Raise `TERMS_VERSION` when the text changes: everyone is then asked again. A new page with signals or price ranges needs `<NotAdvice />`, and, if it is for members, the `user.agreed` check that `/charts` has.
+The full text, the short line and their version are in `src/lib/terms.ts`. People tick a box under the full text to create an account. Members who never saw it (they joined earlier or were invited) get the same text once, in place of the first page with signals they open. The version, time and place are kept in the account's `app_metadata.terms` in Supabase, which only the secret key can write; this decides who is asked. A lasting record with the exact text goes to `public.agreements`: run `supabase/migrations/20261225100000_agreements.sql` to switch it on (it also picks up everyone who agreed before). The site can only add to that table, and a record stays when its account is deleted. The owner sees it, and downloads it, at `/admin/agreements`. Raise `TERMS_VERSION` when the text changes: everyone is then asked again. A new page with signals or price ranges needs `<NotAdvice />`, and, if it is for members, the `user.agreed` check that `/charts` has.
 
 ## Two layouts
 
