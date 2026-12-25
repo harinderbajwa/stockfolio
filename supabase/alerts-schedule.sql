@@ -7,8 +7,9 @@
 --
 -- NOT a migration: it holds your site address and secret. Before running it in
 -- Supabase > SQL Editor, replace the two values below:
---   https://YOUR-SITE        your site address, the same as NEXT_PUBLIC_SITE_URL
+--   the address after url :=  your site address, the same as NEXT_PUBLIC_SITE_URL
 --   YOUR-CRON-SECRET         the same value as CRON_SECRET in Vercel
+-- Fill in the secret only in the SQL Editor. Never save it in this file: the repository is public.
 -- Run it again any time to change them. To stop: select cron.unschedule('stockfolio-alerts');
 
 create extension if not exists pg_cron;
@@ -47,4 +48,15 @@ set search_path = ''
 as $$ select exists (select 1 from cron.job where jobname = 'stockfolio-alerts' and active and schedule like '* %') $$;
 revoke all on function public.alerts_every_minute() from public, anon;
 grant execute on function public.alerts_every_minute() to authenticated;
+
+-- Shows the owner, on the Admin page, what the site answered to the last call. Only the site's secret key can ask.
+create or replace function public.alerts_last_answer()
+returns table (status integer, at timestamptz, error text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select status_code, created, error_msg from net._http_response order by id desc limit 1 $$;
+revoke all on function public.alerts_last_answer() from public, anon, authenticated;
+grant execute on function public.alerts_last_answer() to service_role;
 notify pgrst, 'reload schema';
