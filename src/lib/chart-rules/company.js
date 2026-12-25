@@ -89,10 +89,29 @@ export function companyWarnings(r) {
   return found;
 }
 
+/**
+ * Banks, insurers and property trusts, 2013 to 2024, failed ones included: how much more the top group earned than the bottom one, in
+ * cents a year for each $100 it owns, one and three years later. Lowest and highest of the two halves. Rules: data-service/rating/groups.py.
+ */
+export const GROUPS_TEST = { from: 2013, to: 2024, more: { bank: [20, 32], reit: [203, 348], insurer: [295, 457] } };
+const KINDS = { bank: ['a bank', 'banks'], reit: ['a real estate trust', 'real estate trusts'], insurer: ['an insurer', 'insurers'] };
+/** The parts of an insurer; the others use FACTORS. */
+const PARTS = {
+  'return on equity': 'Profit on the owners’ money', 'return on assets': 'Profit on all it owns', 'equity / assets': 'Its cushion against losses', 'growth of equity': 'Growth of the owners’ money',
+};
+const partWord = p => p == null ? 'not enough figures' : p >= 65 ? 'better than most' : p > 35 ? 'about average' : 'worse than most';
+/** [name, place, word] of each part of a bank, insurer or trust. */
+export const groupParts = r => Object.entries(r.parts).map(([k, p]) => PARTS[k] ? [PARTS[k], p, partWord(p)] : [FACTORS[k][0], p, factorWord(k, p)]);
+export function groupProof(r) {
+  const T = GROUPS_TEST, [low, high] = T.more[r.kind], [one, many] = KINDS[r.kind], money = c => c < 100 ? `${c} cents` : `$${(c / 100).toFixed(2)}`;
+  return [`We sorted past ${many} the same way for ${T.from} to ${T.to}, with only the reports known at the time. One and three years later, the top group earned about ${money(low)} to ${money(high)} a year more than the bottom group for each $100 it owned.`,
+    `It does not say how safe ${one} is, because too few failed in those years to check. It has not been shown to say anything about the share price either.`];
+}
+
 const NOT_RATED = {
-  bank: 'We do not rate banks yet. Too few banks failed in our test years to check that the letter means something for them.',
-  reit: 'We do not rate real estate trusts yet. In our tests their letters changed too often.',
-  insurer: 'We do not rate insurers yet. Their reports need a method of their own.',
+  bank: 'We can’t compare it with other banks yet. That needs its figures of two years.',
+  reit: 'We can’t compare it with other real estate trusts yet. That needs its figures of two years.',
+  insurer: 'We can’t compare it with other insurers yet. That needs its figures of two years.',
   otherfin: 'The SEC lists it among finance companies, such as lenders and brokers. We do not rate that group yet, because it needs a method of its own.',
   earlybio: 'We do not rate young drug developers. Without products to sell, their reports say little about their future.',
 };
@@ -101,18 +120,25 @@ const NOT_RATED = {
  * What to show for a company.
  * @param {any} r the answer of /api/company, null when we do not follow the stock
  * @param {string} today YYYY-MM-DD
- * @returns {{ letter: string | null, title: string, tone: string, text: string, old: string | null }}
+ * @returns {{ letter: string | null, group?: string, title: string, tone: string, text: string, old: string | null }}
  */
 export function readCompany(r, today) {
   const none = text => ({ letter: null, title: 'No letter', tone: '', text, old: null });
   if (!r) return none('We only rate US companies worth about $300 million or more that file yearly and quarterly reports with the SEC.');
+  const age = Math.round((Date.parse(today) - Date.parse(r.asOf)) / 864e5), stale = age > OLD ? 'This rating is a while old. A newer report may have come out since.' : null;
+  if (r.group && age <= TOO_OLD) {
+    const [one, many] = KINDS[r.kind];
+    return {
+      letter: null, group: r.group, old: stale, tone: { top: 'up', middle: '', bottom: 'down' }[r.group], title: { top: `Stronger than most ${many}`, middle: `About average for ${one}`, bottom: `Weaker than most ${many}` }[r.group],
+      text: `Over its last two years it is in the ${{ top: 'top 30%', middle: 'middle 40%', bottom: 'bottom 30%' }[r.group]} of the ${many} we compare. We give ${many} one of three groups instead of a letter.`,
+    };
+  }
   if (r.kind !== 'standard') return none(NOT_RATED[r.kind] ?? 'We do not rate this kind of company yet.');
   if (!r.letter) return none(r.missing?.length ? `We could not read enough about its ${list(r.missing.map(m => FACTORS[m][0].toLowerCase()))} to give a letter.` : 'We could not read enough of its figures to give a letter.');
-  const age = Math.round((Date.parse(today) - Date.parse(r.asOf)) / 864e5);
   if (age > TOO_OLD) return none('Our last rating is too old to show. It needs the company’s newest report.');
   return {
     letter: r.letter, ...LETTER_WORDS[r.letter],
     text: r.place >= 50 ? `Its score is higher than that of about ${Math.min(99, r.place)} in 100 companies we rate.` : `Its score is lower than that of about ${Math.min(99, 100 - r.place)} in 100 companies we rate.`,
-    old: age > OLD ? 'This rating is a while old. A newer report may have come out since.' : null,
+    old: stale,
   };
 }

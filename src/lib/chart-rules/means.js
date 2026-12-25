@@ -124,21 +124,23 @@ export function figureRows(f, now) {
     f.quarter != null && ['Sales, newest quarter', dollars(f.quarter), v.growth == null ? '' : `${upDown(v.growth)} on a year ago`],
     f.profit != null && [f.profit < 0 ? 'Loss, last four quarters' : 'Profit, last four quarters', dollars(Math.abs(f.profit)), 'after all costs and taxes'],
     !f.lender && f.cash != null && ['Cash', dollars(f.cash), 'with investments it can sell soon'],
-    !f.lender && f.debt != null && ['Debt', f.debt === 0 ? 'none reported' : dollars(f.debt), ''],
+    !f.lender && f.debt != null && ['Debt', f.debt === 0 ? 'none reported' : dollars(f.debt), f.debtEnd ? `on ${date(f.debtEnd)}, from the report before` : ''],
     f.bought && ['Spent on buying companies', dollars(f.bought), 'in the last four quarters'],
   ].filter(Boolean);
 }
+/** What to say about a report that came out after our monthly file was made, or ''. */
+export const newerNote = n => !n ? '' : n.read ? `These figures are from its new report, filed ${date(n.filed)}.` : `A newer report came out on ${date(n.filed)}. We have not read it yet, so these figures are from the one before.`;
 function companyLine({ now, info, rating }) {
   const f = info.figures, v = valueFigures(f, now), rows = figureRows(f, now), growth = v.growth ?? v.yearGrowth, T = COMPANY_TEST;
   const head = growth != null ? `Its sales are ${Math.abs(growth) < 0.005 ? 'about the same as' : `${upDown(growth)} on`} a year ago` : f.profit != null ? `It made a ${f.profit < 0 ? 'loss' : 'profit'} of ${dollars(Math.abs(f.profit))} in a year` : 'What the company itself reports';
-  const cash = !f.lender && f.cash != null && f.debt != null ? f.debt === 0 ? 'It reports no debt.' : f.cash >= f.debt ? 'It has more cash than debt.' : `It owes ${dollars(f.debt)} and has ${dollars(f.cash)} in cash.` : '';
+  const cash = !f.lender && !f.debtEnd && f.cash != null && f.debt != null ? f.debt === 0 ? 'It reports no debt.' : f.cash >= f.debt ? 'It has more cash than debt.' : `It owes ${dollars(f.debt)} and has ${dollars(f.cash)} in cash.` : '';
   return {
     id: 'company', head, text: [v.pe ? `At this price you pay about ${v.pe >= 1000 ? 'over 1,000' : Math.round(v.pe)} times its yearly profit.` : v.peNone ? 'It lost money over the last four quarters.' : '', cash,
-      f.bought ? 'Some of the growth may come from companies it bought.' : '', rating?.letter ? `We rate it ${rating.letter}: ${rating.title.charAt(0).toLowerCase()}${rating.title.slice(1)}.` : ''].filter(Boolean).join(' '), tag: FACT,
+      f.bought ? 'Some of the growth may come from companies it bought.' : '', rating?.letter ? `We rate it ${rating.letter}: ${rating.title.charAt(0).toLowerCase()}${rating.title.slice(1)}${info.newer ? ', from the report before' : ''}.` : '', info.newer && !info.newer.read ? newerNote(info.newer) : ''].filter(Boolean).join(' '), tag: FACT,
     used: [...rows.map(([a, b, note]) => [a, note ? `${b}, ${note}` : b]), rating?.letter && ['Our company rating', rating.letter]].filter(Boolean),
-    rule: `The figures are from its reports to the SEC up to ${date(f.end)}, ${f.end.slice(0, 4)}. We only multiply its shares by the price now. Profit includes one-off gains and losses.`,
+    rule: `The figures are from its reports to the SEC up to ${date(f.end)}, ${f.end.slice(0, 4)}. ${f.debtEnd ? 'It came out after we last worked out our ratings, so we read it straight from the SEC, line for line the way we read the one before. ' : ''}We only multiply its shares by the price now. Profit includes one-off gains and losses.`,
     test: rating?.letter ? `The figures are facts. The letter was tested: of past E companies, ${Math.round(T.failedE[0])} to ${Math.round(T.failedE[1])} in 100 got into serious trouble within two years, and of A companies about 2 in 100. We have not shown that better letters lead to better share prices.` : 'Nothing to test: these are figures the company reported.',
-    gap: 'What happened after its last report, and shares it made or bought back since then.', links: [sec(info.cik)],
+    gap: 'What happened after its last report, and shares it made or bought back since then.', links: [info.newer && { name: `Its new report, filed ${date(info.newer.filed)}`, url: info.newer.url }, sec(info.cik)].filter(Boolean),
   };
 }
 

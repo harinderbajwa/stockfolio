@@ -2,7 +2,7 @@
 // It stands apart from the trade signal and never changes it. How much room it gets depends on the holding time:
 // closed for a day, one line under the signal for weeks, below the signal for months, and first for longer.
 // The wording is in src/lib/chart-rules/company.js, the data comes from /api/company.
-import { companyWarnings, COMPANY_TEST, FACTORS, factorWord, groupWords, LETTERS, RATIOS, readCompany, whyNone } from '@/lib/chart-rules/company';
+import { companyWarnings, COMPANY_TEST, FACTORS, factorWord, groupParts, groupProof, groupWords, LETTERS, RATIOS, readCompany, whyNone } from '@/lib/chart-rules/company';
 
 const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -29,12 +29,15 @@ export function mountCompany({ first, below, line }, ctx) {
   const badge = (V, small = '') => `<span class="grade ${V.tone} ${small}" aria-hidden="true">${V.letter}</span>`;
   const scale = V => `<p class="scale" aria-hidden="true">${[...LETTERS].reverse().map(l => `<i class="${l === V.letter ? 'on' : ''}">${l}</i>`).join('')}</p>`;
 
+  const bar = s => `<div class="bar5${s == null ? ' none' : ''}" aria-hidden="true">${s == null ? '' : `<i style="width:${Math.max(2, s)}%" class="${s >= 65 ? 'up' : s > 35 ? '' : 'down'}"></i>`}</div>`;
+  /** What to say when a report came out after our monthly run, or null. */
+  const newer = what => x.newer ? `A newer report came out on ${date(x.newer.filed)}. This ${what} is from the one before, because we work them all out together about once a month.` : null;
   function factorBars(r, reasons) {
     return `<ul class="factors">${r.factors.map(f => {
       const [name, asks] = FACTORS[f.name], s = f.score;
       const known = f.ratios.filter(q => q.place != null), far = [...known].sort((a, b) => Math.abs(b.place - 50) - Math.abs(a.place - 50)).slice(0, 2);
       return `<li><div class="top"><b>${name}</b><span>${factorWord(f.name, s)}</span></div>`
-        + `<div class="bar5${s == null ? ' none' : ''}" aria-hidden="true">${s == null ? '' : `<i style="width:${Math.max(2, s)}%" class="${s >= 65 ? 'up' : s > 35 ? '' : 'down'}"></i>`}</div>`
+        + bar(s)
         + (reasons ? `<p>${asks}.</p>${far.length ? `<dl>${far.map(q => `<dt>${esc(RATIOS[q.name][0])}</dt><dd>${q.value == null ? '' : `${esc(RATIOS[q.name][1](q.value))}, `}better than ${Math.min(99, q.place)} in 100</dd>`).join('')}</dl>` : ''}` : '') + '</li>';
     }).join('')}</ul>`;
   }
@@ -57,10 +60,15 @@ export function mountCompany({ first, below, line }, ctx) {
 
   function card(r) {
     const V = readCompany(r, today());
+    if (V.group) return `<p class="stance ${V.tone}"><b>${esc(V.title)}</b></p><p class="lead1">${esc(V.text)}</p>` + (x.newer || V.old ? `<p class="warnline">${esc(newer('comparison') ?? V.old)}</p>` : '')
+      + `<div class="five"><ul class="factors">${groupParts(r).map(([name, p, word]) => `<li><div class="top"><b>${esc(name)}</b><span>${esc(word)}</span></div>${bar(p)}</li>`).join('')}</ul></div>`
+      + `<p class="d apart">From its report filed ${date(r.filed)}. This is about the company, not about where its price is going, and it does not say how safe the company is. It does not change the trade signal.</p>`
+      + `<details><summary>How we know</summary>${groupProof(r).map(t => `<p>${esc(t)}</p>`).join('')}</details>`;
     if (!V.letter) return `<p class="stance"><b>${esc(V.title)}</b></p><p class="lead1">${esc(V.text)}</p>`;
     const d = ctx.depth(), W = companyWarnings(r), shown = d ? W : W.slice(0, 3);
+    const old = newer('letter') ?? V.old;
     return `<div class="gradebox">${badge(V)}<div><p class="stance ${V.tone}"><b><span class="sr-only">${V.letter}: </span>${V.title}</b></p>${scale(V)}<p>${esc(V.text)}</p></div></div>`
-      + (V.old ? `<p class="warnline">${esc(V.old)}</p>` : '')
+      + (old ? `<p class="warnline">${esc(old)}</p>` : '')
       + `<div class="five">${factorBars(r, d > 0)}</div>`
       + (shown.length ? `<div class="know"><h3>Good to know</h3><ul>${shown.map(w => `<li>${esc(w)}</li>`).join('')}</ul>${W.length > shown.length ? `<p class="d">and ${W.length - shown.length} more under “Why this letter?”</p>` : ''}</div>` : '')
       + (d === 2 ? `<div class="all">${details(r)}</div>` : '')
@@ -119,7 +127,7 @@ export function mountCompany({ first, below, line }, ctx) {
   return {
     /**
      * Shows the company behind this stock, or hides everything with null. `fund` is null until we know.
-     * @param {{ sym: string, role: string, fund: boolean | null } | null} next
+     * @param {{ sym: string, role: string, fund: boolean | null, newer?: { filed: string } | null } | null} next newer is a report that came out after the letter
      */
     show(next) { if (next?.sym !== x?.sym) opened = false; x = next; paint(); if (x && x.fund !== true) load(x.sym); },
     dispose() { disposed = true; },

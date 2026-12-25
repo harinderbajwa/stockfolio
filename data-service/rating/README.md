@@ -72,4 +72,20 @@ Normal companies, A to E:
 - **Good companies tend to stay good**, so part of the return result is no surprise. Among companies with about the same return on assets today, a better letter still went with a higher return later, though the differences are smaller.
 - **Before 2015** many companies had filed too little machine-readable history, so letters were compared with few companies in 2012 and 2013. Leaving those years out changes little.
 
+## Groups for banks, insurers and REITs
+
+These get no letter. `groups.py` puts them in the top 30%, middle 40% or bottom 30% of their own kind, by the average of this year's and last year's score, without the price. Banks and REITs use the score above. Insurers use four figures: return on equity, return on assets, equity to assets, and the growth of equity in a year. `rating.update` makes the groups, because they need the datasets of a year earlier.
+
+Tested on the same past ratings, 2013-2018 and 2019-2024. The first try, with one year's score, missed the stability marks narrowly. Averaging two years was the only change, tried once, on the same companies, so it is weaker proof than new data.
+
+| Outcome | Banks | REITs | Insurers | Pass mark |
+| --- | --- | --- | --- | --- |
+| Return on assets a year later, top minus bottom group, points | 0.29, 0.32 | 2.31, 3.48 | 3.09, 4.57 | in order, and 0.1 for banks, 0.5 for others |
+| The same, three years later | 0.24, 0.20 | 2.03, 3.10 | 2.95, 4.27 | the same |
+| Went from top to bottom or back in a year | 0.7%, 1.2% | 0.4%, 1.9% | 0.4%, 0.5% | 5% at most |
+| Still in the top group a year later | 76%, 71% | 76%, 80% | 80%, 81% | 60% |
+| Still in the bottom group a year later | 78%, 70% | 78%, 75% | 77%, 69% | 60% |
+
+Too few of them failed to say anything about safety, and share prices were not tested.
+
 **Other weights.** Doubling strength and quality spots distress a little better (0.66 and 0.72 against 0.65 and 0.70, where 0.5 is no information) and keeps letters more stable, but follows later return less well (0.47 and 0.48 against 0.50 and 0.50). Equal weights follow later return best.

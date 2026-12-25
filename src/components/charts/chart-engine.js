@@ -215,7 +215,7 @@ export function mountChart(root, features = {}, hold = {}) {
   let rating = null; // the company's letter and its words, once known
   const company = mountCompany({ first: $('company-first')?.closest('.sec') ?? null, below: $('company').parentElement, line: $('company-line') }, {
     esc, on, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
-    onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : 'No letter', V?.tone); again(); },
+    onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
   const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => { if (tabbed) tabs.say('means', `${n} points, and why`); } });
@@ -228,7 +228,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const [info] = await Promise.all([fetch('/api/about/' + encodeURIComponent(sym)).then(r => r.ok ? r.json() : null).catch(() => null), market ? null : load('SPY').then(d => { market = d; }, () => {})]);
     if (info?.group) a.fund = await load(info.group.fund).catch(() => null);
     a.info = info;
-    if (!disposed && sym === S.sym) { ladderPaint(); decideNow(); }
+    if (!disposed && sym === S.sym) { ladderPaint(); decideNow(); companyRead(); }
   }
   /** Its industry's fund with prices, as compareDrop wants it, or null. */
   const groupOf = sym => { const a = about[sym]; return a?.info?.group && a.fund ? { ...a.info.group, daily: a.fund } : null; };
@@ -842,7 +842,7 @@ export function mountChart(root, features = {}, hold = {}) {
   /** The company rating. Imported prices and crypto have no company behind them. */
   function companyRead() {
     const s = S.sym, q = quotes[s];
-    company.show(imported[s] || s.endsWith('-USD') ? null : { sym: s, role: S.role, fund: q ? q.fund : null });
+    company.show(imported[s] || s.endsWith('-USD') ? null : { sym: s, role: S.role, fund: q ? q.fund : null, newer: about[s]?.info?.newer });
   }
   /** The "How bumpy is it?" and "Coming up" cards. They were tested on US stocks only, so not for imported prices or crypto. */
   async function riskRead(sym) {

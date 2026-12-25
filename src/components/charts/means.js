@@ -1,7 +1,7 @@
 // "What this means for you": every line the page says about a stock, each with a button that opens why.
 // The words come from src/lib/chart-rules/means.js. Also fills in the company's own numbers next to the
 // key numbers. chart-engine.js loads the data and says when to paint.
-import { figureRows, NOT_USED, readMeans } from '@/lib/chart-rules/means';
+import { figureRows, newerNote, NOT_USED, readMeans } from '@/lib/chart-rules/means';
 
 /**
  * @param {HTMLElement} box
@@ -23,7 +23,7 @@ export function mountMeans(box, figures, ctx) {
   function paint() {
     card.hidden = !x;
     const rows = x?.info?.figures ? figureRows(x.info.figures, x.now) : [], f = rows.length > 1 ? `<div class="figs">${rows.map(([name, v, note]) => `<div class="fig"><span>${esc(name)}</span><b>${esc(v)}</b><small>${esc(note)}</small></div>`).join('')}</div>`
-      + `<p class="d">From its reports to the SEC up to ${esc(new Date(x.info.figures.end + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }))}, at the price now.</p>` : '';
+      + `<p class="d">From its reports to the SEC up to ${esc(new Date(x.info.figures.end + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }))}, at the price now.${x.info.newer ? ` ${esc(newerNote(x.info.newer))}` : ''}</p>` : '';
     around.hidden = !f;
     if (f !== figs) figures.innerHTML = figs = f;
     if (!x) { box.innerHTML = shown = ''; all = []; return; }
