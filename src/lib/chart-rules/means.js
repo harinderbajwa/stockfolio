@@ -35,20 +35,22 @@ export const NOT_USED = 'Analyst ratings and price targets, bets against the sto
  * @typedef {{ id: string, head: string, text: string, tag: { word: string, ok: boolean }, used: [string, string][], rule: string, test: string, gap: string, links: { name: string, url: string }[] }} Line
  */
 
-function trendLine({ sym, L, A, bias, now, exact }) {
+/** `plain` leaves out everything about what to do: members write their own plan then (src/lib/plans.ts). */
+function trendLine({ sym, L, A, bias, now, exact, plain }) {
   const S = L.side, period = PERIOD[L.role], long = L.role === 'medium' || L.role === 'long', none = L.state === 'no-data';
   // an owner is also told when the price fell through the level that held it up, or came close to one where it turned back before
   const broke = A?.key === 'warn' && S >= 0, turn = A?.key === 'trim', warns = S < 0 || broke;
   const last = type => { const p = bias?.ok ? bias.swings.filter(z => z.type === type).slice(-2).map(z => exact(z.p)) : []; return p.length === 2 && [`Last two ${type === 'H' ? 'highs' : 'lows'}`, p.join(', then ')]; };
-  const direction = S > 0 ? 'Its last highs and lows were each higher than the ones before.' : S < 0 ? 'Its last highs and lows were each lower than the ones before, so the chart gives no reason to buy more yet.' : `It has had no clear direction over ${period}, so the chart gives no reason to buy more yet.`;
+  const more = plain ? '' : ', so the chart gives no reason to buy more yet';
+  const direction = S > 0 ? 'Its last highs and lows were each higher than the ones before.' : S < 0 ? `Its last highs and lows were each lower than the ones before${more}.` : `It has had no clear direction over ${period}${more}.`;
   return {
     id: 'trend', head: none ? `${sym} is too new to read` : broke ? 'It fell below a price that was holding it up' : S ? `It has been ${S > 0 ? 'rising' : 'falling'} over ${period}` : `It has had no clear direction over ${period}`,
     text: none ? 'There are not enough past prices for the time you plan to hold.' : broke ? `${A.text.replace(WARNING_CAVEAT, '').trim()} That is a reason to check why you own it.`
-      : turn ? A.text : S ? direction : 'Its last highs and lows point different ways, so the chart gives no reason to buy more yet.',
+      : turn ? A.text : S ? direction : `Its last highs and lows point different ways${more}.`,
     tag: !none && long && (S || broke) ? { word: 'Tested, does not predict', ok: false } : UNTESTED, used: [last('H'), last('L'), ['Price now', exact(now)]].filter(Boolean),
     rule: 'We compare the last two highs and the last two lows on the chart. Both higher means rising, both lower means falling, and anything else means no clear direction.',
     test: none ? 'There is nothing to test yet.' : !S && !broke ? 'We have not tested this “no clear direction” answer by itself.' : !long ? 'Not tested for a holding time this short. For longer ones it did not tell where the price goes next.'
-      : `We tested it, and it does not predict. On 164 large US stocks from 1995 to 2026, prices did about as well after our ${warns ? 'warnings as at other times' : 'buy signals as other stocks did'}. So it is a reason to look again, nothing more.`,
+      : `We tested it, and it does not predict. On 164 large US stocks from 1995 to 2026, prices did about as well after ${plain ? 'a fall like this as at other times, and after a rise as other stocks did.' : `our ${warns ? 'warnings as at other times' : 'buy signals as other stocks did'}. So it is a reason to look again, nothing more.`}`,
     gap: 'Whether it goes up or down from here. No signal we tested could tell.', links: [yahoo(sym)],
   };
 }
@@ -199,10 +201,10 @@ function newsLine({ sym, live, info }) {
   };
 }
 
-function changeLine({ sym, L, A, pos, bias, exact, now }) {
+function changeLine({ sym, L, A, pos, bias, exact, now, plain }) {
   const S = L.side, exit = pos?.owns ? A?.exit : null, level = S && bias?.ok && !bias.protBroken ? bias.protected?.p : null, warned = A?.key === 'warn' && S >= 0, parts = [];
   const chart = { '1h': 'hour', '4h': 'four hours', '1d': 'day', '1w': 'week', '1mo': 'month' }[bias?.tf] ?? 'candle';
-  if (S < 0) parts.push(level ? `A ${chart} that ends above ${exact(level)}, or a new pair of higher highs and higher lows, would end this warning.` : 'A new pair of higher highs and higher lows would end this warning.');
+  if (S < 0) parts.push(level ? `A ${chart} that ends above ${exact(level)}, or a new pair of higher highs and higher lows, would end this ${plain ? 'fall' : 'warning'}.` : `A new pair of higher highs and higher lows would end this ${plain ? 'fall' : 'warning'}.`);
   else if (warned) parts.push('A new pair of higher highs and higher lows would end this warning.');
   else if (S > 0 && (exit ?? level) != null) parts.push(`A ${chart} that ends below ${exact(exit ?? level)} would break the rise this goes by${exit != null ? ', and turn this into a warning to look again' : ''}.`);
   else if (exit != null) parts.push(`A fall below ${exact(exit)}, the bottom of its recent range, would turn this into a warning to look again. Two higher highs and lows in a row would make it a rise.`);

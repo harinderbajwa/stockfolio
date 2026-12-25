@@ -2,15 +2,16 @@
 // panel opens in place of the chart. A panel can hold a [data-gate] element: while that is hidden, there
 // is nothing to show for this stock, so the tab goes away too.
 
-const TABS = [['chart', 'Chart'], ['means', 'What it means'], ['decide', 'Help me decide'], ['why', 'Why this answer'], ['company', 'Company'], ['bumpy', 'How bumpy'],
+const ALL = [['chart', 'Chart'], ['means', 'What it means'], ['decide', 'Help me decide'], ['why', 'Why this answer'], ['company', 'Company'], ['bumpy', 'How bumpy'],
   ['coming', 'Coming up'], ['health', 'Chart health'], ['numbers', 'Past and numbers'], ['yours', 'Yours']];
 
 /**
  * @param {HTMLElement} bar the tab list
  * @param {HTMLElement} root holds a [data-panel] for each tab
- * @param {{ on: Function, onOpen: (id: string) => void }} ctx onOpen runs when another panel comes into view
+ * @param {{ on: Function, names?: Record<string, string>, onOpen: (id: string) => void }} ctx names replaces some of the names; onOpen runs when another panel comes into view
  */
-export function mountTabs(bar, root, { on, onOpen }) {
+export function mountTabs(bar, root, { on, names = {}, onOpen }) {
+  const TABS = ALL.filter(([id]) => root.querySelector(`[data-panel="${id}"]`)).map(([id, name]) => [id, names[id] ?? name]); // a layout can leave some out
   const panel = Object.fromEntries(TABS.map(([id]) => [id, root.querySelector(`[data-panel="${id}"]`)]));
   const gate = Object.fromEntries(TABS.map(([id]) => [id, panel[id].querySelector('[data-gate]')]));
   bar.innerHTML = TABS.map(([id, name]) => `<button type="button" role="tab" id="sf-tab-${id}" aria-controls="sf-panel-${id}" data-tab="${id}"><span>${name}</span><b></b></button>`).join('');
@@ -36,7 +37,7 @@ export function mountTabs(bar, root, { on, onOpen }) {
     if (left < bar.scrollLeft || left + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - 24;
     if (top < 0 || top > innerHeight * 0.55) bar.scrollIntoView({ block: 'start' });
   }
-  function open(id) { want = id; sync(); if (now === id) reveal(); }
+  function open(id) { if (!button[id]) return; want = id; sync(); if (now === id) reveal(); }
 
   on(bar, 'click', e => { const id = e.target.closest('button')?.dataset.tab; if (id) open(id); });
   on(bar, 'keydown', e => {
@@ -55,7 +56,7 @@ export function mountTabs(bar, root, { on, onOpen }) {
     current: () => now,
     /** The answer under a tab's name. tone is 'up', 'down', 'wait' or ''. */
     say(id, text, tone = '') {
-      const b = button[id].lastElementChild;
+      const b = button[id]?.lastElementChild; if (!b) return;
       if (b.textContent !== text) b.textContent = text;
       if (b.className !== tone) b.className = tone;
     },

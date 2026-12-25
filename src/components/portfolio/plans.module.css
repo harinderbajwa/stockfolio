@@ -1,0 +1,15 @@
+/* The portfolio where members write their own plans. What it shares with the others is in answer.module.css and portfolio.module.css. */
+.band.band { background: var(--ink); }
+.group { margin-bottom: 28px; }
+.group h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 18px; }
+.group h2 small { font: 400 15px var(--sans); color: var(--mute); }
+.group h2 i { width: 11px; height: 11px; border: 2px solid currentColor; border-radius: 50%; }
+.group .quiet i { background: currentColor; }
+.group .look i { background: #d98a1f; }
+.group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px 24px; margin: 0; padding: 0; list-style: none; }
+.group li a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px 14px 12px; box-sizing: border-box; border-top: 2px solid var(--ink); background: var(--panel); color: var(--ink); text-decoration: none; }
+.group li a:hover { background: color-mix(in srgb, var(--panel) 70%, var(--rule)); }
+.group li a > small { margin-top: auto; font-size: 14px; color: var(--mute); }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 40px; }
+.hit { font-weight: 600; }
+.why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }

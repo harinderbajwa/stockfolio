@@ -1,11 +1,14 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { around, shift, signalAt, until, withDay } from "@/lib/chart-rules/effects";
 import { readRange, WEEK } from "@/lib/chart-rules/events";
+import { factsAt } from "@/lib/chart-rules/facts";
 import { roleById } from "@/lib/chart-rules/ladder";
 import { HEAVY } from "@/lib/chart-rules/position";
 import { earningsMove } from "@/lib/chart-rules/risk";
 import { addDays } from "@/lib/events";
+import { getFeatures } from "@/lib/features";
 import type { RoleId } from "@/lib/hold";
 import type { Holding } from "@/lib/portfolio";
 import { getDaily, NoSuchTicker } from "@/lib/prices";
@@ -38,6 +41,7 @@ export type Week = {
   /** stocks without a price or signal this time */ unchecked: string[];
   /** stocks beyond the most one email covers */ skipped: number;
   holds: string;
+  /** what happened this week that they asked us to watch, where members write their own plans; null in the other version */ plans: { s: string; text: string }[] | null;
 };
 
 /** The most stocks one email covers, those with the most money in them first. */
@@ -55,6 +59,13 @@ export function weekOf(now: Date): { today: string; end: string; start: string }
   return { today, end, start: addDays(end, -7) };
 }
 
+/** What happened this week that a member asked us to watch in their own plans. Null while the site runs the version with signals. */
+export async function planHits(db: SupabaseClient, userId: string, now: Date): Promise<Week["plans"]> {
+  if (!(await getFeatures()).member_plans) return null;
+  const { data } = await db.from("plan_log").select("symbol, text").eq("user_id", userId).eq("kind", "happened").gte("at", `${weekOf(now).start}T21:00:00Z`).order("at");
+  return (data ?? []).map((r) => ({ s: r.symbol as string, text: r.text as string }));
+}
+
 type Advice = { key: string; tone: string; title: string } | null;
 type Checked = { h: Holding; name: string; price: number; then: number; big: boolean; now: Advice; before: Advice; fall: (usual: number) => Advice; daily: { t: string; c: number }[] };
 
@@ -70,7 +81,7 @@ async function each<T, R>(items: T[], fn: (x: T) => Promise<R>): Promise<R[]> {
  * Everything the email needs. Null when the member owns nothing we can check.
  * With `patient`, it throws when many prices are out of reach, so that a later run can do better.
  */
-export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean } = {}): Promise<Week | null> {
+export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean; /** say what charts did, not what to do, and add what happened in their plans */ plans?: Week["plans"] } = {}): Promise<Week | null> {
   const now = opts.now ?? new Date(), { today, end, start } = weekOf(now);
   const all = holdings.filter((h) => TICKER_RE.test(h.s) && !h.s.endsWith("-USD"));
   if (!all.length) return null;
@@ -96,6 +107,7 @@ export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now
       const price = daily.at(-1)!;
       if (price.t !== to) { later++; return h.s; } // an old saved copy, or the stock no longer trades
       const signal = (x: typeof src): Advice => {
+        if (opts.plans) { const f = factsAt(x, role, money); return f.key === "none" ? null : f; }
         const a = signalAt(x, role, { owns: true, shares: h.shares, paid: h.paid, budget: null }, money);
         return a && a.key !== "none" ? a : null;
       };
@@ -124,7 +136,7 @@ export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now
 
   const look: Look[] = ok.filter((x) => x.now?.key === "warn" || x.now?.key === "trim").map((x) => ({ s: x.h.s, title: x.now!.title, kind: x.now!.key as Look["kind"], fresh: x.before?.key !== x.now!.key }));
   // As on the Portfolio page: a lot of money in one company, funds excepted.
-  const heavy = counted.length > 1 ? counted.filter((x) => (x.h.shares! * x.price) / worth > HEAVY) : [];
+  const heavy = counted.length > 1 && !opts.plans ? counted.filter((x) => (x.h.shares! * x.price) / worth > HEAVY) : [];
   if (heavy.length) {
     const quotes = await fetchQuotes(heavy.map((x) => x.h.s)).catch(() => []);
     for (const x of heavy) if (quotes.find((q) => q.s === x.h.s)?.fund === false) {
@@ -157,6 +169,7 @@ export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now
   });
 
   return {
+    plans: opts.plans ?? null,
     from, to, owned: all.length, holds: role.name.toLowerCase(),
     total: was ? { worth, change: worth - was, part: worth / was - 1, left: all.length - counted.length } : null,
     market: last[4] / first[4] - 1,

@@ -49,7 +49,21 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 
 The full text, the short line and their version are in `src/lib/terms.ts`. People tick a box under the full text to create an account. Members who never saw it (they joined earlier or were invited) get the same text once, in place of the first page with signals they open. The version, time and place are kept in the account's `app_metadata.terms` in Supabase, which only the secret key can write; this decides who is asked. A lasting record with the exact text goes to `public.agreements`: run `supabase/migrations/20261225100000_agreements.sql` to switch it on (it also picks up everyone who agreed before). The site can only add to that table, and a record stays when its account is deleted. The owner sees it, and downloads it, at `/admin/agreements`. Raise `TERMS_VERSION` when the text changes: everyone is then asked again. A new page with signals or price ranges needs `<NotAdvice />`, and, if it is for members, the `user.agreed` check that `/charts` has.
 
+## Plans members write
+
+Everyone reads the same research, and each member writes their own plan: why they want to own a stock, what they will do when something happens, and what we should watch (a price, sales growth, the company letter, a change of managers, their own question at each report, a date). The site never suggests a price or a reason and never says what to do. Run `supabase/migrations/20261226100000_member_plans.sql` to switch it on. It also adds the switch: under **Version** in `/admin` the owner picks whether everyone sees this or the earlier version with signals. Until it is run, the version with signals stays.
+
+- **Charts**: `PlanFirst` in `chart-app.tsx` and `src/components/plans/`. `chart-engine.js` still does the work and hands what it knows to `onFacts`. The wording is in `src/lib/chart-rules/points.js` (the gist and the tiles) and `facts.js` (what the chart did); `means.js` with `plain` leaves out everything about what to do.
+- **Portfolio**: `src/components/portfolio/plans.tsx`.
+- **The daily check**: `/api/cron/plans` (`src/lib/alerts/watch.ts`), run by `vercel.json` after the close with `CRON_SECRET`. It notes what happened, shows it on the site, and sends one email per plan (`plan-email.ts`) if email is set up. The buttons in the email answer "Is your reason still true?".
+- **The record**: `plan_log` keeps every reason, answer and decision with the day and the price. Members can add to it, not change it, and it goes when they delete the plan. Only the member can read it through the site.
+
+Anything new that says something about a stock needs wording for both versions.
+
 ## Two layouts
+
+This is about the version with signals. Where members write their own plans there is one layout, and only the menu follows this switch.
+
 
 "Markets today", on top of `/charts` in both layouts, shows how the main markets and 11 groups of US companies moved, and why (`src/lib/market.ts` for the rules, `src/lib/market-data.ts` for the data, from Yahoo Finance). A move is compared with the last 60 trading days: about one day in five counts as bigger than usual, and the rest are called normal movement, without a cause. For a group that left the market behind it looks for a linked price (oil, gold, interest rates), one very large company, and headlines, and otherwise says that no clear reason was found. Headlines are matched by strict word rules, so some that fit are missed. Everyone shares one answer per server, made at most once a minute.
 
@@ -216,6 +230,7 @@ src/app/api/quotes/          Latest prices, with pre-market and after-hours
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
 src/app/api/cron/scorecard/  Saves and checks the price ranges on /scorecard (needs CRON_SECRET)
+src/app/api/cron/plans/      Checks what members asked us to watch in their plans (needs CRON_SECRET)
 src/app/api/cron/record/     Saves every reading and checks the older ones, for /admin/record (needs CRON_SECRET)
 src/app/api/cron/holdings/   Scheduled update of Schwab and SnapTrade holdings (needs CRON_SECRET)
 src/app/api/helper/          What the Robinhood helper talks to

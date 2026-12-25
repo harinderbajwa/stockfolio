@@ -10,13 +10,13 @@ export default async function ChartsPage({ searchParams }: PageProps<"/charts">)
   const user = await requireUser("/charts");
   if (!user.agreed) return <AgreeFirst />;
   const { denied } = await searchParams;
-  const { compare, csv_import, price_levels, new_layout } = await getFeatures();
+  const { compare, csv_import, price_levels, new_layout, member_plans } = await getFeatures();
   return (
     <>
       {denied === "admin" && (
         <div className="wrap"><p className="notice error" role="alert" style={{ marginTop: 16 }}>Only admins can open the admin area.</p></div>
       )}
-      <ChartApp features={{ compare, csv_import, price_levels, new_layout }} user={user.id} holdFor={user.holdFor} />
+      <ChartApp features={{ compare, csv_import, price_levels, new_layout, member_plans }} user={user.id} holdFor={user.holdFor} />
     </>
   );
 }

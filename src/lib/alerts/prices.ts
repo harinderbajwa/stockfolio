@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
+import { getFeatures } from "@/lib/features";
 import { asRole, type RoleId } from "@/lib/hold";
 import { fetchQuotes, splitsSince, type Quote } from "@/lib/yahoo";
 import { renderPriceAlert, sendMail } from "./email";
@@ -63,7 +64,7 @@ export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {})
   report.waiting = rows.length;
 
   const quotes = await loadQuotes(rows.map((r) => r.symbol), report.errors);
-  const site = siteUrl();
+  const site = siteUrl(), own = rows.length > 0 && (await getFeatures()).member_plans;
   for (const a of rows) {
     const q = quotes.get(a.symbol), price = Number(a.price);
     if (!q || lowestSince(q, new Date(a.set_at)) > price) continue;
@@ -81,7 +82,7 @@ export async function runPriceAlerts(opts: { now?: Date; force?: boolean } = {})
       const { data: claimed } = await db.from("price_alerts").update({ sent_at: now.toISOString() }).eq("id", a.id).eq("price", a.price).is("sent_at", null).select("id");
       if (!claimed?.length) continue;
       const unsubscribeUrl = `${site}/alerts/unsubscribe?t=${a.unsubscribe_token}`;
-      const mail = renderPriceAlert({ symbol: a.symbol, picked: price, price: q.price, chartUrl: `${site}/charts?help=1#${encodeURIComponent(a.symbol)}`, manageUrl: `${site}/account#alerts`, unsubscribeUrl });
+      const mail = renderPriceAlert({ symbol: a.symbol, picked: price, price: q.price, plans: own, chartUrl: `${site}/charts${own ? "" : "?help=1"}#${encodeURIComponent(a.symbol)}`, manageUrl: `${site}/account#alerts`, unsubscribeUrl });
       try {
         await sendMail({ to, ...mail, unsubscribeUrl, oneClickUrl: `${site}/api/alerts/unsubscribe?t=${a.unsubscribe_token}` });
         report.sent++;

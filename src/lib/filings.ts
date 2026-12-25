@@ -6,7 +6,7 @@ import { TtlCache } from "@/lib/yahoo";
 
 /** A yearly or quarterly report. */
 export type Report10 = { /** last day it covers */ end: string; filed: string; accession: string; url: string };
-export type Filing = { words: string; url: string; /** seconds since 1970 */ at: number };
+export type Filing = { words: string; url: string; /** seconds since 1970 */ at: number; /** a director or top manager changed */ boss: boolean; /** earnings results */ results: boolean };
 const filings = new TtlCache<{ filings: Filing[]; report: Report10 | null }>(10 * 60_000);
 const DAYS = 130; // as far back as the last earnings report can be
 
@@ -24,7 +24,8 @@ export async function getFilings(cik: string): Promise<{ filings: Filing[]; repo
     let report: Report10 | null = null;
     f.form.forEach((form: string, i: number) => {
       const at = Date.parse(f.acceptanceDateTime[i]) / 1000, words = at >= since ? filingWords(form, String(f.items[i] ?? "")) : null;
-      if (words) out.push({ words, at, url: link(i) });
+      const about = String(f.items[i] ?? "").split(",").map((x) => x.trim());
+      if (words) out.push({ words, at, url: link(i), boss: about.includes("5.02"), results: about.includes("2.02") });
       if ((form === "10-K" || form === "10-Q") && f.reportDate[i] > (report?.end ?? "")) report = { end: f.reportDate[i], filed: f.filingDate[i], accession: f.accessionNumber[i], url: link(i) };
     });
     out.sort((a, b) => b.at - a.at);

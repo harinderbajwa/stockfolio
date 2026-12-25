@@ -16,11 +16,17 @@ import landscapeTall from "./home/landscape-tall.webp";
 import landscape from "./home/landscape.webp";
 import range from "./home/range.webp";
 
-export const metadata: Metadata = {
-  title: { absolute: "Stockfolio: know what to do with the stocks you own" },
-  description:
-    "See what each of your stocks is doing and what you can do next, in plain words. We test our signals on past prices and publish the results, including what failed.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  if ((await getFeatures()).member_plans) return {
+    title: { absolute: "Stockfolio: research in plain words, and a plan that is yours" },
+    description: "See what each of your stocks is doing, in plain words. Write down why you own it and what would make you look again, and we watch it for you. We publish our tests, including what failed.",
+  };
+  return {
+    title: { absolute: "Stockfolio: know what to do with the stocks you own" },
+    description:
+      "See what each of your stocks is doing and what you can do next, in plain words. We test our signals on past prices and publish the results, including what failed.",
+  };
+}
 
 // The page is one sea green world: hills cut from the real price histories of ten stocks, and a black ball
 // for where you stand. The pictures are made by scripts/home-images.py. The colors are the page's own,
@@ -32,6 +38,13 @@ const EXAMPLES = [
   { name: "Harbor Foods", owned: true, signal: "Hold", line: "0,30 12,27 24,29 36,22 48,24 60,17 72,19 84,12 96,14 108,8 120,6" },
   { name: "Alder Software", owned: true, signal: "Falling over the last few months", line: "0,6 12,9 24,7 36,14 48,12 60,19 72,16 84,24 96,21 108,29 120,28" },
   { name: "Juniper Motors", owned: false, signal: "Going up, but not cheap today", line: "0,31 12,30 24,26 36,28 48,23 60,24 72,20 84,17 96,11 108,7 120,4" },
+];
+
+// The same three where members write their own plans: what we say, and what the member asked us to watch.
+const PLANS = [
+  { name: "Harbor Foods", line: EXAMPLES[0].line, says: "Rising", plan: "“Look again if sales stop growing.” They still grow, so there is nothing to do today." },
+  { name: "Alder Software", line: EXAMPLES[1].line, says: "Falling", plan: "“Look again below $40.” It closed at $38.60, so you get an email: is your reason still true?" },
+  { name: "Juniper Motors", line: EXAMPLES[2].line, says: "Rising", plan: "“Look again when it reports. Are orders still growing?” It reports on Thursday, and we will ask you." },
 ];
 
 // What our own tests showed (Dec 2026). Buy signals, warnings and waiting: 2012 to 2026. Shapes: 1995 to 2026.
@@ -103,7 +116,7 @@ function Landscape() {
 
 export default async function Home() {
   if (await getCurrentUser()) redirect("/charts");
-  const { signups } = await getFeatures();
+  const { signups, member_plans } = await getFeatures();
   const join = signups ? (
     <Link href="/signup" className="btn primary">Create a free account</Link>
   ) : (
@@ -114,8 +127,8 @@ export default async function Home() {
       <section className={styles.hero}>
         <Landscape />
         <div className="wrap">
-          <h1>Know what to do with the stocks you own</h1>
-          <p className={styles.lede}>See what each stock is doing and what you can do next, in plain words.</p>
+          <h1>{member_plans ? "Know your stocks. Keep to your own plan." : "Know what to do with the stocks you own"}</h1>
+          <p className={styles.lede}>{member_plans ? "See what each stock is doing, in plain words. Write down why you own it, and we tell you when it is time to look again." : "See what each stock is doing and what you can do next, in plain words."}</p>
           <p className={styles.ctas}>
             {join}
             <a href="#tests">See what we tested</a>
@@ -127,7 +140,17 @@ export default async function Home() {
       <section className={styles.examples}>
         <div className="wrap">
           <ul>
-            {EXAMPLES.map((x) => (
+            {member_plans ? PLANS.map((x) => (
+              <li key={x.name}>
+                <svg viewBox="-3 0 126 36" aria-hidden="true">
+                  <polyline points={x.line} />
+                  <circle cx="120" cy={x.line.split(",").at(-1)} r="3.4" />
+                </svg>
+                <p className={styles.small}>{x.name}</p>
+                <h2>{x.says}</h2>
+                <p>{x.plan}</p>
+              </li>
+            )) : EXAMPLES.map((x) => (
               <li key={x.name}>
                 <svg viewBox="-3 0 126 36" aria-hidden="true">
                   <polyline points={x.line} />
@@ -139,13 +162,13 @@ export default async function Home() {
               </li>
             ))}
           </ul>
-          <p className={styles.small}>An example with made-up companies.</p>
+          <p className={styles.small}>An example with made-up companies{member_plans && " and plans"}.</p>
         </div>
       </section>
 
       <section id="tests" className={styles.tests}>
         <div className="wrap">
-          <h2>We test our signals and show you the results</h2>
+          <h2>We test {member_plans ? "what we say" : "our signals"} and show you the results</h2>
           <p className={styles.lede}>
             We ran our rules on past prices of hundreds of US stocks. We can tell you how rough the ride may be. We cannot tell you if a price will go up.
           </p>
@@ -194,26 +217,29 @@ export default async function Home() {
           <h2>So what is it good for?</h2>
           <div>
             <h3>Seeing where you stand</h3>
-            <p>Type in your stocks or upload a report from Robinhood. You see what they are worth, how much is in each one, and which need a look.</p>
+            <p>Type in your stocks or upload a report from Robinhood. You see what they are worth, how much is in each one, and which {member_plans ? "ones you asked to look at again" : "need a look"}.</p>
           </div>
           <div>
             <h3>Staying calm when a stock falls</h3>
-            <p>Four questions help you decide: is it just this stock, is there news, how much is at stake, and at what price would you get out?</p>
+            <p>{member_plans ? "You wrote your reason and your next step while you were calm. When something happens, we show you both and ask one question: is it still true?" : "Four questions help you decide: is it just this stock, is there news, how much is at stake, and at what price would you get out?"}</p>
           </div>
-          <div>
+          {member_plans ? <div>
+            <h3>Learning from your own decisions</h3>
+            <p>Every reason and decision is kept with the day and the price. Only you see it. Later you can read what you thought, and what happened.</p>
+          </div> : <div>
             <h3>Buying without guessing the best day</h3>
             <p>
               Split a purchase into three parts, a month apart, or sooner if the price drops.
               {emailConfigured() && " We email you when the next part is due."}
             </p>
-          </div>
+          </div>}
         </div>
       </section>
 
       <section className={styles.close}>
         <div className="wrap">
           <h2>{signups ? "Start with one stock you own" : "Already a member?"}</h2>
-          <p className={styles.lede}>{signups ? "Look up any US stock or ETF. Every signal explains itself, and the technical details are there if you want them." : "Log in to see how your stocks are doing."}</p>
+          <p className={styles.lede}>{signups ? `Look up any US stock or ETF. Every ${member_plans ? "point" : "signal"} explains itself, and the technical details are there if you want them.` : "Log in to see how your stocks are doing."}</p>
           <p className={styles.ctas}>{join}</p>
         </div>
         <Image src={ending} alt="" sizes="100vw" />

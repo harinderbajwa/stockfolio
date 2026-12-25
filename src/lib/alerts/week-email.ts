@@ -22,11 +22,13 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
   const chart = (s: string) => `${o.site}/charts#${encodeURIComponent(s)}`, help = (s: string) => `${o.site}/charts?help=1#${encodeURIComponent(s)}`;
   const fresh = new Set(w.look.filter((l) => l.fresh).map((l) => l.s)).size, reports = w.coming?.length ?? 0, partly = w.unchecked.length + w.skipped > 0;
   const where = partly ? " in the stocks we could check" : "";
+  const own = w.plans, hits = own ? new Set(own.map((h) => h.s)).size : 0; // members write their own plans: we say what happened, not what to do
   const still = new Set(w.look.map((l) => l.s)).size;
-  const lead = fresh ? `${n(fresh, "stock needs", "stocks need")} a look this week.`
+  const lead = own ? hits ? `Something you asked us to watch happened in ${n(hits, "stock")} this week.` : "Nothing you asked us to watch happened this week."
+    : fresh ? `${n(fresh, "stock needs", "stocks need")} a look this week.`
     : w.look.length ? `Nothing new needs your attention${where}. ${n(still, "stock is", "stocks are")} still worth a look, the same as a week ago.`
       : `Nothing needs your attention this week${where}. You do not have to do anything.`;
-  const subject = `Your stocks this week: ${fresh ? `${n(fresh, "needs", "need")} a look` : partly ? "your summary" : "nothing new needs your attention"}${reports ? `, ${n(reports, "earnings report")} coming` : ""}`;
+  const subject = `Your stocks this week: ${own ? hits ? `${n(hits, "plan")} to look at` : "your summary" : fresh ? `${n(fresh, "needs", "need")} a look` : partly ? "your summary" : "nothing new needs your attention"}${reports ? `, ${n(reports, "earnings report")} coming` : ""}`;
 
   const sums: string[] = [];
   if (w.total) sums.push(`Your stocks are worth ${usd(w.total.worth)}. That is ${flat(w.total.part) ? "about the same as a week ago" : `${usd(Math.abs(w.total.change))} ${w.total.change < 0 ? "less" : "more"} than a week ago (${upDown(w.total.part)})`}, with the shares you have now.${w.total.left ? ` ${n(w.total.left, "stock is", "stocks are")} not counted, for lack of a share count or price.` : ""}`);
@@ -44,6 +46,12 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
     after: [w.look.length > LINES && `${w.look.length - LINES} more on your portfolio page.`, w.look.some((l) => l.kind === "warn") && "A warning means take a look. It is not a reason to sell by itself: in our tests, selling on one did no better than holding."].filter(Boolean).join(" "),
   });
 
+  if (own?.length) parts.push({
+    title: "From your plans",
+    items: own.slice(0, LINES).map((h): Item => ({ url: chart(h.s), head: h.s, text: h.text })),
+    after: ["Is your reason for owning it still true? Open the stock to answer.", own.length > LINES && `${own.length - LINES} more on your portfolio page.`].filter(Boolean).join(" "),
+  });
+
   const changed: Item[] = [
     ...(w.reported ?? []).slice(0, LINES).map((r): Item => ({
       url: chart(r.s), head: `${r.s} reported earnings on ${day(r.day)}`,
@@ -52,19 +60,19 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
         r.move == null ? "The price has not had a full trading day to react yet." : flat(r.move) ? "The price hardly moved." : `The price ${r.move < 0 ? "fell" : "rose"} ${pct(r.move)} from the day before to the day after.`,
       ].filter(Boolean).join(" "),
     })),
-    ...w.turns.slice(0, LINES).map((t): Item => ({ url: chart(t.s), head: `${t.s}: the signal got ${t.better ? "better" : "worse"}`, text: `It went from "${t.from}" to "${t.to}". ${explainSignal(t.to)?.means ?? ""}`.trim() })),
+    ...w.turns.slice(0, LINES).map((t): Item => ({ url: chart(t.s), head: own ? `${t.s}: its direction changed` : `${t.s}: the signal got ${t.better ? "better" : "worse"}`, text: own ? `It went from "${t.from}" to "${t.to}". This is what the price did, not what comes next.` : `It went from "${t.from}" to "${t.to}". ${explainSignal(t.to)?.means ?? ""}`.trim() })),
   ];
   parts.push({
     title: "What changed",
-    rows: w.movers.slice(0, MOVERS).map((m) => ({ s: m.s, url: chart(m.s), name: m.name, move: flat(m.move) ? "0.0%" : `${m.move < 0 ? "−" : "+"}${pct(m.move)}`, tone: flat(m.move) ? 0 : Math.sign(m.move), note: [m.signal && `Signal: ${m.signal}`, m.big && "bigger move than usual"].filter(Boolean).join(" · ") })),
+    rows: w.movers.slice(0, MOVERS).map((m) => ({ s: m.s, url: chart(m.s), name: m.name, move: flat(m.move) ? "0.0%" : `${m.move < 0 ? "−" : "+"}${pct(m.move)}`, tone: flat(m.move) ? 0 : Math.sign(m.move), note: [m.signal && (own ? m.signal : `Signal: ${m.signal}`), m.big && "bigger move than usual"].filter(Boolean).join(" · ") })),
     items: changed,
-    after: [w.movers.length > MOVERS && `These moved the most. Your other ${n(w.movers.length - MOVERS, "stock is", "stocks are")} on your portfolio page.`, w.turns.length > LINES && `${n(w.turns.length - LINES, "more signal")} changed.`, (w.reported?.length ?? 0) > LINES && `${n(w.reported!.length - LINES, "more company", "more companies")} reported earnings.`, !w.reported && "We could not load last week's earnings reports."].filter(Boolean).join(" "),
+    after: [w.movers.length > MOVERS && `These moved the most. Your other ${n(w.movers.length - MOVERS, "stock is", "stocks are")} on your portfolio page.`, w.turns.length > LINES && `${n(w.turns.length - LINES, own ? "more direction" : "more signal")} changed.`, (w.reported?.length ?? 0) > LINES && `${n(w.reported!.length - LINES, "more company", "more companies")} reported earnings.`, !w.reported && "We could not load last week's earnings reports."].filter(Boolean).join(" "),
   });
 
   const ahead: Item[] = [
     ...(w.coming ?? []).slice(0, LINES).map((r): Item => ({
       url: chart(r.s), head: `${day(r.day)}: ${r.s} reports earnings${r.when === "before" ? " before the market opens" : r.when === "after" ? " after the market closes" : ""}`,
-      text: r.usual ? `Its price usually moves about ${Math.max(1, Math.round(r.usual * 100))}% around a report. Nobody can say which way.${r.fall ? ` A fall of that size would change your signal from "${r.fall.from}" to "${r.fall.to}".` : ""}` : "We do not have enough past reports to say how much it usually moves.",
+      text: r.usual ? `Its price usually moves about ${Math.max(1, Math.round(r.usual * 100))}% around a report. Nobody can say which way.${r.fall ? ` A fall of that size would change ${own ? "its direction" : "your signal"} from "${r.fall.from}" to "${r.fall.to}".` : ""}` : "We do not have enough past reports to say how much it usually moves.",
     })),
     ...(w.economy ?? []).map((d): Item => ({ url: `${o.site}/events`, head: `${day(d.day)}: ${names(d.names)}`, text: "" })),
   ];
@@ -75,7 +83,7 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
     after: [
       !ahead.length && !lost && "None of your companies has a report date we know of, and no major economic report is planned.",
       w.coming && reports > LINES && `${reports - LINES} more reports on the Events page.`,
-      w.economy?.length && "Economic reports can move the whole market. You do not need to do anything before them.",
+      w.economy?.length && `Economic reports can move the whole market.${own ? "" : " You do not need to do anything before them."}`,
       lost && `We could not load ${lost} this time. See the Events page.`,
       ahead.length && w.coming && !reports && "None of your companies has a report date we know of in these days.",
     ].filter(Boolean).join(" "),
@@ -85,7 +93,7 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
     w.unchecked.length && `We could not check ${names(w.unchecked)} this week.`,
     w.skipped && `${n(w.skipped, "stock is", "stocks are")} not in this email, because it covers up to ${w.owned - w.skipped}.`,
   ].filter(Boolean).join(" ");
-  const fine = `Prices are closing prices from ${day(w.from, false)} to ${day(w.to, false)}. Signals are for ${w.holds} holding and come from price patterns only. Not financial advice.`;
+  const fine = `Prices are closing prices from ${day(w.from, false)} to ${day(w.to, false)}. ${own ? `Directions are read for ${w.holds} holding, from prices only. This is general information, not advice for you personally.` : `Signals are for ${w.holds} holding and come from price patterns only. Not financial advice.`}`;
   const portfolio = `${o.site}/portfolio`;
 
   const text = [

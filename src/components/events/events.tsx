@@ -66,9 +66,9 @@ function useEffects(reports: string, role: RoleId): Effects {
   return state.key === key ? state.got : {};
 }
 
-type Props = { user: string; holdFor: RoleId | null; today: string; first: Span };
+type Props = { user: string; holdFor: RoleId | null; today: string; first: Span; /** members write their own plans, so this compares directions instead of signals */ plain: boolean };
 
-export function Events({ user, holdFor, today, first }: Props) {
+export function Events({ user, holdFor, today, first, plain }: Props) {
   const plan = useHoldPlan(user, holdFor);
   const [span, setSpan] = useState(first);
   const { got: cal, retry } = useLoad<Calendar>(`/api/events?from=${span.from}&to=${span.to}`);
@@ -92,7 +92,7 @@ export function Events({ user, holdFor, today, first }: Props) {
         : !cal ? <p className="notice error" role="alert">Could not load events. <button type="button" onClick={retry}>Try again</button></p>
         : (
           <>
-            <Lead cal={cal} effects={effects} role={plan.role} />
+            <Lead cal={cal} effects={effects} role={plan.role} plain={plain} />
             {(!cal.market || !cal.mine) && <p className="notice">{!cal.market && !cal.mine ? "The event dates" : cal.market ? "Your stocks' report dates" : "US economic reports"} could not be loaded. <button type="button" onClick={retry}>Try again</button></p>}
             <ol className={styles.days}>
               {days.map((d) => (
@@ -109,7 +109,7 @@ export function Events({ user, holdFor, today, first }: Props) {
                       <section className={styles.event}>
                         <h3>Earnings reports <span className={styles.tag}>Your stocks</span></h3>
                         <ul className={styles.stocks}>
-                          {cal.mine.filter((x) => x.day === d).map((r) => <Stock key={r.s} r={r} e={effects[id(r)]} />)}
+                          {cal.mine.filter((x) => x.day === d).map((r) => <Stock key={r.s} r={r} e={effects[id(r)]} plain={plain} />)}
                         </ul>
                       </section>
                     )}
@@ -118,7 +118,7 @@ export function Events({ user, holdFor, today, first }: Props) {
               ))}
             </ol>
             <NotAdvice />
-            <Notes />
+            <Notes plain={plain} />
           </>
         )}
     </main>
@@ -146,7 +146,7 @@ function Dates({ span, today, pick }: { span: Span; today: string; pick: (s: Spa
 }
 
 /** The short answer on top: how many of their stocks report, and what that means for signals. */
-function Lead({ cal, effects, role }: { cal: Calendar; effects: Effects; role: RoleId }) {
+function Lead({ cal, effects, role, plain }: { cal: Calendar; effects: Effects; role: RoleId; plain: boolean }) {
   if (!cal.mine) return null;
   if (!cal.owned) return <p className={styles.lead}>Add the stocks you own to see their earnings reports here. <Link href="/account#robinhood">Bring in from Robinhood</Link> or <Link href="/charts">type them in on Charts</Link>.</p>;
   const n = new Set(cal.mine.map((r) => r.s)).size;
@@ -156,12 +156,12 @@ function Lead({ cal, effects, role }: { cal: Calendar; effects: Effects; role: R
   return (
     <div className={styles.lead}>
       <p>{count(n)} {n === 1 ? "has" : "have"} an earnings report in these days.</p>
-      {role === "day" && <p className={styles.fine}>You plan to sell within a day, so signals are not compared here. Pick a longer time to see them.</p>}
+      {role === "day" && <p className={styles.fine}>You plan to sell within a day, so {plain ? "directions" : "signals"} are not compared here. Pick a longer time to see them.</p>}
       <ul>
-        {worse > 0 && <li className={styles.down}><i aria-hidden="true">▼</i> <b>{worse}</b> got a worse signal</li>}
-        {better > 0 && <li className={styles.up}><i aria-hidden="true">▲</i> <b>{better}</b> got a better signal</li>}
-        {risk > 0 && <li className={styles.down}><i aria-hidden="true">▼</i> <b>{risk}</b> would get a worse signal after a usual fall</li>}
-        {hope > 0 && <li className={styles.up}><i aria-hidden="true">▲</i> <b>{hope}</b> would get a better signal after a usual rise</li>}
+        {worse > 0 && <li className={styles.down}><i aria-hidden="true">▼</i> <b>{worse}</b> {plain ? "turned down" : "got a worse signal"}</li>}
+        {better > 0 && <li className={styles.up}><i aria-hidden="true">▲</i> <b>{better}</b> {plain ? "turned up" : "got a better signal"}</li>}
+        {risk > 0 && <li className={styles.down}><i aria-hidden="true">▼</i> <b>{risk}</b> {plain ? "would turn down" : "would get a worse signal"} after a usual fall</li>}
+        {hope > 0 && <li className={styles.up}><i aria-hidden="true">▲</i> <b>{hope}</b> {plain ? "would turn up" : "would get a better signal"} after a usual rise</li>}
       </ul>
     </div>
   );
@@ -177,18 +177,18 @@ function Label({ shift, text }: { shift: number; text: string }) {
 }
 
 /** One side of a coming report: what the signal becomes if the price goes that way. */
-function Side({ name, now, then }: { name: string; now: Sig | null; then: (Sig & { shift: number }) | null }) {
+function Side({ name, now, then, plain }: { plain: boolean; name: string; now: Sig | null; then: (Sig & { shift: number }) | null }) {
   if (!then) return null;
   return (
     <li>
       <span>{name}</span>
-      <span>{then.title === now?.title ? "Signal stays the same" : <>Signal becomes <b>{then.title}</b></>}</span>
-      <Label shift={then.shift} text={then.shift < 0 ? "Worse" : then.shift > 0 ? "Better" : "No real change"} />
+      <span>{then.title === now?.title ? `${plain ? "Direction" : "Signal"} stays the same` : <>{plain ? "Direction" : "Signal"} becomes <b>{then.title}</b></>}</span>
+      <Label shift={then.shift} text={then.shift < 0 ? plain ? "Turns down" : "Worse" : then.shift > 0 ? plain ? "Turns up" : "Better" : "No real change"} />
     </li>
   );
 }
 
-function Stock({ r, e }: { r: Report; e?: Effect | "failed" }) {
+function Stock({ r, e, plain }: { plain: boolean; r: Report; e?: Effect | "failed" }) {
   const when = r.when === "before" ? "before the market opens" : r.when === "after" ? "after the market closes" : "";
   const gap = r.actual != null && r.expected != null ? r.actual - r.expected : null;
   const ok = e && e !== "failed" ? e : null, { done, ahead } = ok ?? {};
@@ -197,14 +197,14 @@ function Stock({ r, e }: { r: Report; e?: Effect | "failed" }) {
       <Link href={`/charts#${encodeURIComponent(r.s)}`} prefetch={false}><b>{r.s}</b> <span>{r.name}</span></Link>
       <div className={styles.facts}>
         {gap != null && <p>Profit per share was ${r.actual!.toFixed(2)}, {Math.abs(gap) < 0.005 ? "as analysts expected" : `${gap > 0 ? "more" : "less"} than the $${r.expected!.toFixed(2)} analysts expected`}.</p>}
-        {!e && <p className={styles.fine}>Checking the signal…</p>}
+        {!e && <p className={styles.fine}>{plain ? "Checking its chart…" : "Checking the signal…"}</p>}
         {e === "failed" && <p className={styles.fine}>The effect on this stock could not be checked.</p>}
         {done && (
           <>
             <p>The price went <b className={done.move < 0 ? "neg" : "pos"}>{done.move < 0 ? "down" : "up"} {pct(done.move)}</b> around the report.</p>
             {ok!.now && done.after && done.shift != null && (
               <p className={styles.result}>
-                <Label shift={done.shift} text={done.shift < 0 ? "Signal got worse" : done.shift > 0 ? "Signal got better" : "Signal about the same"} />
+                <Label shift={done.shift} text={plain ? done.shift < 0 ? "Turned down" : done.shift > 0 ? "Turned up" : "About the same" : done.shift < 0 ? "Signal got worse" : done.shift > 0 ? "Signal got better" : "Signal about the same"} />
                 <span>{ok!.now.title === done.after.title ? <><b>{done.after.title}</b> before and after</> : <><b>{ok!.now.title}</b> before, <b>{done.after.title}</b> after</>}</span>
               </p>
             )}
@@ -212,15 +212,15 @@ function Stock({ r, e }: { r: Report; e?: Effect | "failed" }) {
         )}
         {ok && !done && (
           <>
-            <p>{when && `Comes ${when}. `}{r.actual != null && "The price has not fully reacted yet. "}{ok.now && <>Signal now: <b>{ok.now.title}</b>.</>}</p>
+            <p>{when && `Comes ${when}. `}{r.actual != null && "The price has not fully reacted yet. "}{ok.now && <>{plain ? "Direction" : "Signal"} now: <b>{ok.now.title}</b>.</>}</p>
             {ahead ? (
               <>
                 <p>It usually moves about <b>{pct(ahead.usual)}</b> on a report, up or down. That would be {usd(ahead.low)} or {usd(ahead.high)} from the last close.</p>
                 {ahead.rise && ahead.fall && ahead.rise.title === ok.now?.title && ahead.fall.title === ok.now.title ? (
-                  <p className={styles.result}><Label shift={0} text="No real change" /> <span>The signal stays the same either way.</span></p>
+                  <p className={styles.result}><Label shift={0} text="No real change" /> <span>The {plain ? "direction" : "signal"} stays the same either way.</span></p>
                 ) : <ul className={styles.sides}>
-                  <Side name={`If it rises ${pct(ahead.usual)}`} now={ok.now} then={ahead.rise} />
-                  <Side name={`If it falls ${pct(ahead.usual)}`} now={ok.now} then={ahead.fall} />
+                  <Side plain={plain} name={`If it rises ${pct(ahead.usual)}`} now={ok.now} then={ahead.rise} />
+                  <Side plain={plain} name={`If it falls ${pct(ahead.usual)}`} now={ok.now} then={ahead.fall} />
                 </ul>}
               </>
             ) : <p className={styles.fine}>Not enough past reports to say how much it usually moves.</p>}
@@ -231,16 +231,16 @@ function Stock({ r, e }: { r: Report; e?: Effect | "failed" }) {
   );
 }
 
-function Notes() {
+function Notes({ plain }: { plain: boolean }) {
   const T = EFFECT_TEST;
   return (
     <div className={styles.notes}>
       <p>Reports about the economy can move the whole market, so no stocks are listed under them. Our source has them from about a month back to three weeks ahead, and it can miss some, mostly past ones. A company appears once it has set its report date.</p>
       <details>
         <summary>How we know</summary>
-        <p>We cannot say whether a price will rise or fall on a report. In our tests, guessing the evening before was no better than a coin toss. So we show what each side would do to your signal, using the same rules as on Charts.</p>
-        <p>We checked this on {T.reports.toLocaleString("en-US")} past reports of {T.stocks} large US stocks, {T.from} to {T.to}, for people who hold for months. Where a usual fall would make the signal worse, it really got worse {T.worse.yes}% of the time. For the others it was {T.worse.no}%. Where a usual rise would make it better, it got better {T.better.yes}% of the time, against {T.better.no}%.</p>
-        <p>A signal can also change around a report for other reasons. It describes the chart and does not forecast the price.</p>
+        <p>We cannot say whether a price will rise or fall on a report. In our tests, guessing the evening before was no better than a coin toss. So we show what each side would do to {plain ? "its direction" : "your signal"}, using the same rules as on Charts.</p>
+        <p>We checked this on {T.reports.toLocaleString("en-US")} past reports of {T.stocks} large US stocks, {T.from} to {T.to}, for people who hold for months. Where a usual fall would {plain ? "turn the direction down, it really turned down" : "make the signal worse, it really got worse"} {T.worse.yes}% of the time. For the others it was {T.worse.no}%. Where a usual rise would {plain ? "turn it up, it turned up" : "make it better, it got better"} {T.better.yes}% of the time, against {T.better.no}%.</p>
+        <p>A {plain ? "direction" : "signal"} can also change around a report for other reasons. It describes the chart and does not forecast the price.</p>
       </details>
     </div>
   );

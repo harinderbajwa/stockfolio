@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { around, shift, signalAt, until, withDay } from "@/lib/chart-rules/effects";
+import { factsAt } from "@/lib/chart-rules/facts";
+import { getFeatures } from "@/lib/features";
 import { roleById } from "@/lib/chart-rules/ladder";
 import { mergePosition } from "@/lib/chart-rules/position";
 import { earningsMove } from "@/lib/chart-rules/risk";
@@ -24,12 +26,12 @@ const money = (v: number) =>
 type Advice = { key: string; title: string; tone: string } | null;
 const sig = (a: Advice): Sig | null => (a && a.key !== "none" ? { title: a.title, tone: a.tone as Tone } : null);
 
-async function effect(s: string, day: string, role: RoleId, pos: unknown): Promise<Effect> {
+async function effect(s: string, day: string, role: RoleId, pos: unknown, facts: boolean): Promise<Effect> {
   const [{ src }, reports] = await Promise.all([loadBars(s, role), getReports(s)]);
   const daily = src["1d"] as { t: string; c: number }[], at = around(daily, day);
   if (!at) throw new Error("no prices");
   // A day trader is out by the close, so a report does not change that signal.
-  const read = (x: typeof src): Advice => (role === "day" ? null : signalAt(x, roleById[role], pos, money));
+  const read = (x: typeof src): Advice => (role === "day" ? null : facts ? factsAt(x, roleById[role], money) : signalAt(x, roleById[role], pos, money));
 
   if (at.after) {
     const before = read(until(src, at.before.t)), after = read(until(src, at.after.t));
@@ -55,9 +57,10 @@ export async function GET(req: NextRequest) {
   const symbols = [...new Set(asked.map(([s]) => s))];
 
   // Row level security limits both to the member's own rows.
-  const [typed, imported] = await Promise.all([
+  const [typed, imported, { member_plans }] = await Promise.all([
     db.from("holdings").select("symbol, owns, paid, shares, budget").in("symbol", symbols),
     db.from("imported_positions").select("symbol, shares, paid").in("symbol", symbols),
+    getFeatures(),
   ]);
   const num = (v: unknown) => (v == null ? null : Number(v));
   const out = await Promise.all(asked.map(async ([s, day]) => {
@@ -66,7 +69,7 @@ export async function GET(req: NextRequest) {
       t && { owns: t.owns, paid: num(t.paid), shares: num(t.shares), budget: num(t.budget) },
       i && { shares: Number(i.shares), paid: num(i.paid) },
     );
-    return pos?.owns ? effect(s, day, role, pos).catch(() => null) : null; // the page says it could not be checked
+    return pos?.owns ? effect(s, day, role, pos, member_plans).catch(() => null) : null; // the page says it could not be checked
   }));
   return NextResponse.json(out.filter(Boolean), { headers: { "cache-control": "private, no-store" } });
 }

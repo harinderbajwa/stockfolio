@@ -10,10 +10,10 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 /**
  * @param {{ first: HTMLElement | null, below: HTMLElement, line: HTMLElement | null }} places the two places for the card, and the line under the signal.
  *   Without `first` the card has a tab of its own, where it is always open
- * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string, onRead: (V: any) => void }} ctx onRead gets the letter and its words, or null
+ * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string, onRead: (V: any) => void, plain?: boolean }} ctx plain: there is no trade signal on the page; onRead gets the letter and its words, or null
  */
 export function mountCompany({ first, below, line }, ctx) {
-  const { esc, on } = ctx;
+  const { esc, on } = ctx, apart = ctx.plain ? '' : ' It does not change the trade signal.';
   const got = {}; // symbol -> the answer of /api/company, 'loading' or 'failed'
   let x = null, opened = false, disposed = false;
 
@@ -62,7 +62,7 @@ export function mountCompany({ first, below, line }, ctx) {
     const V = readCompany(r, today());
     if (V.group) return `<p class="stance ${V.tone}"><b>${esc(V.title)}</b></p><p class="lead1">${esc(V.text)}</p>` + (x.newer || V.old ? `<p class="warnline">${esc(newer('comparison') ?? V.old)}</p>` : '')
       + `<div class="five"><ul class="factors">${groupParts(r).map(([name, p, word]) => `<li><div class="top"><b>${esc(name)}</b><span>${esc(word)}</span></div>${bar(p)}</li>`).join('')}</ul></div>`
-      + `<p class="d apart">From its report filed ${date(r.filed)}. This is about the company, not about where its price is going, and it does not say how safe the company is. It does not change the trade signal.</p>`
+      + `<p class="d apart">From its report filed ${date(r.filed)}. This is about the company, not about where its price is going, and it does not say how safe the company is.${apart}</p>`
       + `<details><summary>How we know</summary>${groupProof(r).map(t => `<p>${esc(t)}</p>`).join('')}</details>`;
     if (!V.letter) return `<p class="stance"><b>${esc(V.title)}</b></p><p class="lead1">${esc(V.text)}</p>`;
     const d = ctx.depth(), W = companyWarnings(r), shown = d ? W : W.slice(0, 3);
@@ -72,7 +72,7 @@ export function mountCompany({ first, below, line }, ctx) {
       + `<div class="five">${factorBars(r, d > 0)}</div>`
       + (shown.length ? `<div class="know"><h3>Good to know</h3><ul>${shown.map(w => `<li>${esc(w)}</li>`).join('')}</ul>${W.length > shown.length ? `<p class="d">and ${W.length - shown.length} more under “Why this letter?”</p>` : ''}</div>` : '')
       + (d === 2 ? `<div class="all">${details(r)}</div>` : '')
-      + `<p class="d apart">From its report filed ${date(r.filed)}, at the share price of ${date(r.asOf)}. The letter is about the company, not about where its price is going. It does not change the trade signal.</p>`
+      + `<p class="d apart">From its report filed ${date(r.filed)}, at the share price of ${date(r.asOf)}. The letter is about the company, not about where its price is going.${apart}</p>`
       + (d ? proof() : '')
       + ctx.depthBar('Why this letter?', 'Show all comparisons');
   }

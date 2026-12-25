@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 
-export type Tip = { means: string; todo: string; /** what to do in a few words, always shown */ short?: string };
+export type Tip = { means: string; /** "" when we only explain */ todo: string; /** what to do in a few words, always shown */ short?: string };
 
 /**
  * Explains something in plain words without adding text to the page. With a mouse it opens
@@ -44,7 +44,7 @@ export function useTip(label: string, tip: Tip | null, heading?: string) {
           <div className={`tipbox ${heading ? "rowtip" : ""}`}>
             {heading && <p><b>{heading}</b></p>}
             <p><b>What it means</b>{tip.means}</p>
-            <p><b>What you can do</b>{tip.todo}</p>
+            {tip.todo && <p><b>What you can do</b>{tip.todo}</p>}
           </div>
         )}
       </div>

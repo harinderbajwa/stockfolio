@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail } from "./email";
 import { activeMember } from "./prices";
 import { nyClock } from "./rules";
-import { readWeek, weekOf } from "./week";
+import { planHits, readWeek, weekOf } from "./week";
 import { renderWeek } from "./week-email";
 
 // Sends the weekly email to everyone who turned it on. Called by /api/cron/weekly on Saturday, and
@@ -42,7 +42,7 @@ export async function runWeekly(opts: { now?: Date; force?: boolean } = {}): Pro
     const { holdings, failed } = await loadHoldings(db, a.user_id);
     if (failed) throw new Error("could not read their stocks");
     // Sunday is the last try, so then it goes out with what there is.
-    const w = await readWeek(holdings, to.holdFor ?? DEFAULT_ROLE, { now, patient: weekday !== 0 });
+    const w = await readWeek(holdings, to.holdFor ?? DEFAULT_ROLE, { now, patient: weekday !== 0, plans: await planHits(db, a.user_id, now) });
     if (!w) { report.empty++; return; }
 
     // Claim it first, so that two overlapping runs cannot both send it.

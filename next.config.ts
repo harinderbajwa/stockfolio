@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     "/api/prices/[symbol]": ["./data/prices/**/*"],
     "/api/portfolio/signals": ["./data/prices/**/*"],
     "/api/company/[symbol]": ["./data/company-rating/**/*"],
+    "/api/about/[symbol]": ["./data/company-rating/**/*"],
+    "/api/cron/plans": ["./data/company-rating/**/*"],
     "/api/cron/record": ["./data/company-rating/**/*"],
     "/admin/record": ["./data/company-rating/**/*"],
     "/admin/outlooks": ["./data/outlooks/**/*"],

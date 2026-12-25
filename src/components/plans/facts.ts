@@ -1,0 +1,9 @@
+import type { RoleId } from "@/lib/hold";
+import type { Position } from "./picture";
+
+/** What the chart engine knows about the stock on screen. The rest of it is only for the rules in chart-rules. */
+export type Facts = {
+  sym: string; name: string; now: number; daily: { t: string; c: number }[]; market: { t: string; c: number }[] | null; ride: { low: number; high: number } | null; fundItself: boolean;
+  L: { role: RoleId }; pos: Position; /** their answers about owning stocks are loaded */ answered: boolean; /** crypto or an imported file */ basic: boolean; /** an imported file */ own: boolean; loading: boolean;
+  about: (v: number) => string; next: string | null; info?: unknown; rating?: unknown;
+};

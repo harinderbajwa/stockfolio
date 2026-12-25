@@ -83,7 +83,7 @@ function BuyPlans() {
 }
 
 /** The member's email alerts, on the account page. */
-export function AlertsManager() {
+export function AlertsManager({ plain }: { /** members write their own plans, so alerts say what a price did */ plain: boolean }) {
   const [rows, setRows] = useState<Alert[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,8 +122,9 @@ export function AlertsManager() {
     <section id="alerts" data-part="Email alerts">
       <h2>Email alerts</h2>
       <p className="muted">
-        You get an email when a stock you chose turns into a buy signal or a warning for your trading role. Turn alerts on from the
-        Trade signal card on <Link href="/charts">Charts</Link>.
+        {plain ? <>To hear when something you care about happens, write it in your plan for that stock on <Link href="/charts">Charts</Link>. Alerts you turned on earlier are listed here. They now say what the price did, not what to do.</>
+          : <>You get an email when a stock you chose turns into a buy signal or a warning for your trading role. Turn alerts on from the
+            Trade signal card on <Link href="/charts">Charts</Link>.</>}
       </p>
       {rows === null ? (
         <p className="muted">Loading…</p>

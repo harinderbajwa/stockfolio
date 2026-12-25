@@ -17,7 +17,7 @@ const FIELDS = [
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, onChange: () => void, onReady: () => void }} ctx onChange runs when the open stock's answer changes, onReady once the saved answers are in
+ * @param {{ esc: (s: any) => string, on: Function, onChange: () => void, onReady: () => void, plain?: boolean }} ctx plain: leave out what only advice needs; onChange runs when the open stock's answer changes, onReady once the saved answers are in
  */
 export function mountHoldings(box, ctx) {
   const { esc, on, onChange } = ctx;
@@ -100,8 +100,9 @@ export function mountHoldings(box, ctx) {
       + (rh.paid && rh.estimated ? '<p class="d">The average is an estimate, because you sold some. <a href="/account#averages">Enter the one Robinhood shows</a></p>' : '') : '';
     let h = known || `<div class="q"><span id="sf-own">Do you own ${esc(sym)}?</span><div class="seg" role="group" aria-labelledby="sf-own">`
       + `<button type="button" data-a="no" aria-pressed="${a?.owns === false}" ${dis}>No</button><button type="button" data-a="yes" aria-pressed="${a?.owns === true}" ${dis}>Yes</button></div></div>`;
-    if (!a) h += '<p class="d">Optional. Your answer makes the advice fit you.</p>';
-    if (a) h += '<form novalidate><p class="d">All optional.</p>' + FIELDS.filter(f => (a.owns || f[2]) && !(rh && (f[0] === 'shares' || f[0] === 'paid' && rh.paid))).map(([k, own, other, sign, eg]) =>
+    if (!a) h += `<p class="d">Optional. ${ctx.plain ? 'It shows your gain or loss here.' : 'Your answer makes the advice fit you.'}</p>`;
+    const fields = a ? FIELDS.filter(f => (a.owns || f[2]) && !(ctx.plain && (!a.owns || f[0] === 'budget')) && !(rh && (f[0] === 'shares' || f[0] === 'paid' && rh.paid))) : [];
+    if (a && (!ctx.plain || fields.length)) h += '<form novalidate><p class="d">All optional.</p>' + fields.map(([k, own, other, sign, eg]) =>
       `<div class="f"><label for="sf-${k}">${a.owns ? own : other}</label><span class="amt"><span aria-hidden="true">${sign}</span>`
       + `<input id="sf-${k}" data-a="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="${eg}" value="${a[k] == null ? '' : a[k].toLocaleString('en-US', { maximumFractionDigits: 6 })}" ${dis}></span></div>`).join('')
       + `<p class="act"><button type="submit" data-a="save" ${dis}>Save</button>${rh ? '' : `<button type="button" class="quiet" data-a="clear" ${dis}>Clear my answer</button>`}</p></form>`;
