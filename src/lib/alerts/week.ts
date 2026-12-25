@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { around, shift, signalAt, until, withDay } from "@/lib/chart-rules/effects";
+import { signalAt } from "@/lib/advice/effects";
+import { around, shift, until, withDay } from "@/lib/chart-rules/effects";
 import { readRange, WEEK } from "@/lib/chart-rules/events";
 import { factsAt } from "@/lib/chart-rules/facts";
 import { roleById } from "@/lib/chart-rules/ladder";
@@ -66,7 +67,7 @@ export async function planHits(db: SupabaseClient, userId: string, now: Date): P
   return (data ?? []).map((r) => ({ s: r.symbol as string, text: r.text as string }));
 }
 
-type Advice = { key: string; tone: string; title: string } | null;
+type Advice = { key: string; tone: string; title: string; rising?: boolean } | null;
 type Checked = { h: Holding; name: string; price: number; then: number; big: boolean; now: Advice; before: Advice; fall: (usual: number) => Advice; daily: { t: string; c: number }[] };
 
 /** Runs `fn` over `items`, `AT_ONCE` at a time, and keeps their order. */
@@ -81,7 +82,7 @@ async function each<T, R>(items: T[], fn: (x: T) => Promise<R>): Promise<R[]> {
  * Everything the email needs. Null when the member owns nothing we can check.
  * With `patient`, it throws when many prices are out of reach, so that a later run can do better.
  */
-export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean; /** say what charts did, not what to do, and add what happened in their plans */ plans?: Week["plans"] } = {}): Promise<Week | null> {
+export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean; /** from planHits: say what charts did, not what to do, and add what happened in their plans. Null for the version with signals, so nobody gets advice by leaving it out */ plans: Week["plans"] }): Promise<Week | null> {
   const now = opts.now ?? new Date(), { today, end, start } = weekOf(now);
   const all = holdings.filter((h) => TICKER_RE.test(h.s) && !h.s.endsWith("-USD"));
   if (!all.length) return null;
@@ -169,7 +170,7 @@ export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now
   });
 
   return {
-    plans: opts.plans ?? null,
+    plans: opts.plans,
     from, to, owned: all.length, holds: role.name.toLowerCase(),
     total: was ? { worth, change: worth - was, part: worth / was - 1, left: all.length - counted.length } : null,
     market: last[4] / first[4] - 1,

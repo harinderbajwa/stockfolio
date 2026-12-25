@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "check:wording": "node scripts/check-wording.mjs",
+    "prebuild": "node scripts/check-wording.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

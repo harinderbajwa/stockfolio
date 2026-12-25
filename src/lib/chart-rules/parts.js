@@ -1,5 +1,6 @@
 // "Buy in parts": spreading one purchase over three, a month apart, or sooner after a 10% drop.
 //
+// This is the arithmetic of a plan someone chose. Whether to offer one is in src/lib/advice/parts.js.
 // It is for someone who already wants to own the stock. It does not predict the price and it is
 // not a way to earn more: see PARTS_TEST. Pure functions, no I/O.
 
@@ -30,16 +31,6 @@ export function monthLater(day) {
 
 /** The price that brings the next part forward. */
 export const dropPrice = price => Math.round(price * (1 - PARTS_DROP) * 100) / 100;
-
-/**
- * Whether to offer it: the stock is going up overall, the advice does not say to stay away, and
- * the holding time is long enough for three monthly parts.
- * @param {{ side: number, state: string }} L readLadder result
- * @param {{ key: string } | null} A advice, or null when they have not said if they own it
- * @param {string} role
- */
-export const offerParts = (L, A, role) => (role === 'medium' || role === 'long') && L.side > 0
-  && ['signal', 'wait-trigger', 'wait-pullback'].includes(L.state) && (!A || ['buy', 'wait', 'add', 'hold'].includes(A.key));
 
 /**
  * One part of the money in words, such as "$667, about 3 shares".

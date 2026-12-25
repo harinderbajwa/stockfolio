@@ -39,16 +39,15 @@ export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export type AlertMailInput = {
-  kind: "signal" | "forming";
   symbol: string;
   name: string;
   roleName: string;
   roleHolds: string;
+  /** The caller words it: facts (chart-rules/facts.js), or advice in the version with signals (src/lib/advice). */
   title: string;
-  summary: string;
-  /** Advice for a member who said whether they own the stock; replaces the general wording. */
-  advice?: { text: string; note: string; rows: [string, string][] } | null;
-  plan: { side: number; entry: string; invalidation: string; targets: string[]; rr: number | null } | null;
+  text: string;
+  note: string;
+  rows: [string, string][];
   chartUrl: string;
   manageUrl: string;
   unsubscribeUrl: string;
@@ -56,23 +55,8 @@ export type AlertMailInput = {
 
 /** Subject, HTML and plain text for one alert. The explanation stays on the chart, shown on request. */
 export function renderAlert(a: AlertMailInput): { subject: string; html: string; text: string } {
-  const lead = a.advice
-    ? a.advice.text
-    : a.kind === "signal"
-      ? `${a.title} on ${a.symbol}: the trigger has fired, so this is the time to act if you trade it.`
-      : `${a.title} on ${a.symbol}: price is at the point of interest. Not time to act yet; you will get another email when the trigger fires.`;
+  const { text: lead, note: summary, rows } = a;
   const subject = `${a.title}: ${a.symbol} (${a.roleName.toLowerCase()})`;
-  const summary = a.advice ? a.advice.note : a.summary;
-  const rows: [string, string][] = a.advice
-    ? a.advice.rows
-    : a.plan
-    ? [
-        [a.kind === "signal" ? "Entry" : "Price now", a.plan.entry],
-        [a.plan.side > 0 ? "Wrong below" : "Wrong above", a.plan.invalidation],
-        ...(a.plan.targets.length ? [["Targets", a.plan.targets.join(", ")] as [string, string]] : []),
-        ...(a.plan.rr != null ? [["Reward to risk", `${a.plan.rr.toFixed(1)} to 1`] as [string, string]] : []),
-      ]
-    : [];
 
   const text = [
     lead,
@@ -106,7 +90,7 @@ You get this because you turned on alerts for ${esc(a.symbol)} with the ${esc(a.
 const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v);
 
 /** The one email about a price the member picked. It asks them to look again; it does not say to sell. */
-export function renderPriceAlert(a: { /** members write their own plan, so there are no four questions */ plans?: boolean; symbol: string; picked: number; price: number; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
+export function renderPriceAlert(a: { /** members write their own plan, so there are no four questions. Not optional, so nobody gets the other wording by leaving it out */ plans: boolean; symbol: string; picked: number; price: number; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
   const subject = `${a.symbol} fell to your price of ${usd(a.picked)}`;
   const lead = `This is the price where you wanted to think again. ${a.symbol} is now at ${usd(a.price)}.`;
   const todo = a.plans ? "Is your reason for owning it still true?" : "It is not a reason to sell by itself. Check whether your reasons for owning it still hold, and how much more you could accept losing.";

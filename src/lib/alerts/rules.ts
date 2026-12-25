@@ -82,7 +82,7 @@ export function isDue(role: RoleId, lastChecked: Date | null, now: Date, force =
   return slot(now) > slot(lastChecked);
 }
 
-/** Owner advice (position.js) worth acting on. */
+/** Owner advice (src/lib/advice/position.js) worth acting on. */
 const OWNER_ACT = ["own-warn", "own-trim", "own-add"];
 /** Owner heads-ups, sent only when the member asked to hear when it gets close. */
 const OWNER_CLOSE = ["own-lean", "own-lean-close", "own-hold-close"];

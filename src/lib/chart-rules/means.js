@@ -1,18 +1,19 @@
 // "What this means for you": everything the page says about one stock, line by line, each with the numbers
 // behind it, the rule, how the rule did when we tested it, and what we don't know. It only brings together
-// what other files work out. It never predicts, never names a cause and never says to sell.
+// what other files work out. It never predicts, never names a cause and
+// never says what to do. The version with signals puts its advice on top in src/lib/advice/means.js.
 // Pure functions, no I/O.
 import { GROUP_TEST, shareInWords } from './group.js';
 import { RISK_TEST } from './risk.js';
 import { COMPANY_TEST } from './company.js';
 import { EVENT_TEST } from './events.js';
-import { PERIOD, WARNING_CAVEAT } from './plain.js';
+import { PERIOD } from './plain.js';
 import { around } from './effects.js';
 import { isFiller, matchMoves, partOfDay, RESULTS } from './timing.js';
 
 const percent = v => `${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.0995 ? 1 : 0)}%`;
 const moved = v => Math.abs(v) < 0.0005 ? 'did not move' : `${v < 0 ? 'fell' : 'rose'} ${percent(v)}`;
-const upDown = v => Math.abs(v) < 0.0005 ? 'level' : `${v < 0 ? 'down' : 'up'} ${percent(v)}`;
+export const upDown = v => Math.abs(v) < 0.0005 ? 'level' : `${v < 0 ? 'down' : 'up'} ${percent(v)}`;
 const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const clock = at => new Date(at * 1000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }) + ' ET';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -35,22 +36,17 @@ export const NOT_USED = 'Analyst ratings and price targets, bets against the sto
  * @typedef {{ id: string, head: string, text: string, tag: { word: string, ok: boolean }, used: [string, string][], rule: string, test: string, gap: string, links: { name: string, url: string }[] }} Line
  */
 
-/** `plain` leaves out everything about what to do: members write their own plan then (src/lib/plans.ts). */
-function trendLine({ sym, L, A, bias, now, exact, plain }) {
+/** What the last highs and lows did. */
+function trendLine({ sym, L, bias, now, exact }) {
   const S = L.side, period = PERIOD[L.role], long = L.role === 'medium' || L.role === 'long', none = L.state === 'no-data';
-  // an owner is also told when the price fell through the level that held it up, or came close to one where it turned back before
-  const broke = A?.key === 'warn' && S >= 0, turn = A?.key === 'trim', warns = S < 0 || broke;
   const last = type => { const p = bias?.ok ? bias.swings.filter(z => z.type === type).slice(-2).map(z => exact(z.p)) : []; return p.length === 2 && [`Last two ${type === 'H' ? 'highs' : 'lows'}`, p.join(', then ')]; };
-  const more = plain ? '' : ', so no reason to buy more yet';
-  const direction = S > 0 ? 'Its last high and low were both higher than the ones before.' : S < 0 ? `Its last high and low were both lower than the ones before${more}.` : `No clear direction over ${period}${more}.`;
   return {
-    id: 'trend', head: none ? `${sym} is too new to read` : broke ? 'It fell below a price that was holding it up' : S ? `${S > 0 ? 'Rising' : 'Falling'} over ${period}` : `No clear direction over ${period}`,
-    text: none ? 'Too few past prices for the time you plan to hold.' : broke ? `${A.text.replace(WARNING_CAVEAT, '').trim()} That is a reason to check why you own it.`
-      : turn ? A.text : S ? direction : `Its highs and lows point different ways${more}.`,
-    tag: !none && long && (S || broke) ? { word: 'Tested, does not predict', ok: false } : UNTESTED, used: [last('H'), last('L'), ['Price now', exact(now)]].filter(Boolean),
+    id: 'trend', head: none ? `${sym} is too new to read` : S ? `${S > 0 ? 'Rising' : 'Falling'} over ${period}` : `No clear direction over ${period}`,
+    text: none ? 'Too few past prices for the time you plan to hold.' : S ? `Its last high and low were both ${S > 0 ? 'higher' : 'lower'} than the ones before.` : 'Its highs and lows point different ways.',
+    tag: !none && long && S ? { word: 'Tested, does not predict', ok: false } : UNTESTED, used: [last('H'), last('L'), ['Price now', exact(now)]].filter(Boolean),
     rule: 'Last two highs and last two lows both going up: rising. Both going down: falling. Anything else: no clear direction.',
-    test: none ? 'There is nothing to test yet.' : !S && !broke ? 'Not tested by itself.' : !long ? 'Not tested for a holding time this short. For longer ones it did not predict the price.'
-      : `No, it does not predict. After ${plain ? warns ? 'a fall like this' : 'a rise like this' : `our ${warns ? 'warnings' : 'buy signals'}`}, prices did about as well as ${warns ? 'at other times' : 'other stocks did'} (164 large US stocks, 1995 to 2026).`,
+    test: none ? 'There is nothing to test yet.' : !S ? 'Not tested by itself.' : !long ? 'Not tested for a holding time this short. For longer ones it did not predict the price.'
+      : `No, it does not predict. After ${S < 0 ? 'a fall like this' : 'a rise like this'}, prices did about as well as ${S < 0 ? 'at other times' : 'other stocks did'} (164 large US stocks, 1995 to 2026).`,
     gap: 'Where it goes from here. No signal we tested could tell.', links: [yahoo(sym)],
   };
 }
@@ -201,17 +197,15 @@ function newsLine({ sym, live, info }) {
   };
 }
 
-function changeLine({ sym, L, A, pos, bias, exact, now, plain }) {
-  const S = L.side, exit = pos?.owns ? A?.exit : null, level = S && bias?.ok && !bias.protBroken ? bias.protected?.p : null, warned = A?.key === 'warn' && S >= 0, parts = [];
-  const chart = { '1h': 'hour', '4h': 'four hours', '1d': 'day', '1w': 'week', '1mo': 'month' }[bias?.tf] ?? 'candle';
-  if (S < 0) parts.push(level ? `A ${chart} that ends above ${exact(level)}, or a new pair of higher highs and higher lows, would end this ${plain ? 'fall' : 'warning'}.` : `A new pair of higher highs and higher lows would end this ${plain ? 'fall' : 'warning'}.`);
-  else if (warned) parts.push('A new pair of higher highs and higher lows would end this warning.');
-  else if (S > 0 && (exit ?? level) != null) parts.push(`A ${chart} that ends below ${exact(exit ?? level)} would break the rise this goes by${exit != null ? ', and turn this into a warning to look again' : ''}.`);
-  else if (exit != null) parts.push(`A fall below ${exact(exit)}, the bottom of its recent range, would turn this into a warning to look again. Two higher highs and lows in a row would make it a rise.`);
-  else parts.push(L.state === 'no-data' ? 'More past prices. We need them before we can read the chart.' : S > 0 ? 'Two lower highs and lows in a row would turn the rise into a fall.' : 'Two higher highs and lows in a row make it a rise, two lower ones a fall.');
-  const at = exit ?? level;
+/** The time one candle of the big picture chart covers. */
+export const candleOf = bias => ({ '1h': 'hour', '4h': 'four hours', '1d': 'day', '1w': 'week', '1mo': 'month' })[bias?.tf] ?? 'candle';
+function changeLine({ sym, L, bias, exact, now }) {
+  const S = L.side, level = S && bias?.ok && !bias.protBroken ? bias.protected?.p : null, chart = candleOf(bias);
+  const text = S < 0 ? level ? `A ${chart} that ends above ${exact(level)}, or a new pair of higher highs and higher lows, would end this fall.` : 'A new pair of higher highs and higher lows would end this fall.'
+    : S > 0 && level != null ? `A ${chart} that ends below ${exact(level)} would break the rise this goes by.`
+      : L.state === 'no-data' ? 'More past prices. We need them before we can read the chart.' : S > 0 ? 'Two lower highs and lows in a row would turn the rise into a fall.' : 'Two higher highs and lows in a row make it a rise, two lower ones a fall.';
   return {
-    id: 'change', head: 'What would change this answer', text: parts.join(' '), tag: RULE, used: [['Price now', exact(now)], at != null && !warned && [S < 0 ? 'The high to beat' : 'The price to watch', `${exact(at)}, ${upDown(at / now - 1)} from now`]].filter(Boolean),
+    id: 'change', head: 'What would change this answer', text, tag: RULE, used: [['Price now', exact(now)], level != null && [S < 0 ? 'The high to beat' : 'The low it is built on', `${exact(level)}, ${upDown(level / now - 1)} from now`]].filter(Boolean),
     rule: 'The answer goes by the same highs and lows as the first line. We read them again each time a new candle closes. It also changes with the time you plan to hold.',
     test: 'This is where our rule changes its mind. It does not say what happens next.', gap: 'When it will happen, if it does.', links: [yahoo(sym)],
   };
@@ -232,7 +226,7 @@ export function readMeans(x) {
   const news = info && !x.fundItself && newsLine(x);
   if (news) lines.push(news);
   lines.push(changeLine(x));
-  const c = x.sym === 'SPY' ? null : x.drop, g = c?.group, part = pos?.owns && x.weight ? `${x.sym} is ${x.weight.share < 0.01 ? 'under 1%' : `${Math.round(x.weight.share * 100)}%`} of your stocks${x.heavy ? ', which is a lot in one company, so put new money elsewhere' : ''}.` : '';
+  const c = x.sym === 'SPY' ? null : x.drop, g = c?.group, part = pos?.owns && x.weight ? `${x.sym} is ${x.weight.share < 0.01 ? 'under 1%' : `${Math.round(x.weight.share * 100)}%`} of your stocks${x.heavy ? ', which is a lot in one company' : ''}.` : '';
   const cause = !c || c.kind === 'small' ? '' : c.kind === 'market' ? `The whole market fell with ${x.sym}.` : c.kind === 'group' || c.kind === 'partgroup' ? `${cap(shareInWords(g.share))} of its fall since ${date(c.since)} matches ${g.name}.` : '';
   return { sum: [cause, part].filter(Boolean).join(' '), lines };
 }

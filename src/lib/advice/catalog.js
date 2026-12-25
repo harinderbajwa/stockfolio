@@ -1,8 +1,8 @@
 // The signal rules sorted for people: which rules belong together, in what order they are used,
 // what each one does in everyday words, and which holding times it says something about.
 //
-// The owner's rules page (/admin/rules) shows this next to library.js (the technical text and the
-// videos), settings.js (the numbers) and impact.js (how often each rule matters). A rule that is
+// The owner's rules page (/admin/rules) shows this next to lessons.js (the technical text),
+// and in src/lib/chart-rules library.js (the videos), settings.js (the numbers) and impact.js (how often each rule matters). A rule that is
 // missing here shows up on that page under "Not sorted yet". It never changes a signal.
 
 /**

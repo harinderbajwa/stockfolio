@@ -1,12 +1,13 @@
 // "What this means for you": every line the page says about a stock, each with a button that opens why.
-// The words come from src/lib/chart-rules/means.js. Also fills in the company's own numbers next to the
+// The words come from src/lib/chart-rules/means.js, or with our advice in them from src/lib/advice/means.js. Also fills in the company's own numbers next to the
 // key numbers. chart-engine.js loads the data and says when to paint.
-import { figureRows, newerNote, NOT_USED, readMeans } from '@/lib/chart-rules/means';
+import { figureRows, newerNote, NOT_USED } from '@/lib/chart-rules/means';
 
 /**
  * @param {HTMLElement} box
  * @param {HTMLElement} figures holds the company numbers, with its heading in the element around it
- * @param {{ esc: (s: any) => string, on: Function, onRead: (n: number) => void }} ctx onRead gets how many lines there are
+ * @param {{ esc: (s: any) => string, on: Function, read: (x: any) => { sum: string, lines: any[] }, onRead: (n: number) => void }} ctx read makes the lines, and
+ *   onRead gets how many there are
  */
 export function mountMeans(box, figures, ctx) {
   const { esc, on } = ctx, card = box.closest('[data-gate], .sec'), around = figures.parentElement;
@@ -27,7 +28,7 @@ export function mountMeans(box, figures, ctx) {
     around.hidden = !f;
     if (f !== figs) figures.innerHTML = figs = f;
     if (!x) { box.innerHTML = shown = ''; all = []; return; }
-    const M = readMeans(x), every = M.lines.every(l => open.has(l.id));
+    const M = ctx.read(x), every = M.lines.every(l => open.has(l.id));
     all = M.lines.map(l => l.id);
     const h = `<div class="lead"><div><p class="stance ${x.tone}"><b>${esc(x.title)}</b></p>${M.sum ? `<p>${esc(M.sum)}</p>` : ''}</div><button type="button" data-every aria-pressed="${every}">${every ? 'Close all reasons' : 'Open all reasons'}</button></div>`
       + `<ol>${M.lines.map(line).join('')}</ol>`

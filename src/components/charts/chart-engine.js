@@ -4,13 +4,21 @@
 // elements by data-el, loads prices from /api/prices, and cleans up on unmount.
 /* eslint-disable */
 import * as LC from 'lightweight-charts';
-import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
+import { LESSON_VIDEOS, ruleById, RULES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { factVerdict } from '@/lib/chart-rules/facts';
-import { adviseFor, belowAdvice, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
+import { gainWords, shareWords } from '@/lib/chart-rules/position';
 import { findShape } from '@/lib/chart-rules/shapes';
-import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
+import { compareDrop } from '@/lib/chart-rules/decide';
+import { readMeans } from '@/lib/chart-rules/means';
+// what to do, for the version with signals only: never reached when `plans` is on
+import { isFalling, thinkAgainPrice } from '@/lib/advice/decide';
+import { ladderWords } from '@/lib/advice/ladder';
+import { readAdvice } from '@/lib/advice/means';
+import { offerParts } from '@/lib/advice/parts';
+import { adviseFor, belowAdvice, budgetAdvice, weightAdvice } from '@/lib/advice/position';
+import { explainSignal, plainChecks, plainVerdict } from '@/lib/advice/words';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
 import { mountWatchlists } from './watchlists';
@@ -22,7 +30,6 @@ import { mountRisk } from './risk';
 import { mountCompany } from './company';
 import { mountMeans } from './means';
 import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
-import { offerParts } from '@/lib/chart-rules/parts';
 import { mountTrades } from './trades';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
@@ -118,7 +125,7 @@ export function mountChart(root, features = {}, hold = {}) {
   let lists = null;
   const wl = mountWatchlists($('wl'), $('star'), { open: s => { lists?.close(); openSym(s); }, esc, money: (v, s) => money(v, s), name: s => meta(s).n, store, on, say: text => { if (lists && !lists.isOpen()) $('hint').textContent = text; } });
   cleanups.push(() => wl.dispose());
-  const alerts = mountAlerts($('alert'), { esc, on, roleName: id => roleById[id]?.name || id, onChange: again });
+  const alerts = mountAlerts($('alert'), { esc, on, plain: plans, roleName: id => roleById[id]?.name || id, onChange: again });
   cleanups.push(() => alerts.dispose());
   const holdings = mountHoldings($('own'), { esc, on, plain: plans, onChange: () => { tellOwned(); alerts.setPosition(holdings.get(S.sym)); lists?.refresh(); if (index.length) ladderRead(S.sym); }, onReady: () => { tellOwned(); again(); } });
   cleanups.push(() => holdings.dispose());
@@ -222,7 +229,7 @@ export function mountChart(root, features = {}, hold = {}) {
     onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
-  const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => { if (tabbed) tabs.say('means', plans ? `${n} points and sources` : `${n} points, and why`); } });
+  const means = mountMeans($('means'), $('figures'), { esc, on, read: plans ? readMeans : readAdvice, onRead: n => { if (tabbed) tabs.say('means', plans ? `${n} points and sources` : `${n} points, and why`); } });
   /** Its industry, news, filings, last report and figures, with the prices of the industry's fund: symbol -> { info, fund }. While loading it is {}, and info is null when that failed. */
   const about = {};
   let market = null; // daily prices of the S&P 500 fund
@@ -586,13 +593,12 @@ export function mountChart(root, features = {}, hold = {}) {
     await Promise.all([...new Set([role.setup, role.bias].map(tf => TIMEFRAMES[tf].src))].map(async k => { try { src[k] = await loadSrc(s, k); } catch {} }));
     if (disposed || s !== S.sym || role.id !== S.role) return;
     const r = readHealth(role, src, { fmt: v => money(v, s), market, marketName: MKT });
-    const videos = Object.values(SOURCES).filter(v => !v.duplicateOf).length;
-    readPaint = () => paintRead(r, videos, role);
+    readPaint = () => paintRead(r, role);
     readPaint();
   }
   let readPaint = () => {};
   onDepth($('read'), 'health', () => readPaint());
-  function paintRead(r, videos, role) {
+  function paintRead(r, role) {
     const box = $('read'), dp = depthOf('health');
     if (!r?.findings.length) { tabs?.say('health', 'Not enough history'); box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
@@ -616,8 +622,8 @@ export function mountChart(root, features = {}, hold = {}) {
       const bulls = ev.filter(f => f.dir > 0).length;
       h += `<h3>Technical detail</h3><p class="d">${esc(r.stance)}: ${bulls} bullish and ${ev.length - bulls} bearish pieces of evidence, weighted score ${r.score > 0 ? '+' : ''}${r.score}.</p>`
         + `<ul class="sig rd">${ev.map(item).join('')}</ul>`
-        + (ctx.length ? `<details><summary>Levels and plan (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
-        + `<p class="d">From ${RULES.length} rules learned from ${videos} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
+        + (ctx.length ? `<details><summary>Levels (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
+        + `<p class="d">From ${RULES.length} rules learned from ${LESSON_VIDEOS} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
     }
     box.innerHTML = h + depthBar('health', 'See the signs', 'Show technical detail');
   }
@@ -737,7 +743,8 @@ export function mountChart(root, features = {}, hold = {}) {
 
     // level 2: the technical read
     if (dp === 2) {
-      h += `<h3>Technical detail</h3><p class="d"><b>${esc(L.title)}.</b> ${esc(L.summary)}</p>`;
+      const T = ladderWords(L, f);
+      h += `<h3>Technical detail</h3><p class="d"><b>${esc(T.title)}.</b> ${esc(T.summary)}</p>`;
       if (showPlan) h += `<dl class="plan"><div><dt>${L.state === 'signal' ? 'Entry' : 'Price now'}</dt><dd>${esc(f(L.state === 'signal' ? p.entry : now))}</dd></div>`
         + `<div><dt>Invalidation</dt><dd>${esc(f(p.invalidation))} <span class="d">${(p.riskPct * 100).toFixed(1)}%</span></dd></div>`
         + `<div><dt>Target${p.targets.length > 1 ? 's' : ''}</dt><dd>${p.targets.length ? p.targets.map(x => esc(f(x))).join(', ') : '–'}</dd></div>`
@@ -815,7 +822,7 @@ export function mountChart(root, features = {}, hold = {}) {
     tabs.say('yours', partsState?.plan || (!pos ? 'Do you own it?' : !pos.owns ? 'Not owned' : gain != null ? `${gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(gain)).slice(1)}` : 'You own it'), !partsState?.plan && gain != null ? gain >= 0 ? 'up' : 'down' : '');
     if (!daily?.length) { means.show(null); return; }
     const x = known(L, role, fr, f, daily, now);
-    means.show(basic ? null : { ...x, A: null, pos: null, weight: null, heavy: false, fall: null, plain: true, title: V.title, tone: V.tone });
+    means.show(basic ? null : { ...x, pos: null, weight: null, heavy: false, fall: null, title: V.title, tone: V.tone });
     hold.onFacts?.({ ...x, name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
   }
   async function ladderRead(sym) {
@@ -834,7 +841,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (side !== L.side) { side = L.side; readPaint(); }
     paintHeadline(L);
     const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
-    const pos = holdings.get(sym), A = adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
+    const pos = holdings.get(sym), A = plans ? null : adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
     ladderPaint = () => sym === S.sym && paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily);
     ladderPaint();
     decideNow = () => { if (sym === S.sym) decideRead(sym, A, pos, fr, role); };
@@ -896,7 +903,7 @@ export function mountChart(root, features = {}, hold = {}) {
     try { if (index.some(x => x.s === 'SPY')) spy = await load('SPY'); } catch {}
     if (disposed) return;
     const r = marketRegime(qqq, spy), parts = [], M = plainMarket(r);
-    if (r.timing) parts.push(`Nasdaq (QQQ) ${r.timing.side > 0 ? 'above' : 'below'} its 21-day EMA for ${r.timing.run} close${r.timing.run > 1 ? 's' : ''}: timing ${r.timing.on ? 'buy signal on' : r.timing.off ? 'signal off' : 'undecided'}`);
+    if (r.timing) parts.push(`Nasdaq (QQQ) ${r.timing.side > 0 ? 'above' : 'below'} its 21-day EMA for ${r.timing.run} close${r.timing.run > 1 ? 's' : ''}`);
     if (r.trend) parts.push(`S&P 500 (SPY) ${r.trend.above ? 'above' : 'below'} its 200-day average`);
     el.hidden = !parts.length;
     el.className = 'regime ' + (r.tone > 0 ? 'up' : r.tone < 0 ? 'down' : '');
