@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { DecisionsAnswer } from "@/app/api/portfolio/decisions/route";
 import type { PlanStore } from "@/components/plans/plan-store";
 import { ENOUGH, EVEN, LOOK_BACK, tally, verdict, type LookBack } from "@/lib/look-back";
+import { allPatterns } from "@/lib/patterns";
 import { ANSWERS, SURE, usd, type Answer } from "@/lib/plans";
 import styles from "./decisions.module.css";
 
@@ -62,6 +63,7 @@ export function Decisions({ got, again, said, store }: Pick<ReturnType<typeof us
         <p>Both returns run from the close on the day you decided to the close on the day we look back, with dividends. The S&amp;P 500 is the fund SPY.</p>
         <p>If you wanted to own it, the price went your way when the stock did better than the S&amp;P 500. If you sold, passed or waited, it went your way when the stock did worse. Less than {EVEN * 100} percentage point apart is about the same.</p>
         <p>If you noted more than one decision about a stock on one day, the last one counts. This is about your past, not a prediction.</p>
+        <p>A pattern shows from {ENOUGH} decisions on. “Right on price” means it did better than the S&amp;P 500 when you chose to own the stock, and worse when you did not. Your reason counts only when you answered Yes or No, and the price only when it was not about the same.</p>
       </details>
     </div>
   );
@@ -104,8 +106,8 @@ function Row({ x }: { x: LookBack }) {
 
 /** Being right and being lucky are different things, so the count is a square. */
 function Sums({ list }: { list: LookBack[] }) {
-  const t = tally(list), rated = t.sure.filter((k) => k.of);
-  if (!t.finished && !rated.length) return null;
+  const seen = allPatterns(list), t = tally(list), rated = t.sure.filter((k) => k.of);
+  if (!t.finished && !rated.length && !seen.length) return null;
   const cell = (n: number, text: string, good?: boolean) => <td className={good ? styles.good : undefined}><b>{n}</b><span>{text}</span></td>;
   return (
     <section className={styles.sums} aria-label="In numbers">
@@ -129,6 +131,7 @@ function Sums({ list }: { list: LookBack[] }) {
         </ul>
         <p className={styles.under}>How often your reason held, by how sure you said you were.</p>
       </div>}
+      {seen.length > 0 && <div><h2>Your patterns</h2><ul className={styles.seen}>{seen.map((s) => <li key={s}>{s}</li>)}</ul></div>}
     </section>
   );
 }

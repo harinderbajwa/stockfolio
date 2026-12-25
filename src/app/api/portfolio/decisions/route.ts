@@ -24,7 +24,7 @@ export async function GET() {
   try {
     const rows: LogRow[] = [];
     for (let at = 0; ; at += PAGE) {
-      const { data, error } = await db.from("plan_log").select("id, symbol, at, kind, text, price, owned, hold_for, sure, why, about").in("kind", ["reason", "decision", "review"]).order("id").range(at, at + PAGE - 1);
+      const { data, error } = await db.from("plan_log").select("id, symbol, at, kind, text, price, owned, hold_for, sure, why, about").in("kind", ["reason", "answer", "decision", "review"]).order("id").range(at, at + PAGE - 1);
       if (error) {
         if (["42703", "42P01", "PGRST205"].includes(error.code)) return answer({ list: [], missing: true, unread: [] });
         throw error;

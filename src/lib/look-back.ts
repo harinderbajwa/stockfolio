@@ -16,6 +16,8 @@ export type LookBack = {
   /** the day we look back, YYYY-MM-DD */ due: string; ready: boolean;
   /** what the stock and the S&P 500 returned from that day until `due`, or so far; null without a price */ moved: { you: number; index: number; way: Way } | null;
   /** whether their reason turned out to be true, once they said so */ held: string | null;
+  /** they decided to own it */ wants: boolean; owned: boolean | null;
+  /** their last answer that day to "Is your reason still true?", before they decided */ said: string | null;
 };
 
 /** How many days after a decision we look back, by how long they planned to hold. */
@@ -67,10 +69,12 @@ export function lookBack(rows: LogRow[], pasts: Map<string, Past | null>, spyPas
   const spy = new Prices(spyPast);
   return decisions(rows).map((d) => {
     const from = nyDay(d.at), due = dueOn(d), ready = due <= spy.last, to = ready ? due : spy.last;
-    const said = rows.filter((r) => r.about === d.id).sort((a, b) => a.id - b.id).at(-1);
+    const review = rows.filter((r) => r.about === d.id).sort((a, b) => a.id - b.id).at(-1);
     return {
       id: d.id, s: d.symbol, at: d.at, what: d.text, price: d.price == null ? null : Number(d.price), sure: d.sure, reason: reasonOf(d, rows),
-      due, ready, moved: to > from ? move(d, from, to, pasts.get(d.symbol), spy) : null, held: said?.text ?? null,
+      due, ready, moved: to > from ? move(d, from, to, pasts.get(d.symbol), spy) : null, held: review?.text ?? null,
+      wants: wantsIt(d), owned: d.owned,
+      said: rows.filter((r) => r.kind === "answer" && r.symbol === d.symbol && r.at <= d.at && nyDay(r.at) === from).sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id).at(-1)?.text ?? null,
     };
   }).sort((a, b) => b.at.localeCompare(a.at));
 }
