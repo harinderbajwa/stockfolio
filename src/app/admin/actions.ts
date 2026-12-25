@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
 import { FEATURE_KEYS } from "@/lib/features";
 import { removeSnaptrade } from "@/lib/brokers/snaptrade";
+import { runRecord } from "@/lib/record";
 import { runScorecard } from "@/lib/scorecard";
 
 export type AdminState = { error?: string; message?: string } | undefined;
@@ -94,5 +95,17 @@ export async function updateScorecard(): Promise<AdminState> {
     return { message: `${note}${scored ? ` Checked ${scored} earlier ranges.` : ""}` };
   } catch (e) {
     return { error: `Could not update the scorecard: ${e instanceof Error ? e.message : "try again later."}` };
+  }
+}
+
+/** Runs the daily record job now. The page it is called from sets how long it may take. */
+export async function updateRecord(): Promise<AdminState> {
+  await requireAdmin();
+  try {
+    const { note } = await runRecord();
+    revalidatePath("/admin/record");
+    return { message: note };
+  } catch (e) {
+    return { error: `Could not update the record: ${e instanceof Error ? e.message : "try again later."}` };
   }
 }

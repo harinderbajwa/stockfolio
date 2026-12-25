@@ -81,6 +81,7 @@ export default async function AdminPage() {
       <p><Link href="/admin/outlooks">Outlook filings</Link>: see which company announcements the outlook parser reads badly or is unsure about.</p>
       <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
       <p><Link href="/admin/agreements">Who agreed</Link>: the record of everyone who accepted the “not advice” wording, with the exact text.</p>
+      <p><Link href="/admin/record">Daily record</Link>: everything we work out for every stock, each day, and how far off it was.</p>
       <h2 className={styles.section} data-part="Members">Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (

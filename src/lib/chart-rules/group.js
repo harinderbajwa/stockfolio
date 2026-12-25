@@ -29,6 +29,8 @@ const FUNDS = {
   OIH: 'oil service stocks', GDX: 'gold and silver miners', COPX: 'copper miners', SLX: 'steel stocks', XRT: 'retail stocks', PPH: 'drug makers', FDN: 'internet stocks', TAN: 'solar stocks',
   URA: 'uranium stocks', PEJ: 'travel and leisure stocks', REZ: 'apartment owners', REM: 'mortgage trusts',
 };
+/** The tickers of these funds. */
+export const FUND_LIST = Object.keys(FUNDS);
 /** Yahoo's sector and industry names. An industry without a fund of its own goes by its sector. */
 const SECTORS = {
   'Technology': 'XLK', 'Communication Services': 'XLC', 'Consumer Cyclical': 'XLY', 'Financial Services': 'XLF', 'Healthcare': 'XLV', 'Industrials': 'XLI',
