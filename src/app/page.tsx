@@ -225,7 +225,7 @@ export default async function Home() {
           </div>
           {member_plans ? <div>
             <h3>Learning from your own decisions</h3>
-            <p>Every reason and decision is kept with the day and the price. Only you see it. Later you can read what you thought, and what happened.</p>
+            <p>Every reason and decision is kept with the day and the price. Other members can’t see it. Later you can read what you thought, and what happened.</p>
           </div> : <div>
             <h3>Buying without guessing the best day</h3>
             <p>

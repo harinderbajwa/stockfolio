@@ -7,8 +7,8 @@ export default function DisclaimerPage() {
   return (
     <main className="narrow">
       <h1>Not investment advice</h1>
-      <p>{TERMS}</p>
-      <p className="muted">In use since {new Date(TERMS_VERSION).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}.</p>
+      <p style={{ whiteSpace: "pre-line" }}>{TERMS}</p>
+      <p className="muted">In use since {new Date(TERMS_VERSION.slice(0, 10)).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}.</p>
     </main>
   );
 }

@@ -1,11 +1,11 @@
 // The "not advice" wording: the full text people agree to, and the short line on every page with a signal.
 // Pure, so the server and the pages can share it.
 
-/** Raise this whenever TERMS changes. Everyone is then asked to agree again before the next signal they see. */
-export const TERMS_VERSION = "2026-12-25";
+/** The day of the wording, with a letter after it for a second one on the same day. Raise this whenever TERMS changes. Everyone is then asked to agree again before the next signal they see. */
+export const TERMS_VERSION = "2026-12-25b";
 
 export const TERMS =
-  "Stockfolio provides general information and education about stocks. It is not a registered investment adviser or broker, and nothing here is a recommendation for you personally. Signals and ranges are often wrong, and you can lose money. You make your own investment decisions.";
+  "Stockfolio provides general information and education about stocks. It is not a registered investment adviser or broker, and nothing here is a recommendation for you personally. Signals and ranges are often wrong, and you can lose money. You make your own investment decisions.\n\nIf you write a plan for a stock, we save it with every reason, answer and decision you give, the date, the price, whether you owned the stock and how long you planned to hold it. Other members cannot see this. We may study it together with other members’ plans, in a way that does not show who wrote what, to see what works and improve Stockfolio. When you delete a plan or your account, its record is deleted too.";
 
 export const TERMS_SHORT = "General information, not advice for you personally. Signals and ranges are often wrong, and you can lose money.";
 
