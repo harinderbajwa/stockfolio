@@ -112,7 +112,7 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
           </ul>
         )}
         {(open || (today && !hits.length && !decided)) && (has || !!log?.length) && <>
-          <Decide sym={sym} owns={owns} moment={moment} state={state} store={store} done={() => setOpen(true)} />
+          <Decide sym={sym} owns={owns} moment={moment} said={today?.text ?? null} state={state} store={store} done={() => setOpen(true)} />
         </>}
         <p className="pl-foot">
           {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}

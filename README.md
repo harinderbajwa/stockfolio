@@ -64,6 +64,8 @@ Everyone reads the same research, and each member writes their own plan: why the
 
 - **Fresh look**: a member's reason beside today's research, with what they paid and their gain hidden, also while they note a decision, for the stocks they own (`fresh-look.tsx`, opened by `/charts?fresh=1#KO`). While it is open, `stock-plan.css` hides the rest of the page. Only the line with the stock's name and price stays, so what they paid must not be added there.
 
+- **Their own patterns**: while a member decides, `decide.tsx` shows what came of the same kind of decision before, how often their reason held at each level of sureness, and, when they just said their reason no longer holds, how often they kept the stock anyway (`src/lib/patterns.ts`). Counts only, and only from five cases on.
+
 Anything new that says something about a stock needs wording for both versions.
 
 **Research and advice are apart.** Everything in `src/lib/chart-rules/` says what happened and never what to do, so any page or email may use it. Everything that tells people what they could do (verdicts, owner advice, "Help me decide", the charting lessons) is in `src/lib/advice/`, for the version with signals and the owner's rules page. `scripts/check-wording.mjs` runs before every build and stops it when a new file imports advice, or when shared research or the plans version says things like "do not buy" or "wait for a better price". It knows a list of phrases, so it catches the usual wording and not every possible one.
