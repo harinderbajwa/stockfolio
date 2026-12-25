@@ -11,6 +11,7 @@ import { earningsMove } from "@/lib/chart-rules/risk";
 import { addDays } from "@/lib/events";
 import { getFeatures } from "@/lib/features";
 import type { RoleId } from "@/lib/hold";
+import { nyDay, waiting, type LogRow } from "@/lib/look-back";
 import type { Holding } from "@/lib/portfolio";
 import { getDaily, NoSuchTicker } from "@/lib/prices";
 import { getReports } from "@/lib/reports";
@@ -43,6 +44,7 @@ export type Week = {
   /** stocks beyond the most one email covers */ skipped: number;
   holds: string;
   /** what happened this week that they asked us to watch, where members write their own plans; null in the other version */ plans: { s: string; text: string }[] | null;
+  /** decisions of theirs that are ready to look back on */ back: number;
 };
 
 /** The most stocks one email covers, those with the most money in them first. */
@@ -67,6 +69,13 @@ export async function planHits(db: SupabaseClient, userId: string, now: Date): P
   return (data ?? []).map((r) => ({ s: r.symbol as string, text: r.text as string }));
 }
 
+/** How many of their decisions are ready to look back on. 0 in the version with signals, and until its migration has been run. */
+export async function planBack(db: SupabaseClient, userId: string, now: Date): Promise<number> {
+  if (!(await getFeatures()).member_plans) return 0;
+  const { data } = await db.from("plan_log").select("id, symbol, at, kind, text, price, owned, hold_for, sure, why, about").eq("user_id", userId).in("kind", ["reason", "decision", "review"]).order("id", { ascending: false }).limit(1000);
+  return waiting((data ?? []) as LogRow[], nyDay(now));
+}
+
 type Advice = { key: string; tone: string; title: string; rising?: boolean } | null;
 type Checked = { h: Holding; name: string; price: number; then: number; big: boolean; now: Advice; before: Advice; fall: (usual: number) => Advice; daily: { t: string; c: number }[] };
 
@@ -82,7 +91,7 @@ async function each<T, R>(items: T[], fn: (x: T) => Promise<R>): Promise<R[]> {
  * Everything the email needs. Null when the member owns nothing we can check.
  * With `patient`, it throws when many prices are out of reach, so that a later run can do better.
  */
-export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean; /** from planHits: say what charts did, not what to do, and add what happened in their plans. Null for the version with signals, so nobody gets advice by leaving it out */ plans: Week["plans"] }): Promise<Week | null> {
+export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now?: Date; patient?: boolean; /** from planHits: say what charts did, not what to do, and add what happened in their plans. Null for the version with signals, so nobody gets advice by leaving it out */ plans: Week["plans"]; /** from planBack */ back?: number }): Promise<Week | null> {
   const now = opts.now ?? new Date(), { today, end, start } = weekOf(now);
   const all = holdings.filter((h) => TICKER_RE.test(h.s) && !h.s.endsWith("-USD"));
   if (!all.length) return null;
@@ -170,7 +179,7 @@ export async function readWeek(holdings: Holding[], holdFor: RoleId, opts: { now
   });
 
   return {
-    plans: opts.plans,
+    plans: opts.plans, back: opts.back ?? 0,
     from, to, owned: all.length, holds: role.name.toLowerCase(),
     total: was ? { worth, change: worth - was, part: worth / was - 1, left: all.length - counted.length } : null,
     market: last[4] / first[4] - 1,

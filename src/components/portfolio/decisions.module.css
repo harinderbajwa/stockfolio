@@ -1,0 +1,48 @@
+/* "Your decisions" on the Portfolio page. */
+.page section { margin-bottom: 34px; }
+.page h2, .empty h2 { margin: 0; font-size: 20px; }
+.page h2 small { font: 400 15px var(--sans); color: var(--mute); }
+.page p, .empty p { margin: 0; }
+.empty { max-width: 62ch; }
+.empty p { margin-top: 8px; }
+.under { margin-top: 4px !important; font-size: 14px; color: var(--mute); }
+.page ul { margin: 12px 0 0; padding: 0; list-style: none; }
+
+.asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px 24px; }
+.asks li { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; background: var(--ink); color: var(--bg); }
+.asks blockquote { margin: 0; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.asks blockquote::before { content: "“"; } .asks blockquote::after { content: "”"; }
+.asks a, .asks .said span { color: inherit; }
+.q { margin-top: auto !important; padding-top: 6px; font-weight: 600; }
+.answers { display: flex; gap: 8px; }
+.answers button { min-height: 44px; padding: 0 18px; border-color: var(--bg); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 600; }
+.answers button:focus-visible, .asks a:focus-visible { outline-color: currentColor; }
+
+.said a { font-weight: 600; }
+.said span { font-size: 14px; color: var(--mute); }
+
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 28px 56px; }
+.square { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+.square th { padding: 2px 6px; font-size: 14px; font-weight: 400; color: var(--mute); text-align: left; }
+.square tr > :first-child { width: 84px; padding-left: 0; }
+.square tbody td { padding: 10px 12px; background: var(--panel); }
+.square tbody td.good { background: var(--ink); color: var(--bg); }
+.square b { display: block; font: 300 34px/1.1 var(--wide); }
+.square td span { font-size: 14px; }
+.sure li { display: grid; grid-template-columns: 96px minmax(40px, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.sure b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dots { height: 10px; background: var(--rule); }
+.dots i { display: block; height: 100%; background: var(--ink); }
+
+.rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); align-items: center; gap: 8px 40px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.reason { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--mute); }
+.verdict { font-weight: 600; }
+.moved p { display: grid; grid-template-columns: 72px minmax(0, 1fr) 64px; align-items: center; gap: 10px; min-height: 26px; font-size: 14px; }
+.moved b { text-align: right; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 10px; border-inline: 0; background: linear-gradient(var(--mute), var(--mute)) center / 1px 100% no-repeat; }
+.track i { position: absolute; top: 1px; bottom: 1px; }
+.own { background: var(--ink); } .index { background: var(--slate); }
+.how { font-size: 14px; color: var(--mute); }
+.how p { max-width: 90ch; margin-top: 8px; }
+
+@media (max-width: 700px) { .rows li { grid-template-columns: minmax(0, 1fr); } }

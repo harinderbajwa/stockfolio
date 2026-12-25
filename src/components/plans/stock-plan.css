@@ -81,6 +81,7 @@
 .pl-log { max-height: 112px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
 .pl-log li { display: grid; grid-template-columns: 48px 66px minmax(0, 1fr); gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
 .pl-log li span:not(:last-child) { color: var(--soft); }
+.pl-because { box-sizing: border-box; width: 100%; min-height: 36px; padding: 0; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: inherit; font-size: 16px; }
 .pl-foot { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; margin-top: auto !important; padding-top: 6px; font-size: 14px; color: var(--soft); }
 .pl-plan .pl-words { gap: 14px; }
 .pl-words label { display: flex; flex-direction: column; gap: 2px; }

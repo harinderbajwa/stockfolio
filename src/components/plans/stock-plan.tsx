@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
-import { ANSWERS, clean, DECISIONS, fresh, STAND, standing, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
+import { ANSWERS, clean, DECISIONS, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type Sure, type WatchKind } from "@/lib/plans";
 import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
 import { Picture } from "./picture";
@@ -68,6 +68,7 @@ function Loaded({ x, state, store }: { x: Facts; state: Snapshot; store: PlanSto
 
 function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; state: Snapshot; store: PlanStore }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
+  const [picked, setPicked] = useState(""), [because, setBecause] = useState(""); // a decision that still needs "How sure are you?"
   const { sym, pos } = x, owns = !!pos?.owns, rows = item?.rows ?? [], can = watchable(x), name = x.fundItself ? "this fund" : shortName(x.name, sym);
   const moment: Moment = { price: x.now, owned: x.answered ? owns : null, hold_for: x.L.role };
   const live = rows.filter((r) => clean(r.kind, r.value) !== null), hits = fresh(item, rows), log = item?.log ?? null, last = lastReason(item);
@@ -91,9 +92,9 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
     await store.answer(sym, a, moment);
     setBusy(false);
   }
-  async function decide(what: string) {
+  async function decide(what: string, how?: Sure) {
     setBusy(true);
-    if (await store.note(sym, "decision", what, moment)) setOpen(true);
+    if (await store.note(sym, "decision", what, moment, how && { sure: how, ...(because.trim() && { why: because.trim() }) })) { setOpen(true); setPicked(""); setBecause(""); }
     setBusy(false);
   }
   const keep = () => void store.keepReason(sym, moment), missing = cannot(x, can, rows);
@@ -110,12 +111,18 @@ function Plan({ x, item, state, store }: { x: Facts; item: Item | undefined; sta
         </>}
         {open && !!log?.length && (
           <ul className="pl-log" tabIndex={0} aria-label="Your record, newest first">
-            {log.toReversed().map((e, i) => <li key={i}><span>{day(e.at)}</span><span>{e.price ? usd(e.price) : ""}</span><span>{{ reason: "Reason: ", happened: "", answer: "Reason still true? ", decision: "You decided: " }[e.kind]}{e.text}</span></li>)}
+            {log.toReversed().map((e, i) => <li key={i}><span>{day(e.at)}</span><span>{e.price ? usd(e.price) : ""}</span><span>{{ reason: "Reason: ", happened: "", answer: "Reason still true? ", decision: "You decided: ", review: "Looking back, was it true? " }[e.kind]}{e.text}{e.sure && ` (${SURE[e.sure].toLowerCase()})`}{e.why && `: ${e.why}`}</span></li>)}
           </ul>
         )}
         {(open || (today && !hits.length && !decided)) && (has || !!log?.length) && <>
-          <b>What did you decide?</b>
-          <div className="pl-chips">{(owns ? DECISIONS.owner : DECISIONS.other).map((d) => <button key={d} type="button" disabled={busy} onClick={() => void decide(d)}>{d}</button>)}</div>
+          {!picked ? <>
+            <b>What did you decide?</b>
+            <div className="pl-chips">{(owns ? DECISIONS.owner : DECISIONS.other).map((d) => <button key={d} type="button" disabled={busy} onClick={() => (state.reviews ? setPicked(d) : void decide(d))}>{d}</button>)}</div>
+          </> : <>
+            <div className="pl-row"><b>{picked}. How sure are you?</b><button type="button" className="link" onClick={() => setPicked("")}>Back</button></div>
+            <input className="pl-because" type="text" maxLength={500} aria-label="Why, in a few words" placeholder="Why, in a few words (if you like)" value={because} onChange={(e) => setBecause(e.target.value)} />
+            <div className="pl-chips">{(Object.keys(SURE) as Sure[]).map((k) => <button key={k} type="button" disabled={busy} onClick={() => void decide(picked, k)}>{SURE[k]}</button>)}</div>
+          </>}
         </>}
         <p className="pl-foot">
           {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}

@@ -1,4 +1,4 @@
-import { clean, type Answer, ANSWERS, type Entry, type Plan, type Watch, type WatchKind } from "@/lib/plans";
+import { clean, type Answer, ANSWERS, type Entry, type Plan, type Sure, type Watch, type WatchKind } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/client";
 
 // The member's own plans in the browser: read once, changed at once on the screen and saved by itself a
@@ -14,9 +14,12 @@ export type Snapshot = {
   save: "" | "saving" | "saved" | "failed";
   /** what went wrong with the last save */ problem: string;
   /** false when this site does not send emails; null until we know */ email: boolean | null;
+  /** the database keeps how sure they were; false until the decision reviews migration has been run */ reviews: boolean;
 };
 /** What is kept beside each line of the record. */
 export type Moment = { price: number | null; owned: boolean | null; hold_for: string | null };
+/** What else goes with a decision, or the decision a review is about. */
+export type Extra = { sure?: Sure; why?: string; about?: number };
 export type PlanStore = ReturnType<typeof createPlanStore>;
 
 const MISSING = ["42P01", "PGRST205"];
@@ -31,7 +34,7 @@ export function createPlanStore() {
   let client: ReturnType<typeof createClient> | undefined; // made on first use, so not while the server renders the page
   const from = (table: string) => (client ??= createClient()).from(table);
   const listeners = new Set<() => void>();
-  let state: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null };
+  let state: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null, reviews: true };
   let started = false, line: Promise<unknown> = Promise.resolve();
   const onServer = new Set<string>(), dirty = new Set<string>(), timers = new Map<string, ReturnType<typeof setTimeout>>(), logs = new Map<string, Promise<void>>();
 
@@ -122,22 +125,26 @@ export function createPlanStore() {
     openLog(sym: string): Promise<void> {
       if (!state.items[sym] || state.items[sym].log) return Promise.resolve();
       if (!logs.has(sym)) logs.set(sym, (async () => {
-        const { data, error } = await from("plan_log").select("at, kind, text, price").eq("symbol", sym).order("at", { ascending: false }).order("id", { ascending: false }).limit(1000);
+        const read = (columns: string) => from("plan_log").select(columns).eq("symbol", sym).order("at", { ascending: false }).order("id", { ascending: false }).limit(1000);
+        let { data, error } = await read("at, kind, text, price, sure, why");
+        if (error?.code === "42703") { set({ reviews: false }); ({ data, error } = await read("at, kind, text, price")); }
         if (error) { logs.delete(sym); return; }
-        const old = (data as Entry[]).reverse().map((e) => ({ ...e, price: e.price == null ? null : Number(e.price) }));
+        const old = (data as unknown as Entry[]).reverse().map((e) => ({ ...e, price: e.price == null ? null : Number(e.price) }));
         change(sym, (i) => ({ ...i, log: old }));
       })());
       return logs.get(sym)!;
     },
     /** Adds a line to the record, which only ever grows. */
-    async note(sym: string, kind: Exclude<Entry["kind"], "happened">, text: string, m: Moment): Promise<boolean> {
+    async note(sym: string, kind: Exclude<Entry["kind"], "happened">, text: string, m: Moment, extra: Extra = {}): Promise<boolean> {
       await store.openLog(sym);
       if (!onServer.has(sym)) { if (!state.items[sym]) change(sym, (i) => i); dirty.add(sym); }
       if (!(await flush(sym))) return false;
       const price = m.price && m.price > 0 ? m.price : null;
-      const { error } = await from("plan_log").insert({ symbol: sym, kind, text, price, owned: m.owned, hold_for: m.hold_for });
+      const row = { symbol: sym, kind, text, price, owned: m.owned, hold_for: m.hold_for };
+      let { error } = await from("plan_log").insert({ ...row, ...extra });
+      if (error && ["PGRST204", "42703"].includes(error.code) && kind === "decision") { set({ reviews: false }); extra = {}; ({ error } = await from("plan_log").insert(row)); } // the migration has not been run
       if (error) { set({ save: "failed", problem: "We could not add that to your record. Try again." }); return false; }
-      change(sym, (i) => ({ ...i, log: [...(i.log ?? []), { at: new Date().toISOString(), kind, text, price }] }));
+      change(sym, (i) => ({ ...i, log: [...(i.log ?? []), { at: new Date().toISOString(), kind, text, price, sure: extra.sure, why: extra.why }] }));
       return true;
     },
     /** Keeps the reason in the record once they are done writing, if it is a new one. */

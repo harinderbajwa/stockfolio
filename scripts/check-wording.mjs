@@ -29,7 +29,7 @@ const MAY_ADVISE = [
 ];
 
 /** Files and folders whose wording says what happened, never what to do. */
-const FACTS_ONLY = ["src/lib/chart-rules", "src/lib/market.ts", "src/lib/plans.ts", "src/lib/alerts/watch.ts", "src/lib/alerts/plan-email.ts", "src/components/plans", "src/components/portfolio/plans.tsx"];
+const FACTS_ONLY = ["src/lib/chart-rules", "src/lib/market.ts", "src/lib/plans.ts", "src/lib/look-back.ts", "src/lib/alerts/watch.ts", "src/lib/alerts/plan-email.ts", "src/components/plans", "src/components/portfolio/plans.tsx", "src/components/portfolio/decisions.tsx"];
 
 const PHRASES = [
   /\b(buy|sell) (signals?|now|more|again|it|them|some|a part|at|near|around|below|above|the|only|if|when|everything)\b/i,
