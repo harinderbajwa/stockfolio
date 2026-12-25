@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import { NotAdvice } from "@/components/not-advice";
 import type { RoleId } from "@/lib/hold";
 import { mountChart } from "./chart-engine";
 import { MarketsToday } from "./markets-today";
@@ -169,6 +170,7 @@ function OnePage({ features, picker }: Layout) {
             <h2>Trade signal</h2>
             <div className="own" data-el="own" />
             <div className="ladder" data-el="ladder"><p className="empty">Checking this stock…</p></div>
+            <NotAdvice />
             <p className="companyline" data-el="company-line" hidden />
             <div className="alertctl" data-el="alert" />
           </div>
@@ -232,6 +234,7 @@ function AnswerOnTop({ features, picker }: Layout) {
       </div>
 
       <section className="answer" data-el="answer" aria-label="What to do"><div className="what"><h1>Loading price history…</h1></div></section>
+      <NotAdvice />
       <div className="tabs" role="tablist" aria-label="About this stock" data-el="tabs" />
       <p className="hint" data-el="hint" role="status" />
 
@@ -276,7 +279,7 @@ function AnswerOnTop({ features, picker }: Layout) {
       </section>
 
       <footer>
-        <details><summary>About these prices and signals. Not investment advice.</summary><Notes features={features} /></details>
+        <details><summary>About these prices and signals</summary><Notes features={features} /></details>
       </footer>
     </div>
   );

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { AgreeFirst } from "@/components/agree-first";
 import { Results } from "@/components/portfolio/results";
 import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "How did I do?" };
 
 export default async function ResultsPage() {
-  await requireUser("/portfolio/results");
+  const user = await requireUser("/portfolio/results");
+  if (!user.agreed) return <AgreeFirst />;
   return <Results />;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { ResultsAnswer } from "@/app/api/portfolio/results/route";
+import { NotAdvice } from "@/components/not-advice";
 import { useTip, type Tip } from "@/components/explain";
 import { gapOf, MOVE, type Habit, type HabitId, type Results as Found, type StockResult } from "@/lib/results";
 import styles from "./results.module.css";
@@ -73,6 +74,7 @@ export function Results({ inside }: { inside?: boolean }) {
       <p className={styles.back}><Link href="/portfolio">‹ Portfolio</Link></p>
       <h1>How did I do?</h1>
       {answer}
+      <NotAdvice />
     </main>
   );
 }
@@ -120,7 +122,7 @@ function Answer({ r, check }: { r: Found; check: string[] }) {
         <p>The S&amp;P 500 fund is SPY, at its closing price on the day of each of your trades. Dividends count on both sides, as cash and not reinvested. Taxes are not counted.</p>
         <p>The oldest shares count as sold first. If you pick which shares to sell, the total stays right, but single habits can be a little off.</p>
         <p>Shares that came or went without a trade, such as transfers, gifts and spin-offs, count at that day&apos;s price. Options and cash are left out.</p>
-        <p>What a habit cost is a look at your past, not a prediction. With few trades much of it is luck, so we say when there is too little to go by. Not financial advice.</p>
+        <p>What a habit cost is a look at your past, not a prediction. With few trades much of it is luck, so we say when there is too little to go by.</p>
       </details>
     </>
   );

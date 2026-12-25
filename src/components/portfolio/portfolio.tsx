@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import { NotAdvice } from "@/components/not-advice";
 import { useTip, type Tip } from "@/components/explain";
 import { isFalling } from "@/lib/chart-rules/decide";
 import { explainSignal } from "@/lib/chart-rules/plain";
@@ -179,11 +180,14 @@ export function Uncounted({ quotes, totals, estimated }: { quotes: Record<string
 
 export function FinePrint({ outside }: { outside: boolean }) {
   return (
-    <p className={styles.fine}>
-      Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
-      {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
-      Signals are based on price patterns only. Not financial advice.
-    </p>
+    <>
+      <NotAdvice />
+      <p className={styles.fine}>
+        Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
+        {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
+        Signals are based on price patterns only.
+      </p>
+    </>
   );
 }
 

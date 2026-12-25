@@ -1,16 +1,22 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/env";
 import { safeNext } from "@/lib/safe-next";
 import { getFeatures } from "@/lib/features";
+import { saveAgreement } from "@/lib/agree";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
+const TICK_THE_BOX = "Tick the box to say you have read this and agree.";
 const SIGNUPS_CLOSED = "New sign-ups are closed. Ask the site owner for an invite.";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+// The box carries the version of the wording that was on the screen.
+const ticked = (form: FormData) => form.get("agree") === TERMS_VERSION;
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
@@ -22,6 +28,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   if (!fullName) return { error: "Enter your name." };
   if (!validEmail(email)) return { error: "Enter a valid email address." };
   if (password.length < 8) return { error: "Use a password of at least 8 characters." };
+  if (!ticked(form)) return { error: TICK_THE_BOX };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -34,9 +41,24 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   });
   if (error) return { error: /closed|database error saving new user/i.test(error.message) ? SIGNUPS_CLOSED : error.message };
 
+  // For an email that already has an account, Supabase answers with a made-up user without identities.
+  // If saving fails, the first page with a signal asks again.
+  if (data.user?.identities?.length) await saveAgreement(data.user.id).catch(() => false);
+
   // With email confirmation turned off in Supabase, the user is signed in straight away.
   if (data.session) redirect("/charts");
   return { message: `We sent a confirmation link to ${email}. Open it to finish creating your account.` };
+}
+
+/** For members who have not agreed to the current wording yet. */
+export async function agree(_: FormState, form: FormData): Promise<FormState> {
+  if (!ticked(form)) return { error: TICK_THE_BOX };
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login");
+  if (!(await saveAgreement(auth.user.id).catch(() => false))) return { error: "Could not save that. Try again." };
+  refresh();
 }
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
