@@ -60,6 +60,8 @@ Everyone reads the same research, and each member writes their own plan: why the
 
 - **Looking back**: with each decision a member can say how sure they are and why. "Your decisions" on the Portfolio page (`decisions.tsx`, `src/lib/look-back.ts`, `/api/portfolio/decisions`) asks later whether that reason turned out to be true, and only then shows what the price did next to the S&P 500, so luck and good judgement are counted apart. Not acting counts as a decision too. We look back after 7 days, 30 days, 3 months or 6 months, by how long they planned to hold (`LOOK_BACK`). Needs `supabase/migrations/20261226200000_decision_reviews.sql`; until it is run, decisions are saved as before.
 
+- **How often does that happen?** When a reason counts on sales growing by some percent, the plan shows how many similar companies managed that (`src/components/plans/odds.tsx`, `src/lib/odds.ts`). The counts are in `data/growth-odds.json`, made by `data-service/rating/odds.py` from annual reports. Ordinary companies only; the member always gives the number.
+
 Anything new that says something about a stock needs wording for both versions.
 
 **Research and advice are apart.** Everything in `src/lib/chart-rules/` says what happened and never what to do, so any page or email may use it. Everything that tells people what they could do (verdicts, owner advice, "Help me decide", the charting lessons) is in `src/lib/advice/`, for the version with signals and the owner's rules page. `scripts/check-wording.mjs` runs before every build and stops it when a new file imports advice, or when shared research or the plans version says things like "do not buy" or "wait for a better price". It knows a list of phrases, so it catches the usual wording and not every possible one.
