@@ -1,13 +1,16 @@
 // The top of the stock page in the version where members write their own plans: the gist in a few
-// sentences, and six points behind it, each with a tile of a few words. Everyone who picks the same
-// holding time reads the same words. It says what happened and how far the price may move, never what to do.
+// short lines, each with a small picture, and six points behind it, each with a tile of a few words.
+// Everyone who picks the same holding time reads the same words. It says what happened and how far the price may move, never what to do.
 // Pure functions, no I/O.
 import { factVerdict } from './facts.js';
 import { figureRows, readMeans, valueFigures } from './means.js';
-import { PERIOD } from './plain.js';
 
 /** @typedef {'good' | 'look' | 'unknown'} State */
 /** @typedef {{ id: string, label: string, tile: string, state: State, head: string, text: string, used: [string, string][], rule: string, test: string }} Point */
+/** One line of the gist. `pic` names its picture (plans/gist.tsx), and `a` and `b` are the numbers it draws.
+ * @typedef {{ pic: 'falls' | 'high' | 'growth' | 'ways' | 'ride' | 'none', text: string, a: number, b: number }} Row */
+/** @returns {Row} */
+const row = (pic, text, { a = 0, b = 0 } = {}) => ({ pic, text, a, b });
 
 const percent = v => `${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.0995 ? 1 : 0)}%`;
 
@@ -19,14 +22,13 @@ export function shortName(name, sym) {
   return s && s.length <= 28 ? s : sym;
 }
 
-/** How the fall since its high compares with the market: a tile and the same in a sentence. */
+/** How the fall since its high compares with the market, for its tile. */
 function against(c) {
-  const g = c.group;
-  if (c.kind === 'small') return ['Close to its high', 'good', 'is close to its recent high'];
-  if (c.kind === 'market') return ['Fell with it', 'look', 'fell along with the whole market'];
-  if (c.kind === 'group' || c.kind === 'partgroup') return ['Fell with its industry', 'look', `fell along with ${g.name}`];
-  if (c.kind === 'partly') return ['Fell more', 'look', 'fell more than the market did'];
-  return c.stock - c.market < -0.2 ? ['Fell far more', 'look', 'fell far more than the market did'] : ['Fell more', 'look', 'fell more than the market did'];
+  if (c.kind === 'small') return ['Close to its high', 'good'];
+  if (c.kind === 'market') return ['Fell with it', 'look'];
+  if (c.kind === 'group' || c.kind === 'partgroup') return ['Fell with its industry', 'look'];
+  if (c.kind === 'partly') return ['Fell more', 'look'];
+  return c.stock - c.market < -0.2 ? ['Fell far more', 'look'] : ['Fell more', 'look'];
 }
 
 const NOTHING = { used: [], rule: '' };
@@ -35,21 +37,21 @@ const gap = (id, label, tile, head, text, test = 'There is nothing to test yet.'
 
 /**
  * @param {any} x what readMeans takes, with `name`, and `loading` while news and figures are on their way
- * @returns {{ gist: string, more: string, points: Point[] }}
+ * @returns {{ gist: { side: number, word: string, when: string }, rows: Row[], points: Point[] }}
  */
 export function readPoints(x) {
-  const { L, info, drop, ride, rating, sym } = x, fund = x.fundItself, who = fund ? 'This fund' : shortName(x.name, sym);
+  const { L, info, drop, ride, rating, sym } = x, fund = x.fundItself;
   const lines = Object.fromEntries(readMeans({ ...x, A: null, pos: null, weight: null, heavy: false, plain: true }).lines.map(l => [l.id, l]));
   const from = (id, label, tile, state) => { const { head, text, used, rule, test } = lines[id]; return { id, label, tile, state, head, text, used, rule, test }; };
   const wait = (id, label) => gap(id, label, 'Checking…', 'We are looking this up', 'It takes a few seconds.', '');
-  const S = L.side, none = L.state === 'no-data', period = PERIOD[L.role];
+  const S = L.side, none = L.state === 'no-data';
 
-  if (x.basic) return basic(x, who, period);
+  if (x.basic) return basic(x);
 
   const points = [from('trend', 'Direction', none ? 'Too new to read' : S > 0 ? 'Rising' : S < 0 ? 'Falling' : 'No clear direction', none || !S ? 'unknown' : S > 0 ? 'good' : 'look')];
-  const [fell, fellState, fellWords] = drop ? against(drop) : [];
+  const [fell, fellState] = drop ? against(drop) : [];
   if (lines.fall) points.push(from('fall', 'Against the market', fell, fellState));
-  else if (sym === 'SPY') points.push(gap('fall', 'Against the market', 'It is the market', 'This fund is the market', 'It holds the S&P 500, which the other stocks here are compared with.', ''));
+  else if (sym === 'SPY') points.push(gap('fall', 'Against the market', 'It is the market', 'This fund is the market', 'We compare the other stocks with it.', ''));
   if (lines.range) points.push(from('range', 'Next three months', `${x.about(ride.low)} to ${x.about(ride.high)}`, ride.step <= 1 ? 'good' : 'look'));
   else points.push(gap('range', 'Next three months', 'No range yet', 'We can’t give a likely range yet', 'Our range needs a full year of prices.'));
 
@@ -68,25 +70,36 @@ export function readPoints(x) {
     else points.push(x.loading ? wait('news', 'This week') : gap('news', 'This week', 'Not loaded', 'We could not load its news', 'Reload the page to try again.', ''));
   }
 
-  const first = none ? `${who} is too new to read, so there is a lot we can’t tell you yet.`
-    : `${who} has ${S ? `been ${S > 0 ? 'rising' : 'falling'}` : 'had no clear direction'} over ${period}${!drop || sym === 'SPY' ? '' : `${drop.kind === 'small' && S < 0 ? ', but' : drop.kind !== 'small' && S > 0 ? ', though since its high it' : ', and it'} ${fellWords}`}.`;
-  const say = [];
-  if (fund) say.push('A fund has no sales or reports of its own, so we leave those points out.');
+  const rows = none ? [row('none', 'Too few past prices to say much yet')] : [];
+  if (!none && drop && sym !== 'SPY') rows.push(fallRow(drop));
+  if (fund) rows.push(row('none', 'A fund: no sales or reports of its own'));
   else if (f && growth != null) {
     const strong = growth > 0.02 && f.profit > 0 && !weak, poor = growth < -0.02 || weak || (f.profit != null && f.profit < 0);
-    say.push(`The company’s sales are ${Math.abs(growth) < 0.005 ? 'level with' : `${growth < 0 ? 'down' : 'up'} ${percent(growth)} on`} a year ago${f.profit != null && f.profit < 0 ? ', and it makes a loss' : !f.lender && f.debt === 0 ? ', and it has no debt' : ''}.`);
-    if (S && (strong || poor)) say.push(S > 0 === strong ? 'So the price and the company point the same way, which does not tell what comes next.' : 'So the price and the company point different ways, and we can’t tell you which one will win.');
-  } else if (!x.loading && !f) say.push('We have no figures for the company, so treat that as unknown, not as good or bad.');
-  if (ride) say.push(['It is a calm stock.', 'It is fairly calm.', 'It is bumpy, so big moves either way would be normal.', 'It is very bumpy, so big moves either way would be normal.'][ride.step].replace('stock', fund ? 'fund' : 'stock'));
-  return { gist: first, more: say.join(' '), points };
+    rows.push(row('growth', `Sales ${Math.abs(growth) < 0.005 ? 'level with' : `${growth < 0 ? 'down' : 'up'} ${percent(growth)} on`} a year ago${f.profit != null && f.profit < 0 ? ', at a loss' : !f.lender && f.debt === 0 ? ', no debt' : ''}`, { a: 1, b: 1 + growth }));
+    if (S && (strong || poor)) rows.push(S > 0 === strong ? row('ways', 'Price and company agree, not a forecast', { a: S, b: S }) : row('ways', 'Price and company disagree, either may win', { a: S, b: -S }));
+  } else if (!x.loading && !f) rows.push(row('none', 'No company figures, so that part is unknown'));
+  if (ride) rows.push(row('ride', [fund ? 'A calm fund' : 'A calm stock', 'Fairly calm', 'Bumpy: big moves are normal', 'Very bumpy: big moves are normal'][ride.step], { a: ride.step }));
+  return { gist: gistOf(L), rows, points };
+}
+
+/** How far back the direction looks, in two words. PERIOD in plain.js has it in full. */
+const FOR = { day: 'for days', short: 'for weeks', medium: 'for months', long: 'for years' };
+/** The direction in a few words. */
+const gistOf = L => L.state === 'no-data' ? { side: 0, word: 'Too new to read', when: '' }
+  : { side: L.side, word: L.side > 0 ? 'Rising' : L.side < 0 ? 'Falling' : 'No clear direction', when: FOR[L.role] };
+
+/** The fall since its high beside the market's, or its industry's when that explains it. The picture shows both to scale. */
+function fallRow(c) {
+  if (c.kind === 'small') return row('high', c.stock > -0.0005 ? 'At its recent high' : `Close to its recent high, ${percent(c.stock)} below`, { a: c.stock });
+  const g = c.kind === 'group' || c.kind === 'partgroup' ? c.group : null, other = g ? g.move : c.market;
+  return row('falls', `Down ${percent(c.stock)} since its high, ${g ? g.name : 'market'} ${Math.abs(other) < 0.0005 ? 'level' : `${other > 0 ? 'up ' : g ? '' : 'down '}${percent(other)}`}`, { a: c.stock, b: other });
 }
 
 /** Crypto and imported prices: there is no company behind them, and our tests did not cover them. */
-function basic({ L, sym }, who, period) {
-  const V = factVerdict(L), name = who === 'This fund' ? sym : who;
+function basic({ L }) {
+  const V = factVerdict(L);
   return {
-    gist: L.state === 'no-data' ? `${name} is too new to read.` : `${name} has ${L.side ? `been ${L.side > 0 ? 'rising' : 'falling'}` : 'had no clear direction'} over ${period}.`,
-    more: 'We tested our research on US stocks and funds only, so there is less we can say here.',
+    gist: gistOf(L), rows: [row('none', 'Our tests cover US stocks and funds only')],
     points: [{ id: 'trend', label: 'Direction', tile: V.title, state: V.key === 'up' ? 'good' : V.key === 'down' ? 'look' : 'unknown', head: V.title, text: V.text, used: [], rule: 'We compare its last highs and lows.', test: 'Not tested for this kind of price. In our tests on US stocks, the direction did not tell what came next.' }],
   };
 }

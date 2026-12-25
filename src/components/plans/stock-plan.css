@@ -13,8 +13,16 @@
 .pl-top { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: 8px 36px; border-top: 1px solid var(--rule); }
 .pl-gist { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px 0; }
 .sf-charts .pl-gist h1 { margin: 0; font-size: 21px; line-height: 1.32; letter-spacing: -.045em; }
-.pl-gist p { margin: 0; text-wrap: pretty; line-height: 1.45; }
-.pl-gist span { font-size: 14px; color: var(--mute); }
+.sf-charts .pl-gist h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.sf-charts .pl-gist h1 small { font: 15px/1.3 var(--sans); letter-spacing: 0; color: var(--mute); }
+.pl-gist h1 svg { align-self: center; width: 40px; height: 24px; margin-right: 2px; }
+.pl-gist ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.pl-gist li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
+.pl-gist li svg { width: 40px; height: 24px; }
+.pl-gist svg { overflow: visible; color: var(--ink); }
+.pl-gist .up { color: var(--up); } .pl-gist .down { color: var(--down); }
+.pl-gist .soft { opacity: .35; }
+.pl-gist > span { font-size: 14px; color: var(--mute); }
 
 .pl-pic { position: relative; height: 240px; overflow: hidden; user-select: none; }
 .pl-pic svg[role="img"] { position: absolute; inset: 0; width: 100%; height: 100%; }

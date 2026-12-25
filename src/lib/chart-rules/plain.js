@@ -44,7 +44,7 @@ export function plainVerdict(L) {
     case 'signal':
       return buy
         ? { tone: 'up', icon: '▲', title: 'Buy signal', text: 'All four checks passed and the price is starting to move up. ' + BUY_CAVEAT }
-        : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: `It has been falling over ${period}, and the price has started to move down again. ${WARNING_CAVEAT}` };
+        : { tone: 'down', icon: '▼', title: 'Warning: falling trend', text: `Falling over ${period}, and moving down again. ${WARNING_CAVEAT}` };
     case 'poor-rr':
       return { tone: 'off', icon: '✕', title: 'Skip this one', text: L.plan?.rr == null
         ? 'The timing looks right, but there is no clear price to aim for.'
@@ -53,13 +53,13 @@ export function plainVerdict(L) {
     case 'wait-trigger':
       return { tone: 'wait', icon: '◷', title: buy ? 'Wait, it is close' : 'Wait, do not buy yet', text: buy
         ? 'The price is in a good area to buy, but it has not started to turn up yet.'
-        : `It has been falling over ${period}. It has bounced to a price where sellers stepped in before.` };
+        : `Falling over ${period}. It bounced to a price where sellers stepped in before.` };
     case 'wait-pullback':
       return { tone: 'wait', icon: '◷', title: buy ? 'Going up, but not cheap today' : 'Wait, do not buy yet', text: buy
-        ? `It has been rising over ${period}, but the price has run ahead. It may dip, or it may keep going without you.`
-        : `It has been falling over ${period}.` };
+        ? `Rising over ${period}, but the price has run ahead. It may dip, or keep going without you.`
+        : `Falling over ${period}.` };
     case 'stand-aside':
-      return { tone: 'off', icon: '–', title: 'Stay out for now', text: `The price has had no clear direction over ${period}.` };
+      return { tone: 'off', icon: '–', title: 'Stay out for now', text: `No clear direction over ${period}.` };
     default:
       return { tone: 'off', icon: '?', title: 'Not enough history', text: 'There are not enough past prices to judge this stock for the holding time you picked.' };
   }

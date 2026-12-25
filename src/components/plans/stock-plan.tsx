@@ -5,6 +5,7 @@ import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { ANSWERS, clean, DECISIONS, fresh, STAND, standing, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
 import type { Facts } from "./facts";
+import { Direction, RowPicture } from "./gist";
 import { Picture } from "./picture";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import "./stock-plan.css";
@@ -37,8 +38,8 @@ function Loaded({ x, state, store }: { x: Facts; state: Snapshot; store: PlanSto
     <>
       <section className="pl-top" aria-label="Our research">
         <div className="pl-gist">
-          <h1>{read.gist}</h1>
-          {read.more && <p>{read.more}</p>}
+          <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
+          <ul>{read.rows.map((r) => <li key={r.text}><RowPicture row={r} />{r.text}</li>)}</ul>
           <span>Our research, the same for every member.</span>
         </div>
         <Picture sym={x.sym} name={x.name} daily={x.daily} now={x.now} ride={x.basic ? null : x.ride} about={x.about} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />

@@ -184,11 +184,12 @@ export function FinePrint({ outside, plain }: { outside: boolean; /** members wr
   return (
     <>
       <NotAdvice />
-      <p className={styles.fine}>
+      <details className={styles.fine}>
+        <summary>About these numbers</summary>
         Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
         {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
         {plain ? "The direction of a stock comes from its price only." : "Signals are based on price patterns only."}
-      </p>
+      </details>
     </>
   );
 }

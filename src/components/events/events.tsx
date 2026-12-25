@@ -150,12 +150,12 @@ function Lead({ cal, effects, role, plain }: { cal: Calendar; effects: Effects; 
   if (!cal.mine) return null;
   if (!cal.owned) return <p className={styles.lead}>Add the stocks you own to see their earnings reports here. <Link href="/account#robinhood">Bring in from Robinhood</Link> or <Link href="/charts">type them in on Charts</Link>.</p>;
   const n = new Set(cal.mine.map((r) => r.s)).size;
-  if (!n) return <p className={styles.lead}>None of your stocks has an earnings report set in these days.</p>;
+  if (!n) return <p className={styles.lead}>None of your stocks reports earnings in these days.</p>;
   const known = Object.values(effects).filter((e) => e !== "failed"), of = (f: (e: Effect) => boolean | undefined) => new Set(known.filter(f).map((e) => e.s)).size;
   const worse = of((e) => e.done?.shift === -1), better = of((e) => e.done?.shift === 1), risk = of((e) => e.ahead?.fall?.shift === -1), hope = of((e) => e.ahead?.rise?.shift === 1);
   return (
     <div className={styles.lead}>
-      <p>{count(n)} {n === 1 ? "has" : "have"} an earnings report in these days.</p>
+      <p>{count(n)} {n === 1 ? "reports" : "report"} earnings in these days.</p>
       {role === "day" && <p className={styles.fine}>You plan to sell within a day, so {plain ? "directions" : "signals"} are not compared here. Pick a longer time to see them.</p>}
       <ul>
         {worse > 0 && <li className={styles.down}><i aria-hidden="true">▼</i> <b>{worse}</b> {plain ? "turned down" : "got a worse signal"}</li>}
@@ -215,7 +215,7 @@ function Stock({ r, e, plain }: { plain: boolean; r: Report; e?: Effect | "faile
             <p>{when && `Comes ${when}. `}{r.actual != null && "The price has not fully reacted yet. "}{ok.now && <>{plain ? "Direction" : "Signal"} now: <b>{ok.now.title}</b>.</>}</p>
             {ahead ? (
               <>
-                <p>It usually moves about <b>{pct(ahead.usual)}</b> on a report, up or down. That would be {usd(ahead.low)} or {usd(ahead.high)} from the last close.</p>
+                <p>Usual move on a report: <b>{pct(ahead.usual)}</b> up or down, so {usd(ahead.low)} or {usd(ahead.high)}.</p>
                 {ahead.rise && ahead.fall && ahead.rise.title === ok.now?.title && ahead.fall.title === ok.now.title ? (
                   <p className={styles.result}><Label shift={0} text="No real change" /> <span>The {plain ? "direction" : "signal"} stays the same either way.</span></p>
                 ) : <ul className={styles.sides}>
