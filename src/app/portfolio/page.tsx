@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AgreeFirst } from "@/components/agree-first";
 import { requireUser } from "@/lib/auth";
 import { loadHoldings } from "@/lib/holdings";
 import { createClient } from "@/lib/supabase/server";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Portfolio" };
 
 export default async function PortfolioPage() {
   const user = await requireUser("/portfolio");
+  if (!user.agreed) return <AgreeFirst />;
   const db = await createClient();
   const [{ holdings, failed }, links, guesses, { new_layout }] = await Promise.all([
     loadHoldings(db),

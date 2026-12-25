@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { asRole, type RoleId } from "@/lib/hold";
 import { createClient } from "@/lib/supabase/server";
+import { hasAgreed } from "@/lib/terms";
 
 export type Role = "user" | "admin";
 
@@ -13,6 +14,8 @@ export type CurrentUser = {
   role: Role;
   /** Their answer to "I plan to hold for", or null when they have not picked one. */
   holdFor: RoleId | null;
+  /** Whether they agreed to the current "not advice" wording. Pages with signals show AgreeFirst until then. */
+  agreed: boolean;
 };
 
 /** The signed-in user and their profile, or null. Cached for the length of one request. */
@@ -33,6 +36,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: profile?.full_name ?? (data.user.user_metadata?.full_name as string | undefined) ?? null,
     role: profile?.role === "admin" ? "admin" : "user",
     holdFor: asRole(data.user.user_metadata?.hold_for),
+    agreed: hasAgreed(data.user.app_metadata?.terms),
   };
 });
 

@@ -43,6 +43,10 @@ Access rules live in three places, so a mistake in one doesn't open the door:
 2. Each page and server action checks again with `requireUser()` / `requireAdmin()` from `src/lib/auth.ts`.
 3. Row level security in Postgres: members can read only their own profile, can't change roles and can't change feature switches. The admin area uses the secret key on the server only.
 
+## "Not advice" wording
+
+The full text, the short line and their version are in `src/lib/terms.ts`. People tick a box under the full text to create an account. Members who never saw it (they joined earlier or were invited) get the same text once, in place of the first page with signals they open. The version, time and place are kept in the account's `app_metadata.terms` in Supabase, which only the secret key can write; this decides who is asked. A lasting record with the exact text goes to `public.agreements`: run `supabase/migrations/20261225100000_agreements.sql` to switch it on (it also picks up everyone who agreed before). The site can only add to that table, and a record stays when its account is deleted. The owner sees it, and downloads it, at `/admin/agreements`. Raise `TERMS_VERSION` when the text changes: everyone is then asked again. A new page with signals or price ranges needs `<NotAdvice />`, and, if it is for members, the `user.agreed` check that `/charts` has.
+
 ## Two layouts
 
 "Markets today", on top of `/charts` in both layouts, shows how the main markets and 11 groups of US companies moved, and why (`src/lib/market.ts` for the rules, `src/lib/market-data.ts` for the data, from Yahoo Finance). A move is compared with the last 60 trading days: about one day in five counts as bigger than usual, and the rest are called normal movement, without a cause. For a group that left the market behind it looks for a linked price (oil, gold, interest rates), one very large company, and headlines, and otherwise says that no clear reason was found. Headlines are matched by strict word rules, so some that fit are missed. Everyone shares one answer per server, made at most once a minute.

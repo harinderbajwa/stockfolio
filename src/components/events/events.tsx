@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { HoldPicker, useHoldPlan } from "@/components/hold-picker";
+import { NotAdvice } from "@/components/not-advice";
 import { EFFECT_TEST } from "@/lib/chart-rules/effects";
 import { addDays, AHEAD, asSpan, BACK, type Calendar, type Effect, type Sig, type Span } from "@/lib/events";
 import type { RoleId } from "@/lib/hold";
@@ -116,6 +117,7 @@ export function Events({ user, holdFor, today, first }: Props) {
                 </li>
               ))}
             </ol>
+            <NotAdvice />
             <Notes />
           </>
         )}
@@ -238,7 +240,7 @@ function Notes() {
         <summary>How we know</summary>
         <p>We cannot say whether a price will rise or fall on a report. In our tests, guessing the evening before was no better than a coin toss. So we show what each side would do to your signal, using the same rules as on Charts.</p>
         <p>We checked this on {T.reports.toLocaleString("en-US")} past reports of {T.stocks} large US stocks, {T.from} to {T.to}, for people who hold for months. Where a usual fall would make the signal worse, it really got worse {T.worse.yes}% of the time. For the others it was {T.worse.no}%. Where a usual rise would make it better, it got better {T.better.yes}% of the time, against {T.better.no}%.</p>
-        <p>A signal can also change around a report for other reasons. It describes the chart and does not forecast the price. Not financial advice.</p>
+        <p>A signal can also change around a report for other reasons. It describes the chart and does not forecast the price.</p>
       </details>
     </div>
   );

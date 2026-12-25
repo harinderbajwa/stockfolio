@@ -10,12 +10,13 @@ import {
   updatePassword,
   type FormState,
 } from "@/app/(auth)/actions";
+import { TERMS, TERMS_VERSION } from "@/lib/terms";
 
 /**
  * A form that submits to a server action without React's automatic reset,
  * so what the user typed stays put when the action returns an error.
  */
-function ActionForm({ action, ...props }: Omit<ComponentProps<"form">, "action" | "onSubmit"> & { action: (data: FormData) => void }) {
+export function ActionForm({ action, ...props }: Omit<ComponentProps<"form">, "action" | "onSubmit"> & { action: (data: FormData) => void }) {
   return (
     <form
       {...props}
@@ -28,10 +29,20 @@ function ActionForm({ action, ...props }: Omit<ComponentProps<"form">, "action" 
   );
 }
 
-function Notice({ state }: { state: FormState }) {
+export function Notice({ state }: { state: FormState }) {
   if (state?.error) return <p className="notice error" role="alert">{state.error}</p>;
   if (state?.message) return <p className="notice ok" role="status">{state.message}</p>;
   return null;
+}
+
+/** The full "not advice" wording and the box to tick under it. */
+export function AgreeBox() {
+  return (
+    <div className="agree">
+      <p id="terms">{TERMS}</p>
+      <label><input type="checkbox" name="agree" value={TERMS_VERSION} aria-describedby="terms" required /> I have read this and agree</label>
+    </div>
+  );
 }
 
 export function SignUpForm() {
@@ -47,6 +58,7 @@ export function SignUpForm() {
         <input type="password" name="password" autoComplete="new-password" minLength={8} required />
         <span className="hint">At least 8 characters.</span>
       </label>
+      <AgreeBox />
       <button type="submit" className="primary" disabled={pending}>{pending ? "Creating account…" : "Create account"}</button>
       <p className="muted">Already a member? <Link href="/login">Log in</Link></p>
     </ActionForm>

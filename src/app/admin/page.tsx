@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { agreements, TERMS_VERSION } from "@/lib/terms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFeatureRows, getFeatures } from "@/lib/features";
 import { deleteUser, setFeature, setLayout, setSuspended } from "./actions";
@@ -22,6 +23,8 @@ type Row = {
   status: "Active" | "Awaiting confirmation" | "Suspended";
   created: string;
   lastSignIn: string | null;
+  /** When they agreed to the current "not advice" wording. */
+  agreed: string | null;
 };
 
 const day = (iso: string | null | undefined) =>
@@ -52,6 +55,7 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
         status: banned ? "Suspended" : u.email_confirmed_at ? "Active" : "Awaiting confirmation",
         created: u.created_at,
         lastSignIn: u.last_sign_in_at ?? null,
+        agreed: agreements(u.app_metadata?.terms).find((x) => x.version === TERMS_VERSION)?.at ?? null,
       };
     })
     .sort((a, b) => (a.created < b.created ? 1 : -1));
@@ -76,6 +80,7 @@ export default async function AdminPage() {
       <p className="muted">Only you, the site owner, can see this page.</p>
       <p><Link href="/admin/outlooks">Outlook filings</Link>: see which company announcements the outlook parser reads badly or is unsure about.</p>
       <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
+      <p><Link href="/admin/agreements">Who agreed</Link>: the record of everyone who accepted the “not advice” wording, with the exact text.</p>
       <h2 className={styles.section} data-part="Members">Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (
@@ -95,7 +100,7 @@ export default async function AdminPage() {
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
-            <tr><th>Member</th><th>Role</th><th>Status</th><th>Joined</th><th>Last sign-in</th><th><span className="sr-only">Actions</span></th></tr>
+            <tr><th>Member</th><th>Role</th><th>Status</th><th>Joined</th><th>Last sign-in</th><th>Agreed to wording</th><th><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -108,6 +113,7 @@ export default async function AdminPage() {
                   <td className={r.status === "Suspended" ? "neg" : r.status === "Active" ? "" : "muted"}>{r.status}</td>
                   <td>{day(r.created)}</td>
                   <td>{day(r.lastSignIn)}</td>
+                  <td>{r.agreed ? day(r.agreed) : <span className="muted">Not yet</span>}</td>
                   <td>
                     <div className={styles.actions}>
                     {self ? (
