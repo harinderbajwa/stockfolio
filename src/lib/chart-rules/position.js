@@ -139,7 +139,7 @@ function ownerAdvice(L, R, pos, fmt) {
 /** An owner's advice in a word or two, for lists. The full title is on the chart page. */
 const SIGNAL_WORDS = { add: 'Hold or add', hold: 'Hold', trim: 'Take some profit', lean: 'Falling', warn: 'Warning', none: 'No signal' };
 /** @param {{ key: string, tone: string }} A */
-export const signalWords = A => A.key === 'hold' && A.tone === 'wait' ? 'Hold, don\'t add' : SIGNAL_WORDS[A.key];
+export const signalWords = A => A.key === 'hold' && A.tone === 'wait' ? 'Hold, don\'t add' : SIGNAL_WORDS[A.key] ?? A.title;
 
 /** "up 12.3%" or "down 4.0%". */
 export const gainWords = g => Math.abs(g) < 0.0005 ? 'level with what you paid' : `${g > 0 ? 'up' : 'down'} ${(Math.abs(g) * 100).toFixed(1)}%`;

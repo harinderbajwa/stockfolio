@@ -1,4 +1,4 @@
-import { readWeek } from "@/lib/alerts/week";
+import { planHits, readWeek } from "@/lib/alerts/week";
 import { renderWeek } from "@/lib/alerts/week-email";
 import { getCurrentUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
@@ -16,10 +16,10 @@ const say = (words: string, status?: number) => page(`<!doctype html><html lang=
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return say("Sign in first.", 401);
-  const { holdings, failed } = await loadHoldings(await createClient());
+  const db = await createClient(), { holdings, failed } = await loadHoldings(db);
   if (failed) return say("Could not load your stocks. Reload the page to try again.", 502);
   try {
-    const week = await readWeek(holdings, user.holdFor ?? DEFAULT_ROLE), manage = `${siteUrl()}/account#weekly`;
+    const week = await readWeek(holdings, user.holdFor ?? DEFAULT_ROLE, { plans: await planHits(db, user.id, new Date()) }), manage = `${siteUrl()}/account#weekly`;
     if (!week) return say('We have no stocks to write about yet. <a href="/portfolio">Add what you own</a> first.');
     return page(renderWeek(week, { site: siteUrl(), manageUrl: manage, unsubscribeUrl: manage }).html);
   } catch {

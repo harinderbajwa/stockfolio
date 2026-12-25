@@ -7,7 +7,7 @@ export type Holding = { s: string; shares: number | null; paid: number | null };
 export type Tone = "up" | "wait" | "down" | "off";
 export type StockSignal = {
   s: string; name: string; /** daily closes, oldest first */ spark: number[];
-  key: "add" | "hold" | "trim" | "lean" | "warn" | "none"; tone: Tone; icon: string; title: string;
+  /** the last three are what the chart did, for members who write their own plan */ key: "add" | "hold" | "trim" | "lean" | "warn" | "none" | "up" | "flat" | "down"; tone: Tone; icon: string; title: string;
 };
 export type History = {
   /** Day the oldest shares still held were bought. */

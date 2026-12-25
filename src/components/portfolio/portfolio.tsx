@@ -42,9 +42,11 @@ const GROUPS: { tone: Tone; icon: string; name: string }[] = [
   { tone: "down", icon: "▼", name: "Falling" },
   { tone: "off", icon: "?", name: "No signal" },
 ];
+/** The same where members write their own plans, which has no signals. */
+const PLAIN_NAMES: Partial<Record<Tone, string>> = { wait: "No clear direction", off: "Too new to read" };
 const SORTS = { worth: "Biggest first", signal: "Warnings first", gain: "Best gain first", loss: "Biggest loss first" };
 type Sort = keyof typeof SORTS;
-const URGENT = ["warn", "lean", "trim", "none", "hold", "add"];
+const URGENT = ["warn", "lean", "down", "trim", "none", "hold", "flat", "add", "up"];
 
 const BATCH = 8, AT_ONCE = 3, FEW = 12;
 type Signals = Record<string, StockSignal | "failed">;
@@ -178,23 +180,23 @@ export function Uncounted({ quotes, totals, estimated }: { quotes: Record<string
   );
 }
 
-export function FinePrint({ outside }: { outside: boolean }) {
+export function FinePrint({ outside, plain }: { outside: boolean; /** members write their own plans, so there are no signals */ plain?: boolean }) {
   return (
     <>
       <NotAdvice />
       <p className={styles.fine}>
         Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
         {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
-        Signals are based on price patterns only.
+        {plain ? "The direction of a stock comes from its price only." : "Signals are based on price patterns only."}
       </p>
     </>
   );
 }
 
-export function Empty() {
+export function Empty({ plain }: { plain?: boolean }) {
   return (
     <div className={`card ${styles.empty}`}>
-      <p>Add what you own to see it all here, with a signal for each stock.</p>
+      <p>Add what you own to see it all here, with {plain ? "your plan" : "a signal"} for each stock.</p>
       <p><Link href="/account#robinhood" className="btn primary">Bring in from Robinhood</Link> <Link href="/charts" className="btn">Type in a stock on Charts</Link></p>
     </div>
   );
@@ -208,7 +210,7 @@ function Figure({ label, value, part }: { label: string; value: number | null; p
 export type Signal = (s: string) => StockSignal | undefined;
 
 /** Every stock as a tile: the size is how much money is in it, the color its signal. */
-export function StockMap({ lines, signal, tall, onRest }: { lines: Line[]; signal: Signal; /** more room for it */ tall?: boolean; /** instead of jumping to the list on this page */ onRest?: () => void }) {
+export function StockMap({ lines, signal, tall, onRest, plain }: { /** colors are directions, not signals */ plain?: boolean; lines: Line[]; signal: Signal; /** more room for it */ tall?: boolean; /** instead of jumping to the list on this page */ onRest?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [over, setOver] = useState<string | null>(null);
@@ -230,7 +232,7 @@ export function StockMap({ lines, signal, tall, onRest }: { lines: Line[]; signa
   );
   const tip = tiles.find((t) => t.item && t.item.s === over), at = tip?.item;
   const found = at && signal(at.s), explained = found && explainSignal(found.title);
-  const groups = GROUPS.map((g) => ({ ...g, n: priced.filter((l) => signal(l.s)?.tone === g.tone).length })).filter((g) => g.n);
+  const groups = GROUPS.map((g) => ({ ...g, name: (plain && PLAIN_NAMES[g.tone]) || g.name, n: priced.filter((l) => signal(l.s)?.tone === g.tone).length })).filter((g) => g.n);
 
   return (
     <div>
@@ -355,7 +357,7 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
   );
 }
 
-export function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signals: Signals; quotes: Record<string, Quote> | null; since: History["since"] }) {
+export function Stocks({ lines, signals, quotes, since, plain }: { /** the direction instead of a signal */ plain?: boolean; lines: Line[]; signals: Signals; quotes: Record<string, Quote> | null; since: History["since"] }) {
   const [sort, setSort] = useState<Sort>("worth");
   const [all, setAll] = useState(false);
   const rank = (l: Line) => { const s = signals[l.s]; return s && s !== "failed" ? URGENT.indexOf(s.key) : URGENT.length; };
@@ -374,7 +376,7 @@ export function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signa
         <h2 id="stocks">Your stocks <small>{lines.length}</small></h2>
         {lines.length > 1 && (
           <select aria-label="Order of your stocks" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{plain && k === "signal" ? "Falling first" : v}</option>)}
           </select>
         )}
       </div>
@@ -382,7 +384,7 @@ export function Stocks({ lines, signals, quotes, since }: { lines: Line[]; signa
         {sorted.slice(0, all ? undefined : FEW).map((l) => <StockRow key={l.s} l={l} s={signals[l.s]} q={quotes?.[l.s]} quoted={!!quotes} since={since[l.s]} top={top} />)}
       </ul>
       {lines.length > FEW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${lines.length}`}</button>}
-      <p className={styles.fine}>Lines show the last 6 months. Tap a stock to see its chart and why it has that signal.</p>
+      <p className={styles.fine}>Lines show the last 6 months. Tap a stock to see its chart and {plain ? "your plan" : "why it has that signal"}.</p>
     </section>
   );
 }

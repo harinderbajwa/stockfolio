@@ -7,6 +7,7 @@ import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
 import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
+import { getFeatures } from "@/lib/features";
 import { WeeklyEmail } from "@/components/weekly-email";
 import { RobinhoodConnections, SchwabConnection, type Connection } from "@/components/robinhood-connections";
 
@@ -30,7 +31,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       </section>
       <Brokers user={user} returned={{ schwab: text(schwab), snaptrade: text(snaptrade) }} />
       <WeeklyEmail />
-      <AlertsManager />
+      <AlertsManager plain={(await getFeatures()).member_plans} />
     </main>
   );
 }

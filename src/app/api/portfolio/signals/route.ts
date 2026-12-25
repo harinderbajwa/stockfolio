@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { factVerdict } from "@/lib/chart-rules/facts";
+import { getFeatures } from "@/lib/features";
 import { asRole, type RoleId } from "@/lib/hold";
 import { barsFor, readFrame, readLadder, roleById } from "@/lib/chart-rules/ladder";
 import { adviseFor, mergePosition } from "@/lib/chart-rules/position";
@@ -45,9 +47,10 @@ export async function GET(req: NextRequest) {
   const symbols = [...new Set((req.nextUrl.searchParams.get("s") ?? "").toUpperCase().split(","))].filter((s) => TICKER_RE.test(s)).slice(0, MAX);
 
   // Row level security limits both to the member's own rows.
-  const [typed, imported] = await Promise.all([
+  const [typed, imported, { member_plans }] = await Promise.all([
     db.from("holdings").select("symbol, owns, paid, shares, budget").in("symbol", symbols),
     db.from("imported_positions").select("symbol, shares, paid").in("symbol", symbols),
+    getFeatures(),
   ]);
   const num = (v: unknown) => (v == null ? null : Number(v));
   const signals = await Promise.all(symbols.map(async (s): Promise<StockSignal | null> => {
@@ -59,7 +62,8 @@ export async function GET(req: NextRequest) {
     if (!pos?.owns) return null;
     try {
       const { name, spark, L, R } = await read(s, role);
-      const A = adviseFor(L, R as Parameters<typeof adviseFor>[1], pos, money)!;
+      // Where members write their own plans, this says what the chart did and not what to do.
+      const A = member_plans ? factVerdict(L) : adviseFor(L, R as Parameters<typeof adviseFor>[1], pos, money)!;
       return { s, name, spark, key: A.key as StockSignal["key"], tone: A.tone, icon: A.icon, title: A.title };
     } catch {
       return null; // the page says it could not be checked

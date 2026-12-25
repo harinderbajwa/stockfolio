@@ -15,6 +15,11 @@ const LAYOUTS = [
   { id: "old", name: "Previous: everything on one page", text: "The signal beside the chart, and every part of the page below it." },
 ];
 
+const VERSIONS = [
+  { on: true, name: "Members write their own plans", text: "Charts, Portfolio, Events and emails say what a stock did, the same for everyone. Each member writes why they own it and what we should watch." },
+  { on: false, name: "Signals that say what to do", text: "The earlier version, with “Hold”, “Wait, do not buy yet” and “Help me decide”. Plans stay saved, but nobody sees them or gets emails about them." },
+];
+
 type Row = {
   id: string;
   email: string;
@@ -65,8 +70,8 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
 
 export default async function AdminPage() {
   const me = await requireAdmin();
-  const [{ rows, joinedThisWeek }, switches, { new_layout }] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures()]);
-  const features = switches.filter((f) => f.key !== "new_layout"); // it has its own part, above the others
+  const [{ rows, joinedThisWeek }, switches, { new_layout, member_plans }] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures()]);
+  const features = switches.filter((f) => f.key !== "new_layout" && f.key !== "member_plans"); // they have their own parts, above the others
   const stats = [
     [rows.length, "Members"],
     [joinedThisWeek, "Joined in the last 7 days"],
@@ -149,8 +154,31 @@ export default async function AdminPage() {
       </p>
       <ScorecardForm />
 
+      <h2 className={styles.section} data-part="Version">Version</h2>
+      <p className="muted">What everyone sees, you included. You can switch at any time; pages that are already open change when they are reloaded.</p>
+      {!switches.some((f) => f.key === "member_plans") ? <p className="notice">Members’ own plans are not set up yet: run <code>supabase/migrations/20261226100000_member_plans.sql</code> in Supabase. Until then the version with signals runs.</p> : (
+        <ul className={styles.features}>
+          {VERSIONS.map((x) => (
+            <li key={x.name}>
+              <div>
+                <b>{x.name}</b> {member_plans === x.on && <span className="pos">Running now</span>}
+                <br />
+                <span className="muted">{x.text}</span>
+              </div>
+              {member_plans !== x.on && (
+                <form action={setFeature}>
+                  <input type="hidden" name="key" value="member_plans" />
+                  <input type="hidden" name="enabled" value={x.on ? "1" : "0"} />
+                  <ActionButton className="primary">Run this one</ActionButton>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <h2 className={styles.section} data-part="Layout">Layout</h2>
-      <p className="muted">Which version of Charts, Portfolio and the menu everyone sees. Both have the same features and information. You can switch at any time; pages that are already open change when they are reloaded.</p>
+      <p className="muted">{member_plans && "This is about the version with signals, and about the menu. "}Which version of Charts, Portfolio and the menu everyone sees. Both have the same features and information. You can switch at any time; pages that are already open change when they are reloaded.</p>
       <ul className={styles.features}>
         {LAYOUTS.map((x) => (
           <li key={x.id}>

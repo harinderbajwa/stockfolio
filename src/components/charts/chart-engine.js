@@ -7,6 +7,7 @@ import * as LC from 'lightweight-charts';
 import { ruleById, RULES, SOURCES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
 import { plainVerdict, plainChecks, plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, explainSignal, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { factVerdict } from '@/lib/chart-rules/facts';
 import { adviseFor, belowAdvice, gainWords, shareWords, budgetAdvice, weightAdvice } from '@/lib/chart-rules/position';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop, isFalling, thinkAgainPrice } from '@/lib/chart-rules/decide';
@@ -31,19 +32,22 @@ import { earningsMove, readMix, readRisk } from '@/lib/chart-rules/risk';
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
  * @param {HTMLElement} root
- * @param {{ compare?: boolean, price_levels?: boolean, new_layout?: boolean }} [features] switched off by the owner when false.
+ * @param {{ compare?: boolean, price_levels?: boolean, new_layout?: boolean, member_plans?: boolean }} [features] switched off by the owner when false.
  *   new_layout: the page has the answer band and tabs (chart-app.tsx has both sets of markup)
- * @param {{ plan?: string, onView?: (role: string) => void }} [hold] the member's "I plan to hold for" role, and who to tell when the page shows another
- * @returns {{ dispose: () => void, setPlan: (role: string) => void, backToPlan: () => void }}
+ *   member_plans: members write their own plans, so nothing here says what to do; the facts go to `onFacts` (plan-page.tsx)
+ * @param {{ plan?: string, onView?: (role: string) => void, onFacts?: (x: any) => void, onOwned?: (list: string[]) => void }} [hold] the member's "I plan to hold for" role, who to tell when the page shows another,
+ *   and who gets what is known about the stock on screen and the stocks they own
+ * @returns {{ dispose: () => void, setPlan: (role: string) => void, backToPlan: () => void, open: (sym: string) => Promise<boolean>, setMarks: (marks: { price: number, title: string }[]) => void }}
  */
 export function mountChart(root, features = {}, hold = {}) {
   let disposed = false;
   const cleanups = [];
   const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
 
-  const tabbed = features.new_layout === true;
+  const plans = features.member_plans === true, tabbed = plans || features.new_layout === true;
   let booted = false; // the parts of the page can answer before everything below is set up
   const again = () => { if (booted && !disposed) ladderPaint(); };
+  const tellOwned = () => hold.onOwned?.(holdings.owned());
   const $ = id => root.querySelector(`[data-el="${id}"]`);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -106,7 +110,7 @@ export function mountChart(root, features = {}, hold = {}) {
 
   let partsState = null; // what "Buy in parts" has to say: { label, due }, or null
   let stale = false; // the chart was drawn while its panel was closed, so it had no size
-  const tabs = tabbed ? mountTabs($('tabs'), root, { on, onOpen: id => {
+  const tabs = tabbed ? mountTabs($('tabs'), root, { on, names: plans ? { means: 'Every reason' } : {}, onOpen: id => {
     if (id === 'chart' && stale) render(false);
     if (id === 'decide') decide.open();
   } }) : null;
@@ -116,7 +120,7 @@ export function mountChart(root, features = {}, hold = {}) {
   cleanups.push(() => wl.dispose());
   const alerts = mountAlerts($('alert'), { esc, on, roleName: id => roleById[id]?.name || id, onChange: again });
   cleanups.push(() => alerts.dispose());
-  const holdings = mountHoldings($('own'), { esc, on, onChange: () => { alerts.setPosition(holdings.get(S.sym)); lists?.refresh(); if (index.length) ladderRead(S.sym); }, onReady: again });
+  const holdings = mountHoldings($('own'), { esc, on, plain: plans, onChange: () => { tellOwned(); alerts.setPosition(holdings.get(S.sym)); lists?.refresh(); if (index.length) ladderRead(S.sym); }, onReady: () => { tellOwned(); again(); } });
   cleanups.push(() => holdings.dispose());
   const decide = mountDecide($('decide'), { esc, on, tab: tabbed ? () => tabs.current() === 'decide' : null });
   cleanups.push(() => decide.dispose());
@@ -214,11 +218,11 @@ export function mountChart(root, features = {}, hold = {}) {
 
   let rating = null; // the company's letter and its words, once known
   const company = mountCompany({ first: $('company-first')?.closest('.sec') ?? null, below: $('company').parentElement, line: $('company-line') }, {
-    esc, on, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
+    esc, on, plain: plans, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
     onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
-  const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => { if (tabbed) tabs.say('means', `${n} points, and why`); } });
+  const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => { if (tabbed) tabs.say('means', plans ? `${n} points and sources` : `${n} points, and why`); } });
   /** Its industry, news, filings, last report and figures, with the prices of the industry's fund: symbol -> { info, fund }. While loading it is {}, and info is null when that failed. */
   const about = {};
   let market = null; // daily prices of the S&P 500 fund
@@ -412,7 +416,7 @@ export function mountChart(root, features = {}, hold = {}) {
         + `<button type="button" data-shape="show">${S.shape ? 'Hide from chart' : 'Show on chart'}</button></div>`;
       if (shapeOpen) h += `<div class="more"><p>${esc(X.means)}</p>`
         + (s.broke ? `<p>${tf === '1d' ? 'After a shape like this breaks, the price often comes back to the line. In our tests it did so within a month about 8 times in 10, so there is no need to rush.' : 'After a shape like this breaks, the price often comes back to the line, so there is no need to rush.'}</p>` : '')
-        + `<p>${esc(SHAPE_CAVEAT)}</p><p class="d">Traders call this ${esc(X.term)}. It does not change the trade signal or the chart health.</p></div>`;
+        + `<p>${esc(SHAPE_CAVEAT)}</p><p class="d">Traders call this ${esc(X.term)}. It does not change ${plans ? 'what we say about its direction' : 'the trade signal or the chart health'}.</p></div>`;
       box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
     };
     shapePaint();
@@ -506,7 +510,7 @@ export function mountChart(root, features = {}, hold = {}) {
     el.hidden = !q?.ext;
     if (!q?.ext) return;
     const { price, at, session } = q.ext, ch = price / q.price - 1;
-    el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span> <small>from the ${esc(money(q.price, s))} close, ${esc(extendedTime(at))}. Not used in signals.</small>`;
+    el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span> <small>from the ${esc(money(q.price, s))} close, ${esc(extendedTime(at))}. Not used in ${plans ? 'our research' : 'signals'}.</small>`;
   }
 
   let factsPaint = () => {};
@@ -660,6 +664,7 @@ export function mountChart(root, features = {}, hold = {}) {
   const atNow = (A, pos, now) => A && pos?.owns && pos.paid && now ? { ...A, gain: now / pos.paid - 1 } : A;
   function paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily) {
     const now = priceNow(S.sym, fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close);
+    if (plans) { paintFacts(L, role, fr, f, pos, daily, now); return; }
     A = atNow(A, pos, now);
     const dp = depthOf('signal'), owns = !!pos?.owns, checks = plainChecks(L), buy = L.side > 0, p = L.plan;
     const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '·', state = ok => ok === true ? 'yes' : ok === false ? 'no' : 'na';
@@ -752,17 +757,9 @@ export function mountChart(root, features = {}, hold = {}) {
 
     /** "What this means for you": all of it line by line, each with its reasons. */
     function paintMeans() {
-      const sym = S.sym;
       if (!tested || !daily?.length) { means.show(null); return; }
-      const q = quotes[sym], a = about[sym] ?? {}, info = a.info, reports = risk.reports(sym);
-      // today's price as a candle of its own, so that a move of today counts too
-      const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : '', live = day > daily[daily.length - 1].t ? [...daily, { t: day, c: q.price }] : daily;
-      means.show({
-        sym, L, A, pos, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund, title: X?.short || V.title, tone: V.tone, weight: owns ? holdings.weight(sym) : null, heavy: !!W?.heavy,
-        drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null,
-        ride: readRisk(daily, now), week: risk.week(sym), earnings: reports ? earningsMove(daily, reports.past) : null, fall: owns && market ? readMix([{ s: sym, part: 1, daily }], market)?.fall ?? null : null,
-        exact: f, about: risk.about,
-      });
+      means.show({ ...known(L, role, fr, f, daily, now), A, pos, title: X?.short || V.title, tone: V.tone, weight: owns ? holdings.weight(S.sym) : null, heavy: !!W?.heavy,
+        fall: owns && market ? readMix([{ s: S.sym, part: 1, daily }], market)?.fall ?? null : null });
     }
 
     /** The band on top of the page: what to do, why in a sentence, and the prices to act on. */
@@ -798,10 +795,33 @@ export function mountChart(root, features = {}, hold = {}) {
       tabs.say('yours', !pos ? 'Do you own it?' : !owns ? 'Not owned' : A?.gain != null ? `${A.gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(A.gain)).slice(1)}` : 'You own it', A?.gain != null ? A.gain >= 0 ? 'up' : 'down' : '');
     }
   }
+  /** Everything known about the stock on screen that is the same for every member, as readMeans in means.js takes it. */
+  function known(L, role, fr, f, daily, now) {
+    const sym = S.sym, q = quotes[sym], a = about[sym] ?? {}, info = a.info, reports = risk.reports(sym);
+    // today's price as a candle of its own, so that a move of today counts too
+    const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : '', live = day > daily[daily.length - 1].t ? [...daily, { t: day, c: q.price }] : daily;
+    return {
+      sym, L, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund,
+      drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null,
+      ride: readRisk(daily, now), week: risk.week(sym), earnings: reports ? earningsMove(daily, reports.past) : null, next: reports?.next ?? null,
+      exact: f, about: risk.about,
+    };
+  }
+  /** Where members write their own plans: the facts for the page around the chart (plan-page.tsx), and every reason in its tab. */
+  function paintFacts(L, role, fr, f, pos, daily, now) {
+    const sym = S.sym, V = factVerdict(L), basic = !!imported[sym] || sym.endsWith('-USD'); // no company, and our tests do not cover it
+    const gain = pos?.owns && pos.paid && now ? now / pos.paid - 1 : null;
+    tabs.say('yours', !pos ? 'Do you own it?' : !pos.owns ? 'Not owned' : gain != null ? `${gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(gain)).slice(1)}` : 'You own it', gain != null ? gain >= 0 ? 'up' : 'down' : '');
+    if (!daily?.length) { means.show(null); return; }
+    const x = known(L, role, fr, f, daily, now);
+    means.show(basic ? null : { ...x, A: null, pos: null, weight: null, heavy: false, fall: null, plain: true, title: V.title, tone: V.tone });
+    hold.onFacts?.({ ...x, name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
+  }
   async function ladderRead(sym) {
     const box = $('ladder'); if (!box) return;
     if (!frameCache[sym]) {
       ladderPaint = decideNow = () => {}; box.innerHTML = '<p class="empty">Checking this stock…</p>';
+      if (plans) hold.onFacts?.(null);
       if (tabbed) { $('answer').className = 'answer'; $('answer').innerHTML = `<div class="what"><h1>Checking ${esc(sym)}…</h1></div>`; tabs.say('why', 'Checking…'); }
     }
     const { fr, sg, daily } = await frames(sym);
@@ -819,12 +839,13 @@ export function mountChart(root, features = {}, hold = {}) {
     decideNow = () => { if (sym === S.sym) decideRead(sym, A, pos, fr, role); };
     decideNow();
     const price = quotes[sym]?.price ?? fr[role.trigger]?.close;
-    parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: offerParts(L, A, role.id) });
+    parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: !plans && offerParts(L, A, role.id) });
     riskRead(sym);
     aboutRead(sym);
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
+    if (plans) { drawMarks(pos); return; }
     if (A && main && !S.cmp) {
       // lines that fit the reader: an owner's exit and price paid, or the plan for a first buy
       const T = themeOpts(), p = showPlan ? L.plan : null;
@@ -838,6 +859,14 @@ export function mountChart(root, features = {}, hold = {}) {
       planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
       p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
     }
+  }
+  /** The member's own prices on the chart: what they paid and what they asked us to watch. */
+  let marks = [];
+  function drawMarks(pos) {
+    if (!main || S.cmp) return;
+    const T = themeOpts(), mark = (price, title) => planLines.push(main.createPriceLine({ price, color: T.accent, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+    if (pos?.owns && pos.paid) mark(pos.paid, 'you paid');
+    marks.forEach(m => mark(m.price, m.title));
   }
   /** The company rating. Imported prices and crypto have no company behind them. */
   function companyRead() {
@@ -853,7 +882,7 @@ export function mountChart(root, features = {}, hold = {}) {
   }
   /** Offers "Help me decide" when a stock they own is falling, and keeps its figures up to date. */
   async function decideRead(sym, A, pos, fr, role) {
-    if (!pos?.owns || !isFalling(A) || imported[sym]) { decide.show(null); return; }
+    if (plans || !pos?.owns || !isFalling(A) || imported[sym]) { decide.show(null); return; }
     const [daily, market] = await Promise.all([load(sym), load('SPY')].map(p => p.catch(() => null)));
     if (disposed || sym !== S.sym || role.id !== S.role) return;
     const now = priceNow(sym, fr[role.trigger].close);
@@ -1002,7 +1031,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
     if (qr && roleById[qr]) S.role = qr;
-    if (new URLSearchParams(location.search).has('help')) { decide.openFor(S.sym); tabs?.open('decide'); } // links from the portfolio and price emails
+    if (new URLSearchParams(location.search).has('help') && !plans) { decide.openFor(S.sym); tabs?.open('decide'); } // links from the portfolio and price emails
     if (new URLSearchParams(location.search).has('parts')) { parts.openFor(S.sym); tabs?.open('yours'); } // links in part reminders
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
@@ -1019,5 +1048,13 @@ export function mountChart(root, features = {}, hold = {}) {
     },
     setPlan(id) { if (!roleById[id] || id === plan) return; plan = id; if (index.length) save(); backToPlan(); },
     backToPlan,
+    open: openSym,
+    setMarks(next) {
+      if (JSON.stringify(next) === JSON.stringify(marks)) return;
+      marks = next;
+      planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
+      planLines = [];
+      drawMarks(holdings.get(S.sym));
+    },
   };
 }

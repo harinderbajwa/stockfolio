@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { roleById } from "@/lib/chart-rules/ladder";
-import { alertByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
+import { alertByToken, memberPlanByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
 import { confirmUnsubscribe } from "./actions";
 
 export const metadata: Metadata = { title: "Stop alerts" };
@@ -57,6 +57,27 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
           <input type="hidden" name="t" value={token} />
           <button type="submit">Stop the weekly email</button>
         </form>
+      </main>
+    );
+  }
+  const own = alert ? null : await memberPlanByToken(token);
+  if (own && own.emails && done !== "1") {
+    return (
+      <main className="narrow">
+        <h1>Stop emails about {own.symbol}?</h1>
+        <p>We will no longer email you when something in your {own.symbol} plan happens. Your plan stays, and we still note what happens there.</p>
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="t" value={token} />
+          <button type="submit">Stop these emails</button>
+        </form>
+      </main>
+    );
+  }
+  if (own) {
+    return (
+      <main className="narrow">
+        <h1>Emails stopped</h1>
+        <p>You will not get more emails about your {own.symbol} plan. Turn them back on under <Link href={`/charts#${encodeURIComponent(own.symbol)}`}>your plan for {own.symbol}</Link>.</p>
       </main>
     );
   }
