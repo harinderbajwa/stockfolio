@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPlanStore, type PlanStore, type Snapshot } from "./plan-store";
 
-const EMPTY: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null };
+const EMPTY: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null, reviews: true };
 
 /** The member's plans, and what changes them. */
 export function usePlans(): [Snapshot, PlanStore] {

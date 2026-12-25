@@ -5,10 +5,13 @@
 export type WatchKind = "below" | "above" | "sales" | "letter" | "boss" | "ask" | "date";
 export type Watch = { kind: WatchKind; value: string; set_at: string; hit_at: string | null; hit_text: string | null };
 export type Plan = { symbol: string; why: string; then_do: string; emails: boolean; answered_at: string | null; why_at: string; created_at: string };
-export type Entry = { at: string; kind: "reason" | "happened" | "answer" | "decision"; text: string; price: number | null };
+export type Entry = { at: string; kind: "reason" | "happened" | "answer" | "decision" | "review"; text: string; price: number | null; /** for a decision: how sure they were, and why */ sure?: Sure | null; why?: string | null };
 
 export const ANSWERS = { yes: "Yes", no: "No", unsure: "Not sure" } as const;
 export type Answer = keyof typeof ANSWERS;
+/** How sure they were when they decided, saved with the decision. */
+export const SURE = { very: "Very sure", fairly: "Fairly sure", guess: "Just a guess" } as const;
+export type Sure = keyof typeof SURE;
 export const DECISIONS = { owner: ["Keep it", "Buy more", "Sell some", "Sell all", "Not yet"], other: ["Buy it", "Don’t buy", "Not yet"] };
 
 /** Every kind of thing to watch, in the order of the page. `chip` is the button that adds it. */

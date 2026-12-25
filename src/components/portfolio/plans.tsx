@@ -11,6 +11,7 @@ import { fresh, STAND, standing, waitsFor, type Stand } from "@/lib/plans";
 import type { Line } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import { arrow, change, chart, count, Empty, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
+import { Decisions, useDecisions } from "./decisions";
 import { Results } from "./results";
 import { RoughRide } from "./rough-ride";
 import page from "./portfolio.module.css";
@@ -20,12 +21,12 @@ import styles from "./plans.module.css";
 // The portfolio where members write their own plans: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
-const TABS = ["plans", "map", "all", "rough", "did"] as const;
+const TABS = ["plans", "decided", "map", "all", "rough", "did"] as const;
 
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
   const { plan, quotes, past, lines, totals, outside, signal, signals, retry, missed } = usePortfolio(props);
-  const [tab, open] = useTab(TABS), [state] = usePlans();
+  const [tab, open] = useTab(TABS), [state, store] = usePlans(), back = useDecisions();
   if (failed) return <Failed />;
 
   // Plans can also be about stocks they do not own yet.
@@ -47,7 +48,8 @@ export function PortfolioPlans(props: Props) {
           {ready && <p>{state.broken || (look.length ? "Something you asked us to watch has happened. Is your reason still true?"
             : quiet.length ? `Nothing you asked us to watch has happened in ${quiet.length === 1 ? "the stock you have a plan for" : `the ${quiet.length} stocks you have plans for`}.`
               : "Say why you own a stock and what would make you look again. We watch it for you every day.")}</p>}
-          {ready && !state.broken && <p className={base.acts}>{(look.length ? look : quiet.length ? [] : list).slice(0, 3).map((x) => <Link key={x.s} href={chart(x.s)} prefetch={false}>{look.length ? "Look at" : "Plan"} {x.s}</Link>)}</p>}
+          {ready && !state.broken && <p className={base.acts}>{(look.length ? look : quiet.length ? [] : list).slice(0, 3).map((x) => <Link key={x.s} href={chart(x.s)} prefetch={false}>{look.length ? "Look at" : "Plan"} {x.s}</Link>)}
+            {back.ready > 0 && <a href="#decided">Look back on {back.ready} decision{back.ready === 1 ? "" : "s"}</a>}</p>}
         </div>
         {lines.length > 0 && <div className={base.money}>
           <p className={base.worth}><span>Worth today</span><b>{!quotes ? "…" : totals.worth ? usd(totals.worth, 0) : "–"}</b></p>
@@ -59,6 +61,7 @@ export function PortfolioPlans(props: Props) {
 
       <Tabs label="About your portfolio" open={tab} onOpen={open} tabs={[
         { id: "plans", name: "Your plans", says: !ready ? "Loading…" : look.length ? `${look.length} to look at` : `${quiet.length} of ${list.length} written` },
+        { id: "decided", name: "Your decisions", says: back.got === null ? "Loading…" : back.ready ? `${back.ready} to look back on` : back.count ? `${back.count} saved` : "Right or lucky?" },
         { id: "map", name: "Map", says: "Where your money is" },
         { id: "all", name: "All stocks", says: count(lines.length) },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
@@ -70,6 +73,7 @@ export function PortfolioPlans(props: Props) {
         {ready && !state.broken && (["look", "quiet", "none"] as const).map((k) => <Group key={k} k={k} list={by(k)} signal={signal} />)}
         <WeeklyOffer />
       </>)}
+      {panel("decided", <Decisions got={back.got} again={back.again} said={back.said} store={store} />)}
       {panel("map", <>{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <Stocks plain lines={lines} signals={signals} quotes={quotes} since={past.since} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}

@@ -42,7 +42,7 @@ function upTo(days: string[], d: string): number {
 }
 
 /** A past with quick look-ups. */
-class Prices {
+export class Prices {
   private paidDays: string[]; private paid: number[] = [];
   readonly last: string;
   constructor(readonly p: Past) {

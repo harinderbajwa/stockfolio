@@ -52,6 +52,11 @@ export function renderWeek(w: Week, o: { site: string; manageUrl: string; unsubs
     after: ["Is your reason for owning it still true? Open the stock to answer.", own.length > LINES && `${own.length - LINES} more on your portfolio page.`].filter(Boolean).join(" "),
   });
 
+  if (own && w.back) parts.push({
+    title: "Time to look back",
+    items: [{ url: `${o.site}/portfolio#decided`, head: `${n(w.back, "decision")} of yours`, text: "Enough time has passed. Did your reason turn out to be true?" }],
+  });
+
   const changed: Item[] = [
     ...(w.reported ?? []).slice(0, LINES).map((r): Item => ({
       url: chart(r.s), head: `${r.s} reported earnings on ${day(r.day)}`,
