@@ -223,10 +223,10 @@ export function mountChart(root, features = {}, hold = {}) {
     box.querySelector('button[data-depth]')?.focus({ preventScroll: true });
   });
 
-  let rating = null; // the company's letter and its words, once known
+  let rating = null, compared; // the company's letter and its words, once known, and all its comparisons (undefined while they load)
   const company = mountCompany({ first: $('company-first')?.closest('.sec') ?? null, below: $('company').parentElement, line: $('company-line') }, {
     esc, on, plain: plans, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
-    onRead: V => { rating = V; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
+    onRead: (V, r) => { rating = V; compared = r; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
   const means = mountMeans($('means'), $('figures'), { esc, on, read: plans ? readMeans : readAdvice, onRead: n => { if (tabbed) tabs.say('means', plans ? `${n} points and sources` : `${n} points, and why`); } });
@@ -809,7 +809,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : '', live = day > daily[daily.length - 1].t ? [...daily, { t: day, c: q.price }] : daily;
     return {
       sym, L, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund,
-      drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null,
+      drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null, compared: compared?.kind === 'standard' && !rating?.letter ? null : compared, // no comparisons once the rating is too old to show
       ride: readRisk(daily, now), week: risk.week(sym), earnings: reports ? earningsMove(daily, reports.past) : null, next: reports?.next ?? null,
       exact: f, about: risk.about,
     };

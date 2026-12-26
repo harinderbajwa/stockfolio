@@ -10,7 +10,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 /**
  * @param {{ first: HTMLElement | null, below: HTMLElement, line: HTMLElement | null }} places the two places for the card, and the line under the signal.
  *   Without `first` the card has a tab of its own, where it is always open
- * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string, onRead: (V: any) => void, plain?: boolean }} ctx plain: there is no trade signal on the page; onRead gets the letter and its words, or null
+ * @param {{ esc: (s: any) => string, on: Function, depth: () => number, setDepth: (n: number) => void, depthBar: (more: string, detail: string) => string, onRead: (V: any, r: any) => void, plain?: boolean }} ctx plain: there is no trade signal on the page; onRead gets the letter and its words, or null, and the answer itself: undefined while it loads, 'failed' when it did not
  */
 export function mountCompany({ first, below, line }, ctx) {
   const { esc, on } = ctx, apart = ctx.plain ? '' : ' It does not change the trade signal.';
@@ -99,7 +99,7 @@ export function mountCompany({ first, below, line }, ctx) {
     const top = first && x?.role === 'long';
     if (first) fill(first, top ? h : '');
     fill(below, top ? '' : h);
-    ctx.onRead(!none && ready ? readCompany(r, today()) : null);
+    ctx.onRead(!none && ready ? readCompany(r, today()) : null, none ? null : ready || r === 'failed' ? r : undefined);
     if (!line) return;
 
     const V = !none && ready && x.role !== 'day' ? readCompany(r, today()) : null;

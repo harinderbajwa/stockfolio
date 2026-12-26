@@ -2,6 +2,7 @@
 // short lines, each with a small picture, and six points behind it, each with a tile of a few words.
 // Everyone who picks the same holding time reads the same words. It says what happened and how far the price may move, never what to do.
 // Pure functions, no I/O.
+import { priceAndCompany } from './conflict.js';
 import { factVerdict } from './facts.js';
 import { figureRows, readMeans, valueFigures } from './means.js';
 
@@ -74,9 +75,9 @@ export function readPoints(x) {
   if (!none && drop && sym !== 'SPY') rows.push(fallRow(drop));
   if (fund) rows.push(row('none', 'A fund: no sales or reports of its own'));
   else if (f && growth != null) {
-    const strong = growth > 0.02 && f.profit > 0 && !weak, poor = growth < -0.02 || weak || (f.profit != null && f.profit < 0);
+    const same = priceAndCompany(x);
     rows.push(row('growth', `Sales ${Math.abs(growth) < 0.005 ? 'level with' : `${growth < 0 ? 'down' : 'up'} ${percent(growth)} on`} a year ago${f.profit != null && f.profit < 0 ? ', at a loss' : !f.lender && f.debt === 0 ? ', no debt' : ''}`, { a: 1, b: 1 + growth }));
-    if (S && (strong || poor)) rows.push(S > 0 === strong ? row('ways', 'Price and company agree, not a forecast', { a: S, b: S }) : row('ways', 'Price and company disagree, either may win', { a: S, b: -S }));
+    if (same) rows.push(row('ways', same > 0 ? 'Price and company agree, not a forecast' : 'Price and company disagree, either may win', { a: S, b: S * same }));
   } else if (!x.loading && !f) rows.push(row('none', 'No company figures, so that part is unknown'));
   if (ride) rows.push(row('ride', [fund ? 'A calm fund' : 'A calm stock', 'Fairly calm', 'Bumpy: big moves are normal', 'Very bumpy: big moves are normal'][ride.step], { a: ride.step }));
   return { gist: gistOf(L), rows, points };
