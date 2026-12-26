@@ -150,12 +150,17 @@ export function reaction(daily, report) {
   const late = report.when === 'after' && daily[i].t === report.day;
   return { before: daily[late ? i : i - 1], after: daily[late ? i + 1 : i] ?? null };
 }
-function reportLine({ sym, daily, market, fund, info }) {
+/** The last report with its hour, and what the stock, the market and its industry's fund did on it. `own` is null until the market has closed since. */
+export function reportMove({ daily, market, fund, info }) {
   // when the calendar lacks the hour, the company's own announcement at the SEC has it
   const told = info.filings?.find(f => f.words.includes(RESULTS) && partOfDay(f.at).day === info.report.day), hour = told && partOfDay(told.at).part;
-  const r = { ...info.report, when: info.report.when ?? (hour === 'during' ? null : hour ?? null) }, diff = r.expected == null ? null : r.actual - r.expected, level = diff != null && Math.abs(diff) < 0.005;
+  const r = { ...info.report, when: info.report.when ?? (hour === 'during' ? null : hour ?? null) };
   const a = reaction(daily, r), over = (rows, x) => { const p = rows?.findLast(b => b.t <= x.before.t), q = rows?.findLast(b => b.t <= x.after.t); return p && q ? q.c / p.c - 1 : null; };
-  const own = a?.after ? a.after.c / a.before.c - 1 : null, spy = own == null ? null : over(market, a), grp = own == null || !fund ? null : over(fund, a);
+  const own = a?.after ? a.after.c / a.before.c - 1 : null;
+  return { r, told, a, own, spy: own == null ? null : over(market, a), grp: own == null || !fund ? null : over(fund, a) };
+}
+function reportLine({ sym, daily, market, fund, info }) {
+  const { r, told, a, own, spy, grp } = reportMove({ daily, market, fund, info }), diff = r.expected == null ? null : r.actual - r.expected, level = diff != null && Math.abs(diff) < 0.005;
   const earned = r.actual < 0 ? `Lost ${perShare(-r.actual)} a share` : `Earned ${perShare(r.actual)} a share`;
   return {
     id: 'report', head: diff == null ? `${earned} in its last report` : level ? `${earned}, as expected` : `${earned}, ${diff > 0 ? 'better' : 'worse'} than expected`,

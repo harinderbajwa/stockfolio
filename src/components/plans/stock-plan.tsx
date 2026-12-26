@@ -7,6 +7,7 @@ import { knownNow } from "@/lib/known";
 import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
 import { AlsoMentioned } from "./also";
+import { Conflict } from "./conflict";
 import { Decide } from "./decide";
 import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
@@ -64,6 +65,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
           <div>{point.test && <><h3>Can you rely on it?</h3><p>{point.test}</p></>}</div>
         </div>
       </section>
+      <Conflict x={x} />
       {x.own ? <section className="pl-plan one"><p>Plans are for US stocks, funds and crypto. This is your own file, so there is nothing for us to watch.</p></section>
         : <Plan x={x} item={item} state={state} store={store} look={fresh} />}
       <NotAdvice />

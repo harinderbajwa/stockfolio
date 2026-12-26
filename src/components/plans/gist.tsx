@@ -1,3 +1,4 @@
+import type { Fact } from "@/lib/chart-rules/conflict";
 import type { Row } from "@/lib/chart-rules/points";
 
 // The small pictures in front of the short lines on top of a stock. The words beside them say the same,
@@ -30,4 +31,6 @@ const Art = ({ className = "", children }: { className?: string; children: React
   <svg viewBox="0 0 40 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{children}</svg>
 );
 const Bar = ({ x, y, h, className }: { x: number; y: number; h: number; className: string }) => <rect x={x} y={y} width="11" height={h} className={className} fill="currentColor" stroke="none" />;
+/** One arrow in front of a fact. */
+export const FactArrow = ({ fact }: { fact: Fact }) => <svg viewBox="0 0 16 24" className={fact.plain ? "plain" : ""} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><Arrow x={8} up={fact.up} /></svg>;
 const Arrow = ({ x, up }: { x: number; up: boolean }) => <path d={up ? `M${x} 21V4m-6 6 6-7 6 7` : `M${x} 3v17m-6-6 6 7 6-7`} className={up ? "up" : "down"} />;
