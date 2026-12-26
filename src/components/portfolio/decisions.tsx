@@ -64,7 +64,7 @@ export function Decisions({ got, again, said, told, store }: Pick<ReturnType<typ
       {early.length > 0 && <section aria-labelledby="early"><h2 id="early">Too early to tell <small>{early.length}</small></h2><ul className={styles.rows}>{early.map((x) => <Row key={x.id} x={x} />)}</ul></section>}
       <details className={styles.how}>
         <summary>How this is counted</summary>
-        <p>We look back after {LOOK_BACK.day} days if you planned to hold for hours, {LOOK_BACK.short} days for weeks, 3 months for months and 6 months for longer.</p>
+        <p>We look back after {LOOK_BACK.day} days if your time frame was hours, {LOOK_BACK.short} days if it was weeks, 3 months if it was months and 6 months if it was longer.</p>
         <p>Both returns run from the close on the day you decided to the close on the day we look back, with dividends. The S&amp;P 500 is the fund SPY.</p>
         <p>If you wanted to own it, the price went your way when the stock did better than the S&amp;P 500. If you sold, passed or waited, it went your way when the stock did worse. Less than {EVEN * 100} percentage point apart is about the same.</p>
         <p>With each decision we save what our research showed at that moment. Decisions from before we did that have no such list. While we wait, we hide how the price has done since, so it can’t color your answer.</p>

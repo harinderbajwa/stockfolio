@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
+import { inRange, SPANS } from "@/lib/chart-rules/outlook";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { knownNow } from "@/lib/known";
 import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
@@ -49,7 +50,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
           <ul>{read.rows.map((r) => <li key={r.text}><RowPicture row={r} />{r.text}</li>)}</ul>
           <span>Our research, the same for every member.</span>
         </div>
-        <Picture sym={x.sym} name={x.name} daily={x.daily} now={x.now} ride={x.basic ? null : x.ride} about={x.about} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
+        <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
       </section>
       <section className="pl-points" aria-label="The points behind it">
         <div className="pl-tiles">
@@ -174,7 +175,7 @@ function WatchRow({ w, r, x, can, fresh: hit, set, drop }: { w: (typeof WATCHES)
   const now = r.kind === "sales" && can.sales != null ? `now ${can.sales.toFixed(1)}%` : r.kind === "letter" && can.letter ? `now ${can.letter}` : "";
   const already = v !== null && (r.kind === "below" ? n >= x.now : r.kind === "above" ? n <= x.now : r.kind === "letter" ? !!can.letter && can.letter >= v : r.kind === "date" && v <= ny);
   const told = r.hit_at ? `happened ${day(r.hit_at)}` : v === null ? now || "fill this in" : already ? "already true today"
-    : isPrice ? `${part(n / x.now - 1)} away${x.ride && !x.basic && n > x.ride.low && n < x.ride.high ? ", within range" : ""}` : r.kind === "ask" ? (can.next ? `next: ${day(can.next)}` : "") : now;
+    : isPrice ? `${part(n / x.now - 1)} away${x.outlook?.low != null && n > x.outlook.low && n < x.outlook.high! ? ", within range" : ""}` : r.kind === "ask" ? (can.next ? `next: ${day(can.next)}` : "") : now;
   const shared = { "aria-label": w.before, value: r.value, className: `w-${r.kind}` };
   return (
     <div className="pl-item">

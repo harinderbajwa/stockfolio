@@ -35,6 +35,7 @@ import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
 import { answerHtml } from './answer';
 import { earningsMove, readMix, readRisk } from '@/lib/chart-rules/risk';
+import { readOutlook, SPANS } from '@/lib/chart-rules/outlook';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
@@ -42,7 +43,7 @@ import { earningsMove, readMix, readRisk } from '@/lib/chart-rules/risk';
  * @param {{ compare?: boolean, price_levels?: boolean, new_layout?: boolean, member_plans?: boolean }} [features] switched off by the owner when false.
  *   new_layout: the page has the answer band and tabs (chart-app.tsx has both sets of markup)
  *   member_plans: members write their own plans, so nothing here says what to do; the facts go to `onFacts` (plan-page.tsx)
- * @param {{ plan?: string, onView?: (role: string) => void, onFacts?: (x: any) => void, onOwned?: (list: string[]) => void }} [hold] the member's "I plan to hold for" role, who to tell when the page shows another,
+ * @param {{ plan?: string, onView?: (role: string) => void, onFacts?: (x: any) => void, onOwned?: (list: string[]) => void }} [hold] the member's "My time frame" role, who to tell when the page shows another,
  *   and who gets what is known about the stock on screen and the stocks they own
  * @returns {{ dispose: () => void, setPlan: (role: string) => void, backToPlan: () => void, open: (sym: string) => Promise<boolean>, setMarks: (marks: { price: number, title: string }[]) => void }}
  */
@@ -608,7 +609,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const good = signs(1), bad = signs(-1), V = plainHealth(r, side);
     tabs?.say('health', V.short ?? V.title, V.tone);
     const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
-    let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p><p class="d">If you hold for: ${esc(HOLD[role.id].toLowerCase())}</p>`;
+    let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p><p class="d">Your time frame: ${esc(HOLD[role.id].toLowerCase())}</p>`;
     if (good.length + bad.length) h += `<div class="tally" aria-hidden="true">${good.length ? `<span class="g" style="flex:${good.length}"></span>` : ''}${bad.length ? `<span class="b" style="flex:${bad.length}"></span>` : ''}</div>`
       + `<p class="counts"><span class="pos">${good.length} good sign${good.length === 1 ? '' : 's'}</span><span class="neg">${bad.length} warning sign${bad.length === 1 ? '' : 's'}</span></p>`;
     if (lead && dp === 0) h += `<p class="lead1">${esc(lead)}</p>`;
@@ -733,7 +734,7 @@ export function mountChart(root, features = {}, hold = {}) {
       views += `<h3>Three views of the price</h3><ul class="views">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]];
         return `<li><span>${VIEW_NAMES[k]} <small>${esc(TIMEFRAMES[role[k]].label.toLowerCase())}</small></span><span class="${x?.ok ? { up: 'pos', down: 'neg', range: 'd' }[x.trend] : 'd'}">${x?.ok ? { up: '▲ ', down: '▼ ', range: '' }[x.trend] + TREND_WORDS[x.trend] : 'not enough data'}</span></li>`; }).join('')}</ul>`;
       if (sg?.best) { const b = sg.best.role;
-        views += b.id === S.role ? '<p class="d">This holding time has suited this stock best.</p>'
+        views += b.id === S.role ? '<p class="d">This time frame has suited this stock best.</p>'
           : `<p class="d">This stock has been easier to read over <b>${esc(HOLD[b.id].toLowerCase())}</b>. <button type="button" class="quiet" data-role="${b.id}">Try it</button></p>`; }
     }
     let h = tabbed
@@ -814,6 +815,14 @@ export function mountChart(root, features = {}, hold = {}) {
       exact: f, about: risk.about,
     };
   }
+  /** The prices behind today's in the picture on top, as far back as the time frame looks. */
+  function pastOf(sym, role, daily) {
+    const S = SPANS[role], bars = S.bars && icache[sym + ':15m'];
+    if (!bars?.length) return daily.slice(-S.back);
+    // the times are shifted to New York, so a day changes where the date does
+    const day = b => Math.floor(b.t / 86400), first = [...new Set(bars.map(day))].slice(-S.back)[0];
+    return bars.filter(b => day(b) >= first).map(b => ({ t: new Date(b.t * 1000).toISOString().slice(0, 10), c: b.c }));
+  }
   /** Where members write their own plans: the facts for the page around the chart (plan-page.tsx), and every reason in its tab. */
   function paintFacts(L, role, fr, f, pos, daily, now) {
     const sym = S.sym, V = factVerdict(L), basic = !!imported[sym] || sym.endsWith('-USD'); // no company, and our tests do not cover it
@@ -823,7 +832,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (!daily?.length) { means.show(null); return; }
     const x = known(L, role, fr, f, daily, now);
     means.show(basic ? null : { ...x, pos: null, weight: null, heavy: false, fall: null, title: V.title, tone: V.tone });
-    hold.onFacts?.({ ...x, name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
+    hold.onFacts?.({ ...x, past: pastOf(sym, role.id, daily), outlook: basic ? null : readOutlook(role.id, daily, now, risk.calendar(sym)), name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
   }
   async function ladderRead(sym) {
     const box = $('ladder'); if (!box) return;

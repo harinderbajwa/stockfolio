@@ -31,11 +31,15 @@
 .pl-pic .fan { fill: var(--slate); fill-opacity: .36; }
 .pl-pic .fanside { fill: var(--ink); fill-opacity: .1; }
 .pl-tag { position: absolute; font-size: 14px; white-space: nowrap; pointer-events: none; }
-.pl-tag.end { right: 12px; }
+.pl-tag.end { z-index: 1; right: 8px; padding: 0 4px; background: var(--bg); }
 .pl-tag.paid { padding: 0 7px; background: var(--bg); font-weight: 600; }
 .pl-tag.from, .pl-tag.soon { bottom: 6px; padding: 0 6px; color: var(--mute); }
 .pl-tag.from { left: 8px; background: var(--bg); }
 .pl-tag.soon { left: 71%; }
+@media (max-width: 1240px) { .pl-tag.soon span { display: none; } }
+.pl-tag.off { left: 8px; padding: 0 6px; background: var(--bg); font-weight: 600; }
+.pl-tag.off.above { top: 6px; }
+.pl-tag.off.below { bottom: 30px; }
 .pl-norange { position: absolute; left: 73%; right: 2%; top: 14px; font-size: 14px; color: var(--mute); }
 .pl-line, .pl-paid { position: absolute; left: 0; right: 0; border-top: 2px solid var(--ink); pointer-events: none; }
 .pl-paid { border-top-style: dotted; }
@@ -222,7 +226,7 @@
   .pl-fresh li b { grid-row: 2; }
   .pl-fresh li .pl-state { grid-row: 1 / 3; grid-column: 2; }
   .pl-pic { order: -1; height: 250px; margin-inline: -20px; }
-  .pl-tag.soon { display: none; }
+  .pl-tag.soon { left: 70%; padding: 0 0 0 5px; font-size: 13px; }
   .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: -20px; }
   .sf-charts .pl-tiles button { padding: 7px 6px 8px 12px; }
   .pl-tiles b { font-size: 15px; }

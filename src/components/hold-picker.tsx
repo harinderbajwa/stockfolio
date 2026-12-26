@@ -6,7 +6,7 @@ import { HOLD } from "@/lib/chart-rules/plain";
 import { asRole, DEFAULT_ROLE, type RoleId } from "@/lib/hold";
 import { createClient } from "@/lib/supabase/client";
 
-// "I plan to hold for", the same on every page. All the choices are always on show,
+// "My time frame", the same on every page. All the choices are always on show,
 // and the answer is saved with the member's account.
 
 /** The newest answer given in this tab. Pages kept by the browser can still carry an older one. */
@@ -63,7 +63,7 @@ export function HoldPicker({ plan, viewing, onBack }: { plan: HoldPlan; viewing?
 
   return (
     <div className="holdpick">
-      <span className="lab" id="hold-label">I plan to hold for</span>
+      <span className="lab" id="hold-label">My time frame</span>
       <div className="opts" role="group" aria-labelledby="hold-label">
         {ROLES.map((r) => (
           <button key={r.id} type="button" title={r.holds} aria-pressed={plan.role === r.id} onClick={() => pick(r.id as RoleId)}>
@@ -73,7 +73,7 @@ export function HoldPicker({ plan, viewing, onBack }: { plan: HoldPlan; viewing?
       </div>
       {away && (
         <span className="away" role="status">
-          Showing <b>{HOLD[away].toLowerCase()}</b> for now. <button type="button" className="link" onClick={onBack}>Back to my plan</button>
+          Showing <b>{HOLD[away].toLowerCase()}</b> for now. <button type="button" className="link" onClick={onBack}>Back to mine</button>
         </span>
       )}
       {failed && <span className="away" role="alert">Kept for this visit only: it could not be saved.</span>}

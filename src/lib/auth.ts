@@ -12,7 +12,7 @@ export type CurrentUser = {
   email: string;
   fullName: string | null;
   role: Role;
-  /** Their answer to "I plan to hold for", or null when they have not picked one. */
+  /** Their answer to "My time frame", or null when they have not picked one. */
   holdFor: RoleId | null;
   /** Whether they agreed to the current "not advice" wording. Pages with signals show AgreeFirst until then. */
   agreed: boolean;

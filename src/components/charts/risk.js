@@ -114,7 +114,7 @@ export function mountRisk(box, soon, ctx) {
     if (h !== shown) fill(box, shown = h);
     const e = x && earningsBlock(), c = !x ? '' : (e ? `<div>${e}</div>` : '') + `<div>${economicBlock()}</div>`;
     if (c !== soonShown) fill(soon, soonShown = c);
-    const said = JSON.stringify([x?.sym, r?.ride.name, soonWords(), !!week()]);
+    const said = JSON.stringify([x?.sym, r?.ride.name, soonWords(), !!week(), x && got[x.sym] === null]);
     if (x && said !== told) { told = said; ctx.onRead({ ride: r?.ride.name ?? '', soon: soonWords() }); }
   }
 
@@ -129,6 +129,8 @@ export function mountRisk(box, soon, ctx) {
     week: sym => x?.sym === sym ? week() : null,
     /** Days of its past reports and the next one, or null while we do not know. */
     reports: sym => { const g = got[sym]; return g && g !== 'loading' ? g : null; },
+    /** The same for a likely range: null for a fund, which has none, and a word while we do not know. */
+    calendar: sym => { const g = got[sym]; return x?.sym !== sym || x.fund == null ? 'loading' : x.fund ? null : g === null ? 'failed' : !g || g === 'loading' ? 'loading' : g; },
     dispose() { disposed = true; },
   };
 }
