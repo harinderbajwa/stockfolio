@@ -17,6 +17,7 @@ import { Results } from "./results";
 import { Moments } from "./moments";
 import { OlderTrades } from "./older";
 import { RoughRide } from "./rough-ride";
+import { SinceTab, sinceWords, useBriefing } from "./since";
 import { SharedReasons } from "./shared";
 import page from "./portfolio.module.css";
 import base from "./answer.module.css";
@@ -25,12 +26,12 @@ import styles from "./plans.module.css";
 // The portfolio where members write their own plans: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
-const TABS = ["plans", "decided", "map", "all", "rough", "did"] as const;
+const TABS = ["since", "plans", "decided", "map", "all", "rough", "did"] as const;
 
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
   const { plan, quotes, past, lines, totals, outside, signal, signals, retry, missed } = usePortfolio(props);
-  const [tab, open] = useTab(TABS), [state, store] = usePlans(), back = useDecisions();
+  const [tab, open] = useTab(TABS), [state, store] = usePlans(), back = useDecisions(), news = useBriefing(!failed);
   if (failed) return <Failed />;
 
   // Plans can also be about stocks they do not own yet.
@@ -64,6 +65,7 @@ export function PortfolioPlans(props: Props) {
       </section>
 
       <Tabs label="About your portfolio" open={tab} onOpen={open} tabs={[
+        { id: "since", name: "What changed", says: sinceWords(news.got) },
         { id: "plans", name: "Your plans", says: !ready ? "Loading…" : look.length ? `${look.length} to look at` : `${quiet.length} of ${list.length} written` },
         { id: "decided", name: "Your decisions", says: back.got === null ? "Loading…" : back.ready ? `${back.ready} to look back on` : back.count ? `${back.count} saved` : "Right or lucky?" },
         { id: "map", name: "Map", says: "Where your money is" },
@@ -73,6 +75,7 @@ export function PortfolioPlans(props: Props) {
       ]} />
       {missed > 0 && <p className="notice" role="status">{count(missed)} could not be checked. <button type="button" onClick={retry}>Try again</button></p>}
 
+      {panel("since", <SinceTab {...news} />)}
       {panel("plans", <>
         {looks.length > 0 && <p className={styles.fresh}><Link href={`/charts?fresh=1#${encodeURIComponent(looks[0])}`} prefetch={false}>Take a fresh look</Link> <span>{looks.length === 1 ? "Your reason" : `Your ${looks.length} reasons`} beside today’s research, without what you paid.</span></p>}
         {ready && !state.broken && (["look", "quiet", "none"] as const).map((k) => <Group key={k} k={k} list={by(k)} signal={signal} />)}

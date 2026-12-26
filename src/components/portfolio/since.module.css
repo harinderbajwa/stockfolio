@@ -1,0 +1,30 @@
+/* "What changed" on the Portfolio page. */
+.since p { margin: 0; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.top h2 { margin: 0; font-size: 22px; }
+.span { display: flex; }
+.span button { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); background: none; color: var(--ink); font-size: 14px; }
+.span button + button { border-left: 0; }
+.span button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.since .under { margin: 2px 0 14px; font-size: 14px; color: var(--mute); }
+.list { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
+.list li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.list li > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.name a { display: inline-block; font: 400 20px/1.2 var(--wide); color: var(--ink); text-underline-offset: 4px; }
+.list small { display: block; font-size: 14px; color: var(--mute); }
+.source { font-size: 14px; white-space: nowrap; }
+.why { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.why span { color: var(--mute); }
+.since .quiet { margin: 18px 0 10px; font-size: 17px; }
+.since .coming { margin: 10px 0; }
+.more { margin-top: 6px; font-size: 14px; }
+.more summary { min-height: 44px; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.more .list { font-size: 16px; }
+.more > p { max-width: 90ch; margin-bottom: 8px; }
+.all { margin: 0 0 10px; padding: 0; list-style: none; }
+.all li { display: grid; grid-template-columns: 80px 110px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+@media (max-width: 600px) {
+  .list li { grid-template-columns: minmax(0, 1fr); }
+  .name { display: flex; align-items: baseline; gap: 10px; }
+  .all li { grid-template-columns: 64px 84px minmax(0, 1fr); }
+}
