@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SHOWN, went, type Briefing, type Stock } from "@/lib/since";
+import { ChangeOffer } from "@/components/weekly-email";
 import { chart, count } from "./portfolio";
 import styles from "./since.module.css";
 
@@ -41,6 +42,7 @@ export function SinceTab({ got, span, pick, again }: News) {
       {got === null && <p role="status">Checking your stocks…</p>}
       {(got === "failed" || (got && !b)) && <p className="notice error" role="alert">Could not check your stocks. <button type="button" onClick={again}>Try again</button></p>}
       {b && <Told b={b} again={again} first={span === "visit" && !b.visit} />}
+      {b && <ChangeOffer />}
     </div>
   );
 }

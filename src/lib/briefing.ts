@@ -40,21 +40,22 @@ async function pricesOf(symbols: string[]) {
 }
 
 /**
- * @param days look back this many days instead of to the last visit
+ * @param opts.days look back this many days instead of to the last visit
+ * @param opts.since look back to this moment instead
  * @returns `whole` is false when something could not be loaded that may work on a next try
  */
-export async function readBriefing(db: SupabaseClient, userId: string, opts: { now?: Date; days?: number } = {}): Promise<{ briefing: Briefing | null; whole: boolean }> {
+export async function readBriefing(db: SupabaseClient, userId: string, opts: { now?: Date; days?: number; since?: Date } = {}): Promise<{ briefing: Briefing | null; whole: boolean }> {
   const now = opts.now ?? new Date();
   const [{ holdings, failed }, visits, plans, watches] = await Promise.all([
     loadHoldings(db, userId),
     db.from("member_visits").select("since, seen_at").eq("user_id", userId).maybeSingle(),
     db.from("member_plans").select("symbol, why").eq("user_id", userId).limit(1000),
-    db.from("plan_watches").select("symbol, kind, hit_at, hit_text, hit_ref").eq("user_id", userId).gt("hit_at", new Date(now.getTime() - FARTHEST * DAY).toISOString()).limit(1000),
+    db.from("plan_watches").select("symbol, kind, hit_at, hit_text, hit_ref, mailed_at").eq("user_id", userId).gt("hit_at", new Date(now.getTime() - FARTHEST * DAY).toISOString()).limit(1000),
   ]);
   const missing = !!visits.error && NOT_SET_UP.includes(visits.error.code);
   if (failed || (visits.error && !missing)) throw new Error("could not read their stocks");
   for (const r of [plans, watches]) if (r.error && !NOT_SET_UP.includes(r.error.code)) throw r.error;
-  const { since, visit } = opts.days ? { since: new Date(now.getTime() - opts.days * DAY), visit: false } : sinceWhen(visits.data, now), from = since.getTime() / 1000;
+  const { since, visit } = opts.since ? { since: opts.since, visit: false } : opts.days ? { since: new Date(now.getTime() - opts.days * DAY), visit: false } : sinceWhen(visits.data, now), from = since.getTime() / 1000;
 
   const worth = new Map(holdings.map((h) => [h.s, (h.shares ?? 0) * (h.paid ?? 0)])), reasons = new Map((plans.data ?? []).map((p) => [p.symbol as string, p.why as string]));
   const every = [...new Set([...worth.keys(), ...reasons.keys()])].filter((s) => TICKER_RE.test(s) && !s.endsWith("-USD"));
@@ -88,7 +89,7 @@ export async function readBriefing(db: SupabaseClient, userId: string, opts: { n
       } catch { filingsFailed.push(s); }
       let price: Input["price"] = prices.of(s);
       if (!price || (last && price.days.at(-1)! < last)) { price = null; noPrice.push(s); }
-      const hits = (watches.data ?? []).filter((w) => w.symbol === s && Date.parse(w.hit_at) > since.getTime()).map((w) => ({ kind: w.kind as string, text: w.hit_text as string, url: String(w.hit_ref ?? "").startsWith("https://www.sec.gov/") ? (w.hit_ref as string) : null }));
+      const hits = (watches.data ?? []).filter((w) => w.symbol === s && Date.parse(w.hit_at) > since.getTime()).map((w) => ({ kind: w.kind as string, text: w.hit_text as string, url: String(w.hit_ref ?? "").startsWith("https://www.sec.gov/") ? (w.hit_ref as string) : null, mailed: !!w.mailed_at }));
       read.push(readStock({ s, owned: worth.has(s), why: (reasons.get(s) ?? "").trim(), since, price, spy, hits, reports, filings, sales }));
     }
   }));

@@ -6,7 +6,7 @@ import { partOfDay } from "@/lib/chart-rules/timing";
 import type { Report } from "@/lib/yahoo";
 
 export type Source = { name: string; url: string };
-export type Change = { kind: "watch" | "report" | "filing" | "price"; text: string; /** a second line, in smaller type */ more?: string; source?: Source };
+export type Change = { kind: "watch" | "report" | "filing" | "price"; text: string; /** a second line, in smaller type */ more?: string; source?: Source; /** an email about it has already gone out */ mailed?: boolean };
 export type Stock = {
   s: string; owned: boolean; /** the reason they wrote, "" without one */ why: string;
   changes: Change[]; /** return since then, null without a price */ move: number | null; /** filings that say little by themselves */ routine: { words: string; url: string }[];
@@ -84,7 +84,7 @@ export type Input = {
   s: string; owned: boolean; why: string; since: Date;
   price: Series | null;
   spy: Series | null;
-  /** what they asked us to watch and has happened since */ hits: { kind: string; text: string; url: string | null }[];
+  /** what they asked us to watch and has happened since */ hits: { kind: string; text: string; url: string | null; mailed: boolean }[];
   reports: Report[]; /** since then, newest first */ filings: Filing[];
   /** growth of sales in the newest quarter, when that report came after it */ sales: number | null;
 };
@@ -95,7 +95,7 @@ const SEC = "SEC filing";
 export function readStock(x: Input): Stock & { weight: number; /** an unusual move, but much like that of the S&P 500 */ along: boolean } {
   const spy = x.spy && moveSince(x.spy.days, x.spy.closes, x.since), market = spy?.move ?? null;
   const changes: Change[] = [], results = x.filings.find((f) => f.results), report = x.reports.findLast((r) => reportedSince(r, x.since, results));
-  for (const h of x.hits) changes.push({ kind: "watch", text: h.text, more: "You asked us to watch this.", source: h.url ? { name: SEC, url: h.url } : h.kind === "below" || h.kind === "above" ? yahoo(x.s) : undefined });
+  for (const h of x.hits) changes.push({ kind: "watch", text: h.text, mailed: h.mailed || undefined, more: "You asked us to watch this.", source: h.url ? { name: SEC, url: h.url } : h.kind === "below" || h.kind === "above" ? yahoo(x.s) : undefined });
   if (report || results) changes.push({
     kind: "report", text: report ? `${reportText(report)}.` : "Reported its earnings results.", more: x.sales === null ? undefined : `Sales of the quarter: ${went(x.sales)} on a year ago.`,
     source: results ? { name: SEC, url: results.url } : calendarOf(x.s),

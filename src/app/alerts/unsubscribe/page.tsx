@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { roleById } from "@/lib/chart-rules/ladder";
-import { alertByToken, memberPlanByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
+import { alertByToken, changesByToken, memberPlanByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
 import { confirmUnsubscribe } from "./actions";
 
 export const metadata: Metadata = { title: "Stop alerts" };
@@ -56,6 +56,27 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
         <form action={confirmUnsubscribe}>
           <input type="hidden" name="t" value={token} />
           <button type="submit">Stop the weekly email</button>
+        </form>
+      </main>
+    );
+  }
+  const changes = alert ? null : await changesByToken(token);
+  if (changes && (!changes.enabled || done === "1")) {
+    return (
+      <main className="narrow">
+        <h1>Morning email stopped</h1>
+        <p>You will not get it anymore. You can turn it back on from <Link href="/account#changes">your account</Link>.</p>
+      </main>
+    );
+  }
+  if (changes) {
+    return (
+      <main className="narrow">
+        <h1>Stop the morning email?</h1>
+        <p>We will no longer email you when something important changed in your stocks. Your other alerts stay on.</p>
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="t" value={token} />
+          <button type="submit">Stop the morning email</button>
         </form>
       </main>
     );

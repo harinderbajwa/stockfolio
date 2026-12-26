@@ -15,6 +15,7 @@ const TABLES = {
   price_alerts: "20261222220000_price_alerts.sql",
   buy_plans: "20261223000000_buy_plans.sql",
   weekly_emails: "20261223100000_weekly_emails.sql",
+  change_emails: "20261228000000_change_emails.sql",
   member_plans: "20261226100000_member_plans.sql",
 };
 const NO_TABLE = ["42P01", "PGRST205"];
@@ -62,12 +63,12 @@ async function asked(db: Db, userId: string): Promise<Step> {
     const q = db.from(table).select("user_id").eq("user_id", userId);
     return (await (col === "enabled" ? q.eq("enabled", true) : q.is("sent_at", null))).data?.length ?? 0;
   };
-  const [alerts, prices, parts, weekly, plans, watches] = await Promise.all([
-    count("alerts", "enabled"), count("price_alerts", "sent_at"), count("buy_plans", "sent_at"), count("weekly_emails", "enabled"),
+  const [alerts, prices, parts, weekly, changes, plans, watches] = await Promise.all([
+    count("alerts", "enabled"), count("price_alerts", "sent_at"), count("buy_plans", "sent_at"), count("weekly_emails", "enabled"), count("change_emails", "enabled"),
     db.from("member_plans").select("symbol").eq("user_id", userId).eq("emails", true), db.from("plan_watches").select("symbol").eq("user_id", userId).is("hit_at", null),
   ]);
   const mailed = new Set(plans.data?.map((p) => p.symbol)), watched = watches.data?.filter((w) => mailed.has(w.symbol)).length ?? 0;
-  const list = [watched && `${many(watched, "thing")} to watch in your plans`, alerts && many(alerts, "stock alert"), prices && many(prices, "price"), parts && many(parts, "reminder") + " to buy a part", weekly && "the Saturday email"].filter((x): x is string => !!x);
+  const list = [watched && `${many(watched, "thing")} to watch in your plans`, alerts && many(alerts, "stock alert"), prices && many(prices, "price"), parts && many(parts, "reminder") + " to buy a part", weekly && "the Saturday email", changes && "the morning email when something changed"].filter((x): x is string => !!x);
   return { ok: list.length > 0, name: "What you asked for", text: list.length ? `Waiting for you: ${and(list)}. An email comes only when one of them happens.` : "Nothing, so no email is due. Turn on the weekly email on Account, or add something to watch to a plan on Charts." };
 }
 

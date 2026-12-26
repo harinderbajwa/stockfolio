@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
 import { getFeatures } from "@/lib/features";
-import { WeeklyEmail } from "@/components/weekly-email";
+import { ChangeEmail, WeeklyEmail } from "@/components/weekly-email";
 import { RobinhoodConnections, SchwabConnection, type Connection } from "@/components/robinhood-connections";
 
 export const metadata: Metadata = { title: "Account" };
@@ -17,6 +17,7 @@ export const maxDuration = 60; // working out holdings from a long report takes 
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const user = await requireUser("/account");
   const { schwab, snaptrade } = await searchParams;
+  const own = (await getFeatures()).member_plans;
   const text = (v: unknown) => (typeof v === "string" ? v : undefined);
   return (
     <main className="wrap settings">
@@ -30,8 +31,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         <p><Link href="/account/password">Change your password</Link></p>
       </section>
       <Brokers user={user} returned={{ schwab: text(schwab), snaptrade: text(snaptrade) }} />
+      {own && <ChangeEmail />}
       <WeeklyEmail />
-      <AlertsManager plain={(await getFeatures()).member_plans} />
+      <AlertsManager plain={own} />
     </main>
   );
 }
