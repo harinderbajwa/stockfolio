@@ -16,6 +16,7 @@ const money = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(m < 9950 ? 1 : 
 const about = (v: number) => percent(Math.round(v) / 100);
 /** The stored band of a move, for an example whose price we cannot read. */
 const within = ([low, high]: [number | null, number | null]) => (low === null ? `fell more than ${-high!}%` : high === null ? `rose more than ${low}%` : low >= 0 ? `rose ${low}% to ${high}%` : `fell ${-high}% to ${-low}%`);
+const CLOSE = 50; // when the middle score is lower, there is no close match
 /** What became of the matches that have no price a year later. */
 const GONE = [["bought", "bought since"], ["bankrupt", "bankrupt since"], ["left", "left the market"], ["silent", "stopped reporting"], ["unknown", "too new or not found"]] as const;
 
@@ -55,19 +56,25 @@ export function SimilarPast({ x }: { x: Facts }) {
   );
 }
 
+/** What happened to most of them, in one line. */
+function point({ rose, beat, priced }: Similar["all"]) {
+  const up = rose * 2 > priced, ahead = beat * 2 > priced;
+  return up ? (ahead ? "Most rose, and most beat the S&P 500" : "Most rose, but most trailed the S&P 500") : ahead ? "Most fell, but most beat the S&P 500" : "Most fell, and most trailed the S&P 500";
+}
+
 function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
   const { matches, all } = s, behind = (v: number) => { const n = Math.abs(Math.round(v)); return n ? `${n} point${n === 1 ? "" : "s"} ${v < 0 ? "behind" : "ahead"}` : "about the same"; }, [year, setYear] = useState(() => matches.reduce((a, b) => (b.like > a.like ? b : a)).year), m = matches.find((q) => q.year === year)!;
-  const lost = all.found - all.priced, gone = GONE.filter(([k]) => all.without[k]), most = Math.max(...all.bars);
+  const lost = all.found - all.priced, gone = GONE.filter(([k]) => all.without[k]), loose = matches.map((q) => q.like).sort((a, b) => a - b)[matches.length >> 1] < CLOSE, most = Math.max(...all.bars);
   return (
     <>
       <div className="pl-saw">
         <h2>Similar past situations</h2>
-        <p>{all.found} past cases most like {name} by their reports, and the year that followed.</p>
-        <p><b>This is history, not a forecast.</b></p>
+        <p className="pl-point">{point(all)}</p>
+        <p>{all.found} closest cases, one year later.</p>
       </div>
       <div className="pl-all">
         <div className="pl-found" aria-hidden="true"><i style={{ flexGrow: all.priced }} />{gone.map(([k]) => <i key={k} className={k} style={{ flexGrow: all.without[k] }} />)}</div>
-        <p className="pl-key"><span><i aria-hidden="true" /><b>{all.priced}</b> with a price a year later</span>{gone.map(([k, t]) => <span key={k}><i className={k} aria-hidden="true" /><b>{all.without[k]}</b> {t}</span>)}</p>
+        <p className="pl-key"><span><i aria-hidden="true" /><b>{all.priced}</b> with a result</span>{gone.map(([k, t]) => <span key={k}><i className={k} aria-hidden="true" /><b>{all.without[k]}</b> {t}</span>)}</p>
         <dl>
           <div><dt>Middle result</dt><dd>about {about(all.middle)}</dd></div>
           <div><dt>Half were between</dt><dd>{about(all.low)} and {about(all.high)}</dd></div>
@@ -80,8 +87,8 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
         <p className="pl-ends" aria-hidden="true"><span>Lost over 80%</span><span>No change</span><span>Gained over 100%</span></p>
       </div>
       <div className="pl-each">
-        <h3>The closest in each year</h3>
-        <p>Similarity score: 100 is the same, 0 is no closer than average.</p>
+        <h3>{loose ? "No close match" : "Closest matches"}</h3>
+        <p>{loose ? `${name} is unusual. ` : ""}100 is identical, 0 is average.</p>
       </div>
       <div className="pl-years" role="group" aria-label="One example for each year">
         {matches.map((q) => (
@@ -109,7 +116,7 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
         <details>
           <summary>What is missing, and how we match</summary>
           <div>
-            <p><b>No sign that it predicts.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} cases from {SIMILAR_TEST.from} to {SIMILAR_TEST.to}, using only earlier years. How the matches did said nothing about how the stock itself did against the S&amp;P 500.</p>
+            <p><b>It doesn’t predict.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} cases from {SIMILAR_TEST.from} to {SIMILAR_TEST.to}, using only earlier years. How the matches did said nothing about how the stock itself did against the S&amp;P 500.</p>
             <p><b>Most stocks trail the S&amp;P 500.</b> For all {s.base.cases.toLocaleString("en-US")} past cases with a price, the middle was {behind(s.base.against)}, so compare with that.</p>
             {lost > 0 && <p><b>{lost} of {all.found} have no price.</b> Most of these companies were bought or failed, often years later. If all of them had done worse than the rest, the middle would be about {about(all.worst)}; if all had done better, about {about(all.best)}.</p>}
             <p><b>Gone within a year: {s.soon} of {all.found}.</b> Bought, bankrupt or off the stock market, from their SEC filings.</p>

@@ -107,6 +107,7 @@
 .sf-charts .pl-past-cases h3 { margin: 0 0 3px; font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
 .pl-past-cases p { margin: 0 0 4px; text-wrap: pretty; }
 .sf-charts .pl-past-cases .link { min-height: 28px; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pl-saw .pl-point { margin: 6px 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
 .pl-key { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 14px; color: var(--mute); }
 .pl-key span { display: flex; align-items: center; gap: 6px; }
 .pl-key b { color: var(--ink); }
