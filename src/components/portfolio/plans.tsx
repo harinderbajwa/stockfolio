@@ -19,6 +19,7 @@ import { OlderTrades } from "./older";
 import { RoughRide } from "./rough-ride";
 import { SinceTab, sinceWords, useBriefing } from "./since";
 import { SharedReasons } from "./shared";
+import { MovedTogether } from "./together";
 import page from "./portfolio.module.css";
 import base from "./answer.module.css";
 import styles from "./plans.module.css";
@@ -68,7 +69,7 @@ export function PortfolioPlans(props: Props) {
         { id: "since", name: "What changed", says: sinceWords(news.got) },
         { id: "plans", name: "Your plans", says: !ready ? "Loading…" : look.length ? `${look.length} to look at` : `${quiet.length} of ${list.length} written` },
         { id: "decided", name: "Your decisions", says: back.got === null ? "Loading…" : back.ready ? `${back.ready} to look back on` : back.count ? `${back.count} saved` : "Right or lucky?" },
-        { id: "map", name: "Map", says: "Where your money is" },
+        { id: "map", name: "Map", says: "And what moves together" },
         { id: "all", name: "All stocks", says: count(lines.length) },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
         { id: "did", name: "How did I do?", says: "Against the S&P 500" },
@@ -83,7 +84,7 @@ export function PortfolioPlans(props: Props) {
         <WeeklyOffer />
       </>)}
       {panel("decided", <><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /><OlderTrades /><Moments /></>)}
-      {panel("map", <>{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
+      {panel("map", <><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <Stocks plain lines={lines} signals={signals} quotes={quotes} since={past.since} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
       {panel("did", <><Results inside plain />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
