@@ -5,6 +5,7 @@ import { helperAllowed } from "@/lib/brokers/helper";
 import { schwabAllowed, schwabCallback, schwabConfigured } from "@/lib/brokers/schwab";
 import { snaptradeConfigured } from "@/lib/brokers/snaptrade";
 import { createClient } from "@/lib/supabase/server";
+import { YourData } from "@/components/your-data";
 import { NameForm } from "@/components/auth-forms";
 import { AlertsManager } from "@/components/alerts-manager";
 import { getFeatures } from "@/lib/features";
@@ -34,8 +35,14 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       {own && <ChangeEmail />}
       <WeeklyEmail />
       <AlertsManager plain={own} />
+      <Data user={user} />
     </main>
   );
+}
+
+async function Data({ user }: { user: CurrentUser }) {
+  const { data, error } = await (await createClient()).from("research_choices").select("joined, said_at").order("id", { ascending: false }).limit(1);
+  return <YourData admin={user.role === "admin"} missing={!!error} joined={data?.[0]?.joined ? data[0].said_at as string : null} />;
 }
 
 async function Brokers({ user, returned }: { user: CurrentUser; returned: { schwab?: string; snaptrade?: string } }) {

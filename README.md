@@ -162,6 +162,14 @@ Without step 4, `vercel.json` still runs the job once a day after the close (16:
 
 **Reminders for buying in parts.** Run `supabase/migrations/20261223000000_buy_plans.sql` to switch them on. They use the same job. Until then the plan is shown without the button that starts it.
 
+**Members' data.** The rules, and where they live:
+
+- **Research is a separate yes** (`supabase/migrations/20261228100000_research_consent.sql`, `src/lib/privacy.ts`), off until a member turns it on under "Your data" on `/account`. The terms everyone must accept don't include it. Until the migration is run, nobody can take part.
+- **Research numbers come only from `public.research_decisions()`** or a function like it. It counts members who said yes, uses only the buttons we offer (never written text, stocks, dates, prices or trades) and leaves out a line with fewer than 20 members. Nothing uses it yet. Never read `plan_log` for research in another way, and never treat a note as anonymous because the name is gone.
+- **Deleting:** members download everything (`/account/data`) and delete their account themselves, after giving their password again (`src/lib/close-account.ts`). A new table with member data needs a reference to `auth.users` with `on delete cascade`, and a place in `TABLES` in `src/app/account/data/route.ts`. Only `public.agreements` stays.
+- **Broker access** is encrypted before it is saved (`src/lib/brokers/seal.ts`), with a key the database does not have.
+- **`/privacy`** tells members all this. Change it, and `PRIVACY_DAY`, together with whatever it describes. Moving to a Supabase plan that keeps backups for longer than 30 days would make it wrong.
+
 **The weekly email.** Members can ask for one email every Saturday about the stocks they own: what needs a look, what changed since a week ago, and what is coming up in the next 7 days. It is off until they turn it on, on `/account` or `/portfolio`. Run `supabase/migrations/20261223100000_weekly_emails.sql` to switch it on. It needs the same sender and secret as above, but not step 4: `vercel.json` runs `/api/cron/weekly` on Saturday morning, and on Sunday for anyone not reached on Saturday. The content is worked out in `src/lib/alerts/week.ts` from the same rules as Portfolio and Events, and worded in `src/lib/alerts/week-email.ts`. `/api/portfolio/week` shows a signed-in member this week's email without sending it. One run handles as many members as fit in about 35 seconds; with many hundreds of members, call the job more often on weekends (nobody gets the same week twice).
 
 **No emails?** `/admin#emails` lists what is still missing and sends you a test email, with the mail service's own answer when it is refused.

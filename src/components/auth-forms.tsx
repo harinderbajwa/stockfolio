@@ -40,6 +40,7 @@ export function AgreeBox() {
   return (
     <div className="agree">
       <p id="terms" style={{ whiteSpace: "pre-line" }}>{TERMS}</p>
+      <p><Link href="/privacy" target="_blank">How we handle your data</Link></p>
       <label><input type="checkbox" name="agree" value={TERMS_VERSION} aria-describedby="terms" required /> I have read this and agree</label>
     </div>
   );

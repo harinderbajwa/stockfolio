@@ -1,6 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // No other site may show ours inside its own page, and links out don't tell where someone came from:
+  // some addresses hold a one-time key, such as the link that stops an email.
+  headers: async () => [{
+    source: "/:path*",
+    headers: [
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "Strict-Transport-Security", value: "max-age=63072000" },
+    ],
+  }],
   // Price snapshots live outside /public so only signed-in users can read them.
   // Make sure they ship with the serverless function that serves them.
   outputFileTracingIncludes: {

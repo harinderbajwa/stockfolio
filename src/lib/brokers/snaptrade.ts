@@ -1,10 +1,11 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { hkdfSync, randomUUID } from "node:crypto";
 import { Snaptrade, SnaptradeAuth, SnaptradeError } from "snaptrade-typescript-sdk";
 import { siteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { amount, cleanName, cleanSymbol, type Import } from "./holdings";
+import { open, seal } from "./seal";
 
 // Robinhood through SnapTrade. Not in use for now: it stays hidden until its two keys are set, and
 // nothing else depends on it. The member signs in on SnapTrade's page and approves read-only
@@ -34,12 +35,19 @@ const NOT_SET_UP = ["42P01", "PGRST205"];
 
 type Keys = { userId: string; userSecret: string };
 
+// Kept encrypted, with a key that only the site has. A new consumer key makes the old secrets unreadable, and then
+// members connect again.
+const key = () => Buffer.from(hkdfSync("sha256", process.env.SNAPTRADE_CONSUMER_KEY!, "", "stockfolio snaptrade secret", 32));
+
 async function readKeys(db: Db, user: string): Promise<Keys | null> {
   const { data, error } = await db.from("broker_secrets").select("snaptrade_user, snaptrade_secret")
     .eq("user_id", user).eq("method", "snaptrade").maybeSingle();
   if (error && NOT_SET_UP.includes(error.code)) return null;
   if (error) throw new Error(`Could not read the SnapTrade keys: ${error.message}`);
-  return data?.snaptrade_user && data.snaptrade_secret ? { userId: data.snaptrade_user, userSecret: data.snaptrade_secret } : null;
+  if (!data?.snaptrade_user || !data.snaptrade_secret || !snaptradeConfigured()) return null;
+  const userSecret = open(data.snaptrade_secret, key(), user);
+  if (!userSecret) throw new Error("The SnapTrade keys can't be read.");
+  return { userId: data.snaptrade_user, userSecret };
 }
 
 /** Registers the member with SnapTrade if needed, and returns the address of its sign-in page. */
@@ -53,7 +61,7 @@ export async function snaptradeLink(user: string): Promise<string> {
     keys = { userId: data.userId, userSecret: data.userSecret };
     const a = await db.from("broker_connections").upsert({ user_id: user, method: "snaptrade" }, { onConflict: "user_id,method" });
     const b = a.error ? a : await db.from("broker_secrets")
-      .insert({ user_id: user, method: "snaptrade", snaptrade_user: keys.userId, snaptrade_secret: keys.userSecret });
+      .insert({ user_id: user, method: "snaptrade", snaptrade_user: keys.userId, snaptrade_secret: seal(keys.userSecret, key(), user) });
     if (b.error) {
       // Do not leave behind a SnapTrade user nobody has the key to.
       await st.authentication.deleteSnapTradeUser({ userId: keys.userId }).catch(() => {});

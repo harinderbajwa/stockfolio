@@ -243,7 +243,7 @@ export default async function Home() {
           <p className={styles.ctas}>{join}</p>
         </div>
         <Image src={ending} alt="" sizes="100vw" />
-        <p className={`wrap ${styles.fine}`}>For information only. Not investment advice. You can lose money in stocks.</p>
+        <p className={`wrap ${styles.fine}`}>For information only. Not investment advice. You can lose money in stocks. <Link href="/privacy">Privacy</Link></p>
       </section>
     </main>
   );
