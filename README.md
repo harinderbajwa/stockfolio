@@ -77,6 +77,18 @@ Anything new that says something about a stock needs wording for both versions.
 
 **Research and advice are apart.** Everything in `src/lib/chart-rules/` says what happened and never what to do, so any page or email may use it. Everything that tells people what they could do (verdicts, owner advice, "Help me decide", the charting lessons) is in `src/lib/advice/`, for the version with signals and the owner's rules page. `scripts/check-wording.mjs` runs before every build and stops it when a new file imports advice, or when shared research or the plans version says things like "do not buy" or "wait for a better price". It knows a list of phrases, so it catches the usual wording and not every possible one.
 
+## Portfolio assistant and research are kept apart
+
+Two parts, on purpose. **Research** (Charts, Events, Scorecard) is the same for everyone and knows nothing about a member. The **portfolio assistant** ("Ask about your portfolio" on Portfolio) is a bookkeeper and calculator for the member's own records, and gives no research and no advice.
+
+- There is **no AI** in the assistant, and nothing a member asks leaves the app or is saved. `src/lib/assistant/sort.mjs` sorts a question by fixed rules, `answers.ts` works out the figures with the same code as the rest of the site, and every sentence is written beforehand.
+- A question about what to buy, sell, hold or pay gets one fixed answer. The rules will miss some. That does not lead to advice, because there is no sentence in the code that gives any: a missed question gets the member's own figures, a link to Charts or the list of examples. `scripts/check-wording.mjs` checks the wording before each build.
+- Whose records it reads comes from the session, each query names that member (`member.ts`), and row level security limits it again. It never uses the admin client.
+- It writes nothing. An alert is only proposed, and saved to the member's plan when they press the button.
+- `npm test` goes through about 160 questions, also before each build. When rules met new questions for the first time, 18 of 30 and 6 of 20 "should I" questions got the fixed answer, and 35 of 37 and 18 of 20 ordinary ones the right function. The rules were then widened, so today's full score says little about questions nobody has tried.
+
+The **guided journal** on Charts asks up to five fixed questions (`src/lib/assistant/journal.ts`), one at a time, and fills in the member's plan with the answers. It is the same list for everyone. It never comments on an answer, suggests one, fills in a number, or asks about age, income, goals or risk.
+
 ## Two layouts
 
 This is about the version with signals. Where members write their own plans there is one layout, and only the menu follows this switch.

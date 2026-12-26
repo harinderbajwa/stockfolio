@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "check:wording": "node scripts/check-wording.mjs",
-    "prebuild": "node scripts/check-wording.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "prebuild": "node scripts/check-wording.mjs && npm test",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

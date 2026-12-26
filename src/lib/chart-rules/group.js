@@ -59,6 +59,14 @@ export function groupFor(sector, industry) {
   return fund ? { fund, name: FUNDS[fund], tested: PASSED.has(fund) } : null;
 }
 
+/**
+ * Whether a company belongs to what a fund stands for. A chip company counts as a chip stock and as a technology stock.
+ * @param {string} fund
+ * @param {string | null | undefined} sector
+ * @param {string | null | undefined} industry
+ */
+export const inGroup = (fund, sector, industry) => groupFor(null, industry)?.fund === fund || SECTORS[sector ?? ''] === fund;
+
 /** Fewest days in common with the fund, in the year before, to say how closely they moved. */
 const ENOUGH = 200;
 

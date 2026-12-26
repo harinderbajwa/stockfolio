@@ -12,6 +12,7 @@ import { fresh, STAND, standing, waitsFor, type Stand } from "@/lib/plans";
 import type { Line } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import { arrow, change, chart, count, Empty, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
+import { Ask } from "./ask";
 import { Decisions, useDecisions } from "./decisions";
 import { Results } from "./results";
 import { Part } from "./basis";
@@ -66,6 +67,8 @@ export function PortfolioPlans(props: Props) {
           {outside && <Money label={`${SESSION_NAMES[outside.session]}, ${extendedTime(outside.at)}`} value={outside.change} part={outside.part} />}
         </div>}
       </section>
+
+      <Ask state={state} store={store} />
 
       <Tabs label="About your portfolio" open={tab} onOpen={open} tabs={[
         { id: "since", name: "What changed", says: sinceWords(news.got) },

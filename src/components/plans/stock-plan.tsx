@@ -5,7 +5,7 @@ import { NotAdvice } from "@/components/not-advice";
 import { inRange, SPANS } from "@/lib/chart-rules/outlook";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { knownNow } from "@/lib/known";
-import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
+import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
 import { AlsoMentioned } from "./also";
 import { Conflict } from "./conflict";
@@ -17,14 +17,14 @@ import { Picture } from "./picture";
 import { Proof } from "./proof";
 import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
+import { day, offered, part, WatchRow, type Can } from "./watch-row";
+import { Journal } from "./journal";
 import "./stock-plan.css";
 
 // One stock on one screen. Light: our research, the same for every member. Dark: their own plan, in their
 // own words. We never suggest a price or a reason, and never say what to do.
 
-const day = (at: string) => new Date(at.length === 10 ? `${at}T12:00:00` : at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const WORD = { good: "Reassuring", look: "Worth a look", unknown: "We don’t know" } as const;
-const part = (v: number) => `${Math.abs(v * 100).toFixed(Math.abs(v) < 0.0995 ? 1 : 0)}%`;
 const moved = (v: number) => (Math.abs(v) < 0.0005 ? "did not move" : `${v < 0 ? "fell" : "rose"} ${part(v)}`);
 
 /** "Since you wrote that on Nov 9, CRDO fell 35% and the S&P 500 fell 6.5%." */
@@ -86,7 +86,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
 }
 
 function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefined; state: Snapshot; store: PlanStore; look: () => void }) {
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [guide, setGuide] = useState<boolean | null>(null);
   const { sym, pos } = x, owns = !!pos?.owns, rows = item?.rows ?? [], can = watchable(x), name = x.fundItself ? "this fund" : shortName(x.name, sym);
   const moment: Moment = { price: x.now, owned: x.answered ? owns : null, hold_for: x.L.role };
   const live = rows.filter((r) => clean(r.kind, r.value) !== null), hits = fresh(item, rows), log = item?.log ?? null, last = lastReason(item);
@@ -98,6 +98,8 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
   if (!state.ready) return <section className="pl-plan one" aria-busy="true"><p>Loading your plan…</p></section>;
 
   const has = !!(item && (item.why.trim() || rows.length));
+  // Somebody without a plan starts with the questions, one at a time.
+  if (guide ?? (!has && !log?.length)) return <Journal x={x} item={item} can={can} owns={owns} name={name} moment={moment} state={state} store={store} begin={() => setGuide(true)} leave={() => setGuide(false)} />;
   const head = open ? { h: "Your record", t: log === null ? "Loading…" : log.length ? "" : "Nothing here yet. Each reason and decision is kept with the day and the price." }
     : hits.length ? { h: "Time to look again", t: `${hits.map((r) => r.hit_text).join(" ")} ${item!.why.trim() ? since(x, item!.why_at) : ""}` }
       : today ? { h: "Noted", t: `You answered “${today.text}”${today.price ? ` at ${usd(today.price)}` : ""}.${item?.then_do.trim() ? ` You wrote that you will: ${item.then_do.trim()}` : ""}` }
@@ -156,6 +158,7 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
         </div>
         {missing && <small>{missing}</small>}
         {item && <p className="pl-foot">
+          <button type="button" className="link" onClick={() => setGuide(true)}>Go through the questions</button>
           {state.email === false ? <span>This site does not send emails yet, so look here.</span>
             : <button type="button" className="link" onClick={() => store.edit(sym, { emails: !item.emails })}>{item.emails ? "Stop emails for this plan" : "Email me too"}</button>}
           {sure ? <span>Delete this plan and its record? <button type="button" className="link" onClick={() => { setSure(false); setOpen(false); void store.remove(sym); }}>Delete</button> <button type="button" className="link" onClick={() => setSure(false)}>Keep</button></span>
@@ -167,8 +170,6 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
 }
 
 const mails = (item: Item | undefined, state: Snapshot) => state.email !== false && item?.emails !== false;
-type Can = ReturnType<typeof watchable>;
-const offered = (k: WatchKind, can: Can) => (k === "sales" ? can.sales != null : k === "letter" ? !!can.letter : k === "boss" ? can.boss : k === "ask" ? can.ask : true);
 
 /** What this stock lacks to watch, and why. */
 function cannot(x: Facts, can: Can, rows: Row[]): string {
@@ -177,26 +178,6 @@ function cannot(x: Facts, can: Can, rows: Row[]): string {
   if (x.loading) return "";
   const no = [can.sales == null && !rows.some((r) => r.kind === "sales") && "its sales by quarter", !can.letter && !rows.some((r) => r.kind === "letter") && "a company letter", !can.boss && !rows.some((r) => r.kind === "boss") && "its filings"].filter(Boolean) as string[];
   return no.length ? `We don’t have ${no.length > 1 ? `${no.slice(0, -1).join(", ")} or ${no.at(-1)}` : no[0]} for this one, so we can’t watch that.` : "";
-}
-
-function WatchRow({ w, r, x, can, fresh: hit, set, drop }: { w: (typeof WATCHES)[number]; r: Row; x: Facts; can: Can; fresh: boolean; set: (v: string) => void; drop: () => void }) {
-  const v = clean(r.kind, r.value), n = Number(v), isPrice = r.kind === "below" || r.kind === "above", ny = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const now = r.kind === "sales" && can.sales != null ? `now ${can.sales.toFixed(1)}%` : r.kind === "letter" && can.letter ? `now ${can.letter}` : "";
-  const already = v !== null && (r.kind === "below" ? n >= x.now : r.kind === "above" ? n <= x.now : r.kind === "letter" ? !!can.letter && can.letter >= v : r.kind === "date" && v <= ny);
-  const told = r.hit_at ? `happened ${day(r.hit_at)}` : v === null ? now || "fill this in" : already ? "already true today"
-    : isPrice ? `${part(n / x.now - 1)} away${x.outlook?.low != null && n > x.outlook.low && n < x.outlook.high! ? ", within range" : ""}` : r.kind === "ask" ? (can.next ? `next: ${day(can.next)}` : "") : now;
-  const shared = { "aria-label": w.before, value: r.value, className: `w-${r.kind}` };
-  return (
-    <div className="pl-item">
-      <span>{w.before}</span>
-      {r.kind === "letter" ? <select {...shared} onChange={(e) => set(e.target.value)}><option value="">pick</option>{["C", "D", "E"].map((l) => <option key={l}>{l}</option>)}</select>
-        : r.kind === "date" ? <input {...shared} type="date" onChange={(e) => set(e.target.value)} />
-          : r.kind !== "boss" && <input {...shared} type="text" inputMode={r.kind === "ask" ? "text" : "decimal"} maxLength={r.kind === "ask" ? 300 : 12} placeholder={r.kind === "ask" ? "your question" : r.kind === "sales" ? "0" : "price"} onChange={(e) => set(e.target.value)} />}
-      {w.after && <span>{w.after}</span>}
-      <small className={hit || already ? "hot" : ""}>{told}</small>
-      <button type="button" onClick={drop} aria-label={`Stop watching: ${w.before}`}>×</button>
-    </div>
-  );
 }
 
 /** The stocks they own or have a plan for, and where each plan stands. */
