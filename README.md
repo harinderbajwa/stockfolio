@@ -85,7 +85,7 @@ Two parts, on purpose. **Research** (Charts, Events, Scorecard) is the same for 
 - A question about what to buy, sell, hold or pay gets one fixed answer. The rules will miss some. That does not lead to advice, because there is no sentence in the code that gives any: a missed question gets the member's own figures, a link to Charts or the list of examples. `scripts/check-wording.mjs` checks the wording before each build.
 - Whose records it reads comes from the session, each query names that member (`member.ts`), and row level security limits it again. It never uses the admin client.
 - It writes nothing. An alert is only proposed, and saved to the member's plan when they press the button.
-- `npm test` goes through about 160 questions, also before each build. When rules met new questions for the first time, 18 of 30 and 6 of 20 "should I" questions got the fixed answer, and 35 of 37 and 18 of 20 ordinary ones the right function. The rules were then widened, so today's full score says little about questions nobody has tried.
+- `npm test` goes through a long list of questions, also before each build. When rules met new questions for the first time, 18 of 30 and 6 of 20 "should I" questions got the fixed answer, and 35 of 37 and 18 of 20 ordinary ones the right function. The rules were then widened, so today's full score says little about questions nobody has tried.
 
 The **guided journal** on Charts asks up to five fixed questions (`src/lib/assistant/journal.ts`), one at a time, and fills in the member's plan with the answers. It is the same list for everyone. It never comments on an answer, suggests one, fills in a number, or asks about age, income, goals or risk.
 
