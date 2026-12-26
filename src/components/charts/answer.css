@@ -16,6 +16,7 @@
 .sf-new .now > b { font-size: 24px; }
 .sf-new .now .chg { font-size: 16px; }
 .sf-new .cost { max-width: 300px; }
+.sf-new .cost:has(.ext:not([hidden])) .now small { display: none; }
 .sf-new .ext { margin: 0; font-size: 13px; line-height: 1.35; }
 .sf-new .holdpick { flex-direction: column; align-items: flex-start; margin-left: auto; gap: 2px; }
 .sf-new .holdpick .lab { font-size: 13px; line-height: 1.2; }

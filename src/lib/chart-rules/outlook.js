@@ -38,7 +38,12 @@ const RULES = {
   medium: `${HOW} three months ahead.`,
   long: `${HOW} a year ahead.`,
 };
-const ended = (inside, stocks, from, to) => `Yes. The price ended inside the range ${inside}% of the time (${stocks} US stocks, ${from} to ${to})`;
+const ended = (inside, stocks, from, to) => `The price ended inside the range ${inside}% of the time (${stocks} US stocks, ${from} to ${to})`;
+/** How often it was right, for the picture beside it. */
+function record(role, report) {
+  const T = OUTLOOK_TEST, [inside, x] = role === 'day' ? [report ? T.day.report : T.day.inside, T] : role === 'short' ? [report ? EVENT_TEST.month.report : EVENT_TEST.month.none, EVENT_TEST] : role === 'long' ? [T.year.inside, T] : [RISK_TEST.inside, RISK_TEST];
+  return { inside, on: `${x.stocks} US stocks, ${x.from} to ${x.to}` };
+}
 /** What the test of this range showed, in a sentence or two. */
 function tested(role, report) {
   const T = OUTLOOK_TEST, E = EVENT_TEST, R = RISK_TEST;
@@ -49,8 +54,9 @@ function tested(role, report) {
 }
 
 /**
- * @typedef {{ days: number, name: string, within: string, back: number, past: string, low: number | null, high: number | null, note: string, why: string, rule: string, test: string }} Outlook
- *   low, high: null when we have no range, and `why` says why. note: what the range counts on, about earnings reports
+ * @typedef {{ days: number, name: string, within: string, back: number, past: string, low: number | null, high: number | null, note: string, why: string, rule: string, test: string, inside: number, on: string }} Outlook
+ *   low, high: null when we have no range, and `why` says why. note: what the range counts on, about earnings reports.
+ *   inside: how often, in percent, the price ended in such a range in our tests, and `on` what
  */
 
 /**
@@ -64,11 +70,11 @@ function tested(role, report) {
 export function readOutlook(role, daily, price, reports) {
   const S = SPANS[role] ?? SPANS.medium, base = { days: S.days, name: S.name, within: S.within, back: S.back, past: S.past, rule: RULES[role] ?? RULES.medium };
   /** @returns {Outlook} */
-  const none = why => ({ ...base, low: null, high: null, note: '', why, test: '' });
+  const none = why => ({ ...base, low: null, high: null, note: '', why, test: '', inside: 0, on: '' });
   if (!daily || daily.length <= YEAR) return none('Our range needs a full year of prices.');
   if (S.days >= QUARTER) { // long enough to have a report in it nearly always, so the past moves already count them
     const r = S.days === QUARTER ? readRisk(daily, price) : readRange(daily, price, S.days, null);
-    return r ? { ...base, low: r.low, high: r.high, note: '', why: '', test: tested(role, false) } : none('We could not work out a range from its prices.');
+    return r ? { ...base, low: r.low, high: r.high, note: '', why: '', test: tested(role, false), ...record(role, false) } : none('We could not work out a range from its prices.');
   }
   if (reports === 'loading') return none('Checking for an earnings report…');
   if (reports === 'failed') return none('We could not check for an earnings report, so we give no range.');
@@ -76,5 +82,5 @@ export function readOutlook(role, daily, price, reports) {
   if (!r) return none('An earnings report is due, and we know too few of its past ones to size the move.');
   // the next date is not known yet, but companies hardly ever report again so soon
   const today = daily[daily.length - 1].t, last = reports?.past.filter(d => d <= today).sort().at(-1), quiet = !!last && (Date.parse(today) - Date.parse(last)) / 86_400_000 + S.days * 1.4 <= SOON;
-  return { ...base, low: r.low, high: r.high, note: r.report ? 'with an earnings report' : r.sure || quiet ? '' : 'if no earnings report comes', why: '', test: tested(role, r.report) };
+  return { ...base, low: r.low, high: r.high, note: r.report ? 'with an earnings report' : r.sure || quiet ? '' : 'if no earnings report comes', why: '', test: tested(role, r.report), ...record(role, r.report) };
 }

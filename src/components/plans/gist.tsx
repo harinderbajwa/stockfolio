@@ -1,7 +1,7 @@
 import type { Fact } from "@/lib/chart-rules/conflict";
 import type { Row } from "@/lib/chart-rules/points";
 
-// The small pictures in front of the short lines on top of a stock. The words beside them say the same,
+// The small pictures on the tiles and beside the direction of a stock. The words beside them say the same,
 // so screen readers skip them.
 
 /** Which way the price has been going: a line in steps that ends in an arrow. */
@@ -11,8 +11,9 @@ export function Direction({ side }: { side: number }) {
   return <Art className={side > 0 ? "up" : side < 0 ? "down" : ""}><polyline points={line} />{head && <polyline points={head} />}</Art>;
 }
 
-/** The picture of one line, drawn from the numbers in it. */
-export function RowPicture({ row: { pic, a, b } }: { row: Row }) {
+/** The picture on a tile, drawn from its numbers. */
+export function PointPicture({ row: { pic, a, b } }: { row: Row }) {
+  if (pic === "trend") return <Direction side={a} />;
   if (pic === "falls") { // both moves hang from, or stand on, the same line: the stock in color, the other pale
     const up = Math.max(0, b), scale = 20 / (up - Math.min(a, b)), y = 2 + up * scale, tall = (v: number) => Math.max(2, Math.abs(v) * scale);
     return <Art><path d={`M2 ${y}H38`} strokeWidth="1.5" /><Bar x={6} y={y} h={tall(a)} className="down" /><Bar x={23} y={b > 0 ? y - tall(b) : y} h={tall(b)} className="soft" /></Art>;
@@ -22,9 +23,11 @@ export function RowPicture({ row: { pic, a, b } }: { row: Row }) {
     const top = Math.max(a, b), h = (v: number) => Math.max(1.5, (v / top) * 21);
     return <Art><Bar x={6} y={22 - h(a)} h={h(a)} className="soft" /><Bar x={23} y={22 - h(b)} h={h(b)} className={b >= a ? "up" : "down"} /></Art>;
   }
-  if (pic === "ways") return <Art><Arrow x={11} up={a > 0} /><Arrow x={29} up={b > 0} /></Art>;
-  if (pic === "ride") { const h = [2, 4, 7, 11][a]; return <Art><path d={`M2 12q3 ${-h * 2} 6 0t6 0 6 0 6 0 6 0 6 0`} /></Art>; }
-  return <Art><circle cx="20" cy="12" r="8" strokeDasharray="4 4" /></Art>;
+  if (pic === "beat") // what analysts expected as a line, and the result above, on or below it
+    return <Art><path d="M2 12H38" strokeDasharray="3 4" strokeWidth="1.5" /><circle cx="20" cy={12 - a * 7} r="4.5" fill="currentColor" stroke="none" className={a > 0 ? "up" : a < 0 ? "down" : ""} /></Art>;
+  if (pic === "days") return <Art>{[5, 7, 4, a ? 21 : 6, 5].map((h, i) => <rect key={i} x={2 + i * 7.6} y={22 - h} width="5" height={h} fill="currentColor" stroke="none" className={a && i === 3 ? "" : "soft"} />)}</Art>;
+  const h = [2, 4, 7, 11][a];
+  return <Art><path d={`M2 12q3 ${-h * 2} 6 0t6 0 6 0 6 0 6 0 6 0`} /></Art>;
 }
 
 const Art = ({ className = "", children }: { className?: string; children: React.ReactNode }) => (

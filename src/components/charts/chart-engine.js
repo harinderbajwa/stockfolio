@@ -469,8 +469,9 @@ export function mountChart(root, features = {}, hold = {}) {
     if (!lastClose) return;
     const s = S.sym, q = imported[s] ? null : quotes[s], price = q ? q.price : lastClose.price, prev = q ? q.prev : lastClose.prev, ch = prev ? price / prev - 1 : 0;
     const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : lastClose.day;
-    $('now').innerHTML = `<b>${esc(money(price, s))}</b><span class="chg ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span><small>${q?.open && q.at ? `today at ${esc(clock(q.at))}` : `at the close on ${esc(when(day))}`}</small>`;
+    $('now').innerHTML = `<b>${esc(money(price, s))}</b><span class="chg ${ch >= 0 ? 'pos' : 'neg'}">${change(ch)}</span><small>${q?.open && q.at ? esc(clock(q.at)) : `${esc(when(day))} close`}</small>`;
   }
+  const change = ch => `<span aria-hidden="true">${ch >= 0 ? '▲' : '▼'}</span><span class="sr-only">${ch >= 0 ? 'up' : 'down'}</span> ${pct(Math.abs(ch)).replace('+', '')}`;
   const clock = at => new Date(at * 1000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' ET';
   /** Marks the latest price on the chart while the market is open; the candles are closed ones only. */
   function paintLine() {
@@ -518,7 +519,8 @@ export function mountChart(root, features = {}, hold = {}) {
     el.hidden = !q?.ext;
     if (!q?.ext) return;
     const { price, at, session } = q.ext, ch = price / q.price - 1;
-    el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '▲' : '▼'} ${pct(ch)}</span> <small>from the ${esc(money(q.price, s))} close, ${esc(extendedTime(at))}. Not used in ${plans ? 'our research' : 'signals'}.</small>`;
+    el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${change(ch)}</span>`;
+    el.title = `${extendedTime(at)}, against the ${money(q.price, s)} close. Not used in ${plans ? 'our research' : 'signals'}.`;
   }
 
   let factsPaint = () => {};

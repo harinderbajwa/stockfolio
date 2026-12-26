@@ -84,7 +84,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, paid, item
       </> : <div className="pl-norange">{outlook?.why || "We have no tested range for this one."}</div>}
       {seen(paid) && <>
         <div className="pl-paid" style={{ top: `${y(paid)}%` }} />
-        <div className="pl-tag paid" style={{ left: none ? 8 : "32%", top: `${y(paid)}%`, transform: `translateY(${paidUp && !none ? "-112%" : "12%"})` }}>You paid {usd(paid)}</div>
+        <div className="pl-tag paid" style={{ left: none ? 8 : "32%", top: `${y(paid)}%`, transform: `translateY(${(paidUp && !none) || y(paid) > 76 ? "-112%" : "12%"})` }}>You paid {usd(paid)}</div>
       </>}
       <div className="ball pl-ball" style={{ left: `${X}%`, top: `${y(now)}%` }} />
       {([["above", above], ["below", below]] as const).map(([kind, v]) => seen(v) && (

@@ -117,7 +117,7 @@ function ChartBox() {
 function Notes({ features }: { features: ChartFeatures }) {
   return (
     <>
-      <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are the current price and watchlist, pre-market and after-hours prices. The current price updates every 15 seconds while the market is open. Prices are split-adjusted, not dividend-adjusted. {features.member_plans ? "The direction comes from prices only." : "Signals are technical only."} The company rating comes from the companies’ reports to the SEC. Neither is investment advice.</p>
+      <p>Daily prices from Yahoo Finance; 1 hour, 15 minute and 5 minute candles are fetched from Yahoo Finance and may be delayed, as are the current price and watchlist, pre-market and after-hours prices. The current price updates every 15 seconds while the market is open. Pre-market and after-hours prices are only shown, never used in our {features.member_plans ? "research" : "signals"}. Prices are split-adjusted, not dividend-adjusted. {features.member_plans ? "The direction comes from prices only." : "Signals are technical only."} The company rating comes from the companies’ reports to the SEC. Neither is investment advice.</p>
       <p hidden={!features.csv_import}>
         Import your own data as a CSV with a header row: <code>Date,Open,High,Low,Close,Volume</code> (Yahoo, Stooq and most broker
         exports work; a file with only <code>Date,Close</code> draws as a line).

@@ -52,18 +52,11 @@ export function companySide({ growth, profit, place }) {
 /** @typedef {{ text: string, up: boolean, plain?: boolean }} Fact plain: neither good nor bad, so its arrow has no color */
 /** @typedef {{ id: 'price' | 'report' | 'tag' | 'loss', a: Fact, b: Fact, note: string }} Pair */
 
-/** What both readConflict and the short line on top of the page (points.js) go by. */
+/** The facts that readConflict compares. */
 function readings(x) {
   const f = x.info?.figures ?? null, v = f ? valueFigures(f, x.now) : null, r = x.compared && typeof x.compared === 'object' ? x.compared : null, own = business(r);
   const growth = v ? v.growth ?? v.yearGrowth : null, profit = f?.profit ?? null;
   return { r, own, growth, profit, side: companySide({ growth, profit, place: own?.place ?? null }) };
-}
-
-/** Whether price and company point the same way: 1 or -1, or 0 when either has no clear side or is still loading. */
-export function priceAndCompany(x) {
-  if (x.compared === undefined) return 0;
-  const S = x.L.side, side = readings(x).side?.side ?? 0;
-  return S && side ? S === side ? 1 : -1 : 0;
 }
 
 /** Where the price tag stands among similar companies, or why we leave it out. */
@@ -128,7 +121,7 @@ export function readConflict(x) {
   return {
     state: pairs.length ? 'some' : checked ? 'none' : 'little',
     title: pairs.length ? 'Where the evidence disagrees' : checked ? 'No disagreement found' : 'Too little to compare',
-    text: pairs.length ? `${pairs.length > 1 ? 'In each pair, both' : 'Both'} facts are true. We don’t know which will matter more.` : checked ? 'None of the facts we could compare point against each other.' : 'We need its reports and a clear direction of its price.',
+    text: pairs.length ? 'Both sides are true. Either may win.' : checked ? 'None of the facts we could compare point against each other.' : 'We need its reports and a clear direction of its price.',
     pairs,
     seen: [
       ['Price', S ? `${S > 0 ? 'Rising' : 'Falling'} ${months}` : 'No clear direction'],

@@ -56,6 +56,18 @@ function Cell({ item, day, open, onOpen }: { item: Item; day: string; open: bool
   );
 }
 
+/** The groups of US companies as one small picture: a bar for each, up or down. It opens the row with their names. */
+function Groups({ items, open }: { items: Item[]; open: () => void }) {
+  const top = Math.max(...items.map((i) => Math.abs(i.move)), 0.005), up = items.filter((i) => i.move > 0 && !flat(i.move)).length, odd = items.filter(isUnusual);
+  return (
+    <button type="button" className={s.groups} aria-expanded="false" onClick={open}>
+      <span className={s.bars} aria-hidden="true">{items.map((i) => <i key={i.id} className={i.move < 0 ? s.fell : ""} style={{ height: `${Math.max(8, (Math.abs(i.move) / top) * 50)}%` }} />)}</span>
+      <span><b>{up === items.length ? `All ${up}` : `${up} of ${items.length}`}</b> groups of US companies rose{odd.length > 0 && `. More than usual: ${odd.map((i) => i.name).join(", ")}`}</span>
+      <u>Show</u>
+    </button>
+  );
+}
+
 function Headlines({ news }: { news: News[] }) {
   return (
     <ul className={s.news}>
@@ -102,6 +114,7 @@ function Why({ item, all, onClose }: { item: Item; all: Markets; onClose: () => 
 export function MarketsToday({ wide }: { wide: boolean }) {
   const { data, failed } = useMarkets();
   const [picked, setPicked] = useState<string | null>(null);
+  const [groups, setGroups] = useState(false);
   const box = useRef<HTMLElement>(null);
   const every = data ? [...data.items.us, ...data.items.world, ...data.items.sectors] : [];
   const item = every.find((i) => i.id === picked);
@@ -124,7 +137,7 @@ export function MarketsToday({ wide }: { wide: boolean }) {
             </div>
             <div className={s.rows}>
               <ul aria-label="Markets">{cells([...data.items.us, ...data.items.world])}</ul>
-              <ul aria-label="Groups of US companies">{cells(data.items.sectors)}</ul>
+              {groups ? <ul aria-label="Groups of US companies" id="markets-groups">{cells(data.items.sectors)}</ul> : <Groups items={data.items.sectors} open={() => setGroups(true)} />}
             </div>
           </div>
           {item && <Why item={item} all={data} onClose={close} />}
