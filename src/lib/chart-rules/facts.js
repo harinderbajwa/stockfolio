@@ -10,7 +10,7 @@ import { PERIOD } from './plain.js';
  */
 export function factVerdict(L) {
   const period = PERIOD[L.role];
-  if (L.state === 'no-data') return { key: 'none', tone: 'off', icon: '?', title: 'Too new to read', text: 'Too few past prices for this holding time.' };
+  if (L.state === 'no-data') return { key: 'none', tone: 'off', icon: '?', title: 'Too new to read', text: 'Too few past prices for this time frame.' };
   if (!L.side) return { key: 'flat', tone: 'wait', icon: '◷', title: 'No clear direction', text: `Its highs and lows over ${period} point different ways.` };
   const up = L.side > 0, fired = L.state === 'signal';
   return up

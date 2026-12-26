@@ -3,6 +3,7 @@
 // what other files work out. It never predicts, never names a cause and
 // never says what to do. The version with signals puts its advice on top in src/lib/advice/means.js.
 // Pure functions, no I/O.
+import { inRange } from './outlook.js';
 import { GROUP_TEST, shareInWords } from './group.js';
 import { RISK_TEST } from './risk.js';
 import { COMPANY_TEST } from './company.js';
@@ -73,15 +74,15 @@ function fallLine({ sym, drop, groupState }) {
   };
 }
 
-function rangeLine({ sym, now, ride, week, earnings, pos, about, exact }) {
-  const n = pos?.owns ? pos.shares : null, T = RISK_TEST;
+function rangeLine({ sym, now, ride, outlook, week, earnings, pos, about, exact }) {
+  const n = pos?.owns ? pos.shares : null, T = RISK_TEST, say = inRange(outlook, about), o = outlook?.low != null ? outlook : null, low = o?.low ?? ride.low, high = o?.high ?? ride.high; // without a time frame: three months
   return {
-    id: 'range', head: `Likely ${about(ride.low)} to ${about(ride.high)} in three months`,
-    text: `How far it may move, not which way.${n ? ` Your shares would be worth ${about(ride.low * n)} to ${about(ride.high * n)}.` : ''}`, tag: TESTED,
+    id: 'range', head: `Likely ${say(low)} to ${say(high)} ${o?.within ?? 'in three months'}${o?.note ? `, ${o.note}` : ''}`,
+    text: `How far it may move, not which way.${n ? ` Your shares would be worth ${about(low * n)} to ${about(high * n)}.` : ''}`, tag: TESTED,
     used: [['Price now', exact(now)], ['How bumpy it is', ride.ride.name], week && [week.report ? 'In a week, with an earnings report' : week.sure ? 'In a week' : 'In a week, if no earnings report comes', `${about(week.low)} to ${about(week.high)}`],
       earnings && ['Usual move around an earnings report', `${percent(earnings.usual)}, up or down`], earnings && [`Biggest of its last ${earnings.count}`, percent(earnings.biggest)]].filter(Boolean),
-    rule: 'We stretch the size of its daily moves, over the last three months and the last year, to three months ahead.',
-    test: `Yes. The price ended inside the range ${T.inside}% of the time (${T.stocks} US stocks, ${T.from} to ${T.to}), and ${T.crash}% in the 2008 crash.${week?.report ? ` In weeks with an earnings report it was ${EVENT_TEST.week.report}%.` : ''}`,
+    rule: o ? o.rule : 'We stretch the size of its daily moves, over the last three months and the last year, to three months ahead.',
+    test: o ? o.test : `Yes. The price ended inside the range ${T.inside}% of the time (${T.stocks} US stocks, ${T.from} to ${T.to}), and ${T.crash}% in the 2008 crash.${week?.report ? ` In weeks with an earnings report it was ${EVENT_TEST.week.report}%.` : ''}`,
     gap: 'News that nobody expects. About 2 times in 10 the price ends outside the range.', links: [{ name: 'How our ranges are doing now', url: '/scorecard' }, yahoo(sym)],
   };
 }

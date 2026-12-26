@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import type { Outlook } from "@/lib/chart-rules/outlook";
 import { clean, neat, usd } from "@/lib/plans";
 import type { Item, PlanStore } from "./plan-store";
 
-// The past year as a hill, the likely range of the next three months as a fan, and the member's own
-// prices as lines. The line to watch can be dragged, or moved with the arrow keys.
+// Past prices as a hill, the likely range ahead as a fan, and the member's own prices as lines. How far back and
+// ahead it looks follows their time frame (chart-rules/outlook.js). The line to watch can be dragged, or moved with the arrow keys.
 
 const X = 70, BARS = 84;
 type Side = "below" | "above";
@@ -14,18 +15,21 @@ export type Position = { owns: boolean; paid: number | null; shares: number | nu
 const price = (item: Item | undefined, kind: Side) => { const v = clean(kind, item?.rows.find((r) => r.kind === kind)?.value ?? ""); return v === null ? null : Number(v); };
 const day = (t: string) => new Date(`${t}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-export function Picture({ sym, name, daily, now, ride, about, paid, item, store, canWatch }: {
-  sym: string; name: string; daily: { t: string; c: number }[]; now: number; ride: { low: number; high: number } | null; about: (v: number) => string; paid: number | null;
+export function Picture({ sym, name, past, span, now, outlook, about, paid, item, store, canWatch }: {
+  sym: string; name: string; past: { t: string; c: number }[]; span: { name: string; within: string; back: number; past: string; bars?: boolean }; now: number; outlook: Outlook | null; about: (v: number) => string; paid: number | null;
   item: Item | undefined; store: PlanStore; canWatch: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null), [frozen, setFrozen] = useState<[number, number] | null>(null), held = useRef<{ kind: Side | "new"; lo: number; hi: number } | null>(null);
-  const below = price(item, "below"), above = price(item, "above"), year = daily.slice(-252);
-  const n = Math.min(BARS, year.length), series = Array.from({ length: n }, (_, i) => (i === n - 1 ? now : year[Math.floor(((i + 1) * year.length) / n) - 1].c));
+  const below = price(item, "below"), above = price(item, "above"), ride = outlook?.low != null && outlook.high != null ? { low: outlook.low, high: outlook.high } : null;
+  const n = Math.min(BARS, past.length), series = Array.from({ length: n }, (_, i) => (i === n - 1 ? now : past[Math.floor(((i + 1) * past.length) / n) - 1].c));
 
   function domain(): [number, number] {
-    const extra = [paid, below, above].filter((v): v is number => v != null && v > now * 0.2 && v < now * 3);
-    const all = [...series, ...(ride ? [ride.low, ride.high] : []), ...extra], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || now * 0.1) * 0.13;
-    return [lo - pad * 1.5, hi + pad];
+    const own = [...series, ...(ride ? [ride.low, ride.high] : [])], tall = Math.max(...own) - Math.min(...own) || now * 0.1;
+    // their prices fit in too, unless that would flatten the rest, as a far price does over a few days
+    const far = Math.max(tall, now * 0.1), extra = [paid, below, above].filter((v): v is number => v != null && v > Math.min(...own) - far && v < Math.max(...own) + far);
+    const all = [...own, ...extra], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || tall) * 0.13;
+    const top = hi + pad, floor = lo - pad * 1.5;
+    return [ride ? Math.min(floor, top - (top - ride.low) / 0.77) : floor, top]; // room for two lines of words under the range
   }
   const [lo, hi] = frozen ?? domain(), y = (v: number) => +(((hi - v) / (hi - lo)) * 100).toFixed(2), f = (v: number) => v.toFixed(2), seen = (v: number | null): v is number => v != null && v > lo && v < hi;
 
@@ -37,7 +41,7 @@ export function Picture({ sym, name, daily, now, ride, about, paid, item, store,
     for (let i = 1; i <= m; i++) { const k = Math.exp(a * Math.sqrt(i / m)), x = X + (i - 1) * fw, t = y(now * k), b = y(now / k); fan += `M${f(x + fw * 0.35)} ${t}H${f(x + fw * 0.8)}V${b}H${f(x + fw * 0.35)}Z`; fanSide += `M${f(x + fw * 0.8)} ${t}H${f(x + fw * 1.35)}V${b}H${f(x + fw * 0.8)}Z`; }
   }
 
-  const step = now > 60 ? 1 : now > 10 ? 0.5 : 0.05, tidy = (v: number) => String(+(Math.round(v / step) * step).toFixed(2));
+  const usual = now > 60 ? 1 : now > 10 ? 0.5 : 0.05, step = (hi - lo) / usual < 30 ? usual / 10 : usual, tidy = (v: number) => String(+(Math.round(v / step) * step).toFixed(2));
   /** Moves a line. Past today's price it watches the other side, unless that side has its own line. */
   function put(kind: Side | "new", v: number): Side | "new" {
     const to: Side = v < now ? "below" : "above", rows = store.get().items[sym]?.rows ?? [], value = tidy(v);
@@ -71,13 +75,13 @@ export function Picture({ sym, name, daily, now, ride, about, paid, item, store,
   const none = below == null && above == null, paidUp = paid != null && (below == null || paid > below);
   return (
     <div className="pl-pic" ref={box} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
-      <svg role="img" aria-label={`${name}: the past year’s price, now ${usd(now)}${ride ? `, likely between ${about(ride.low)} and ${about(ride.high)} in three months` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg role="img" aria-label={`${name}: ${span.past.toLowerCase()}, now ${usd(now)}${ride ? `, likely between ${about(ride.low)} and ${about(ride.high)} ${span.within}${outlook!.note ? `, ${outlook!.note}` : ""}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none">
         <path d={side} className="side" /><path d={front} className="front" /><path d={fanSide} className="fanside" /><path d={fan} className="fan" />
       </svg>
       {ride ? <>
         <div className="pl-tag end" style={{ top: `${y(ride.high)}%`, transform: "translateY(-112%)" }}>Likely high <b>{about(ride.high)}</b></div>
         <div className="pl-tag end" style={{ top: `${y(ride.low)}%`, transform: "translateY(12%)" }}>Likely low <b>{about(ride.low)}</b></div>
-      </> : <div className="pl-norange">We have no tested range for this one.</div>}
+      </> : <div className="pl-norange">{outlook?.why || "We have no tested range for this one."}</div>}
       {seen(paid) && <>
         <div className="pl-paid" style={{ top: `${y(paid)}%` }} />
         <div className="pl-tag paid" style={{ left: none ? 8 : "32%", top: `${y(paid)}%`, transform: `translateY(${paidUp && !none ? "-112%" : "12%"})` }}>You paid {usd(paid)}</div>
@@ -92,8 +96,9 @@ export function Picture({ sym, name, daily, now, ride, about, paid, item, store,
       ))}
       {none && canWatch && <button type="button" className="pl-grip new" style={{ top: `${Math.max(16, y(now))}%` }} onPointerDown={(e) => grab("new", e)} onKeyDown={(e) => nudge("new", now, e)}
         aria-label="Set a price to watch. Drag, or press the up and down arrow keys."><Arrows />Drag me to a price to watch</button>}
-      <div className="pl-tag soon">Next three months</div>
-      <div className="pl-tag from">{year.length >= 250 ? "The past year" : `Since ${day(year[0].t)}`}</div>
+      <div className="pl-tag soon">{span.name}<span>{outlook?.note.startsWith("with") ? ", report due" : ", up or down"}</span></div>
+      {([["above", above], ["below", below]] as const).map(([kind, v]) => v != null && !seen(v) && <div key={kind} className={`pl-tag off ${kind}`}>{kind === "above" ? "↑" : "↓"} Look again {kind} {neat(v)}</div>)}
+      <div className="pl-tag from">{span.bars || past.length >= span.back * 0.97 ? span.past : `Since ${day(past[0].t)}`}</div>
     </div>
   );
 }

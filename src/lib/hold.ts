@@ -1,4 +1,4 @@
-// "I plan to hold for": one answer per member, kept with their account so every page and
+// "My time frame": one answer per member, kept with their account so every page and
 // device goes by it. It stays put until they press Change.
 import { roleById } from "@/lib/chart-rules/ladder";
 

@@ -1,9 +1,10 @@
 // The top of the stock page in the version where members write their own plans: the gist in a few
 // short lines, each with a small picture, and six points behind it, each with a tile of a few words.
-// Everyone who picks the same holding time reads the same words. It says what happened and how far the price may move, never what to do.
+// Everyone who picks the same time frame reads the same words. It says what happened and how far the price may move, never what to do.
 // Pure functions, no I/O.
 import { priceAndCompany } from './conflict.js';
 import { factVerdict } from './facts.js';
+import { inRange } from './outlook.js';
 import { figureRows, readMeans, valueFigures } from './means.js';
 
 /** @typedef {'good' | 'look' | 'unknown'} State */
@@ -53,8 +54,9 @@ export function readPoints(x) {
   const [fell, fellState] = drop ? against(drop) : [];
   if (lines.fall) points.push(from('fall', 'Against the market', fell, fellState));
   else if (sym === 'SPY') points.push(gap('fall', 'Against the market', 'It is the market', 'This fund is the market', 'We compare the other stocks with it.', ''));
-  if (lines.range) points.push(from('range', 'Next three months', `${x.about(ride.low)} to ${x.about(ride.high)}`, ride.step <= 1 ? 'good' : 'look'));
-  else points.push(gap('range', 'Next three months', 'No range yet', 'We can’t give a likely range yet', 'Our range needs a full year of prices.'));
+  const o = x.outlook, ahead = o?.name ?? 'Next three months', span = o ?? ride, say = inRange(o, x.about); // rebuilt decisions have no time frame here: three months
+  if (lines.range && span?.low != null) points.push(from('range', ahead, `${say(span.low)} to ${say(span.high)}`, ride.step <= 1 ? 'good' : 'look'));
+  else points.push(gap('range', ahead, 'No range yet', 'We can’t give a likely range yet', o?.why || 'Our range needs a full year of prices.'));
 
   const f = info?.figures, v = f ? valueFigures(f, x.now) : null, growth = v ? v.growth ?? v.yearGrowth : null, weak = ['D', 'E'].includes(rating?.letter);
   if (!fund) {
