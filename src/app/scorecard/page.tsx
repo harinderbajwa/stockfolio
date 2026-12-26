@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { NotAdvice } from "@/components/not-advice";
 import { EVENT_TEST, MONTH, WEEK } from "@/lib/chart-rules/events.js";
 import { QUARTER, RIDES, RISK_TEST } from "@/lib/chart-rules/risk.js";
@@ -231,7 +232,7 @@ export default async function ScorecardPage({ searchParams }: PageProps<"/scorec
           <li>The site cannot change or delete a saved range. If we improve the formula, old results stay in the score.</li>
           <li>A stock with too little history gets no range, so it has nothing to score.</li>
         </ul>
-        <p className={styles.note}>The ranges say how far a price may move, not which way.</p>
+        <p className={styles.note}>The ranges say how far a price may move, not which way. We also tested <Link href="/scorecard/evidence">what comes after the evidence disagrees</Link>.</p>
         <NotAdvice />
       </section>
     </main>

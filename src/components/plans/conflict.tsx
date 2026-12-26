@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { readConflict } from "@/lib/chart-rules/conflict";
 import type { Facts } from "./facts";
 import { FactArrow } from "./gist";
@@ -30,7 +31,7 @@ export function Conflict({ x }: { x: Facts }) {
             <summary>What we compared</summary>
             <div>
               <dl>{c.seen.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-              <div><h3>Does it say what comes next?</h3><p>{c.test}</p></div>
+              <div><h3>Does it say what comes next?</h3><p>{c.test} <Link href="/scorecard/evidence">See the results</Link></p></div>
             </div>
           </details>
         </div>
