@@ -14,7 +14,7 @@ import styles from "./decisions.module.css";
 // next to the S&P 500. They answer before they see the price, so that the price does not answer for them.
 
 type Got = DecisionsAnswer | "failed" | null;
-const day = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+export const day = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
 const signed = (v: number) => `${Math.abs(v) < 0.0005 ? "" : v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(1)}%`;
 const many = (n: number) => `${n} decision${n === 1 ? "" : "s"}`;
@@ -98,18 +98,18 @@ function Ask({ x, store, said }: { x: LookBack; store: PlanStore; said: (id: num
           <p className={styles.q}>{replay ? "Knowing only this, the same again?" : "Did your reason turn out to be true?"}</p>
           <div className={styles.answers}>{(Object.keys(ANSWERS) as Answer[]).map((a) => <button key={a} type="button" disabled={busy} onClick={() => void answer(a)}>{ANSWERS[a]}</button>)}</div>
           {bad && <p role="alert">Not saved. Try again.</p>}
-        </> : <div role="status" className={styles.told}><p className={styles.q}>{verdict(x)}</p><Moved x={x} />{x.moved && <p>From {day(x.at)} to {day(x.due)}.</p>}</div>}
+        </> : <div role="status" className={styles.told}><p className={styles.q}>{verdict(x)}</p><Moved s={x.s} moved={x.moved} />{x.moved && <p>From {day(x.at)} to {day(x.due)}.</p>}</div>}
       </div>
     </li>
   );
 }
 
 /** What the stock and the S&P 500 did since. */
-function Moved({ x }: { x: LookBack }) {
-  if (!x.moved) return null;
-  const top = Math.max(Math.abs(x.moved.you), Math.abs(x.moved.index), 0.02);
+export function Moved({ s, moved }: { s: string; moved: LookBack["moved"] }) {
+  if (!moved) return null;
+  const top = Math.max(Math.abs(moved.you), Math.abs(moved.index), 0.02);
   const bar = (name: string, v: number, own?: boolean) => <p><span>{name}</span><span className={styles.track} aria-hidden="true"><i className={own ? styles.own : styles.index} style={{ width: `${(Math.abs(v) / top) * 50}%`, [v < 0 ? "right" : "left"]: "50%" }} /></span><b>{signed(v)}</b></p>;
-  return <div className={styles.moved}>{bar(x.s, x.moved.you, true)}{bar("S&P 500", x.moved.index)}</div>;
+  return <div className={styles.moved}>{bar(s, moved.you, true)}{bar("S&P 500", moved.index)}</div>;
 }
 
 const AGAIN: Record<string, string> = { [ANSWERS.yes]: "You would decide the same again.", [ANSWERS.no]: "You would not decide the same again.", [ANSWERS.unsure]: "Not sure you would decide the same again." };
@@ -124,7 +124,7 @@ function Row({ x }: { x: LookBack }) {
         {x.again && <p className={styles.reason}>{AGAIN[x.again]}</p>}
         {x.known && <details className={styles.then}><summary>What was known that day</summary><KnownThen known={x.known} at={x.at} /></details>}
       </div>
-      {(x.ready || !x.known) && <Moved x={x} />}
+      {(x.ready || !x.known) && <Moved s={x.s} moved={x.moved} />}
     </li>
   );
 }

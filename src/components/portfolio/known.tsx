@@ -14,8 +14,14 @@ export function KnownThen({ known, at }: { known: Known; at: string }) {
         {known.company && <li><span>Next report</span><b>{reportIn(known, nyDay(at))}</b></li>}
       </ul>
       {figures.length > 0 && <details><summary>The figures that day</summary><dl>{figures.flatMap((p) => p.used.map(([k, v], i) => <div key={p.label + i}><dt>{k}</dt><dd>{v}</dd></div>))}</dl></details>}
-      <small>Saved when you decided and not changed since.</small>
-      {known.company && <small>We had no analysts’ forecasts for later reports.</small>}
+      {known.rebuilt ? <>
+        <small>Rebuilt today from what was public before that day.</small>
+        {known.company && known.next && <small>The next report’s date may not have been set yet.</small>}
+        <small>Not known: news{known.company && ", later forecasts, our letter"}.</small>
+      </> : <>
+        <small>Saved when you decided and not changed since.</small>
+        {known.company && <small>We had no analysts’ forecasts for later reports.</small>}
+      </>}
     </div>
   );
 }
