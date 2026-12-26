@@ -63,6 +63,10 @@ const ITEMS = [
   ['2.05', 'job cuts or closures'], ['2.06', 'a large write-down'], ['2.04', 'a debt it may have to repay early'], ['5.02', 'a change of directors or top managers'], ['4.01', 'a new auditor'],
   ['1.05', 'a cyberattack'], ['3.02', 'new shares it sold privately'], ['2.03', 'new debt'], ['5.07', 'votes by its shareholders'], ['7.01', 'information for investors'], ['8.01', 'other news'],
 ];
+/** Routine on their own. A quarterly or yearly report comes after the earnings results that already gave the news. */
+const ROUTINE = ['2.03', '3.02', '5.07', '7.01', '8.01'];
+/** Whether a filing says nothing that matters by itself. @param {string} form @param {string} items */
+export const isRoutine = (form, items) => form !== '8-K' || !items.split(',').some(x => { const id = x.trim(); return ITEMS.some(([i]) => i === id) && !ROUTINE.includes(id); });
 const FORMS = { '10-Q': 'its quarterly report', '10-K': 'its yearly report' };
 /**
  * What a filing at the SEC is about, in a few words, or null when it is not worth showing.
