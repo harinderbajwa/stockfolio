@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
+import { knownNow } from "@/lib/known";
 import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer, type WatchKind } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
 import { AlsoMentioned } from "./also";
@@ -109,11 +110,11 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
         </>}
         {open && !!log?.length && (
           <ul className="pl-log" tabIndex={0} aria-label="Your record, newest first">
-            {log.toReversed().map((e, i) => <li key={i}><span>{day(e.at)}</span><span>{e.price ? usd(e.price) : ""}</span><span>{{ reason: "Reason: ", happened: "", answer: "Reason still true? ", decision: "You decided: ", review: "Looking back, was it true? " }[e.kind]}{e.text}{e.sure && ` (${SURE[e.sure].toLowerCase()})`}{e.why && `: ${e.why}`}</span></li>)}
+            {log.toReversed().map((e, i) => <li key={i}><span>{day(e.at)}</span><span>{e.price ? usd(e.price) : ""}</span><span>{{ reason: "Reason: ", happened: "", answer: "Reason still true? ", decision: "You decided: ", review: "Looking back, was it true? ", again: "Would you decide the same again? " }[e.kind]}{e.text}{e.sure && ` (${SURE[e.sure].toLowerCase()})`}{e.why && `: ${e.why}`}</span></li>)}
           </ul>
         )}
         {(open || (today && !hits.length && !decided)) && (has || !!log?.length) && <>
-          <Decide sym={sym} owns={owns} moment={moment} said={today?.text ?? null} state={state} store={store} done={() => setOpen(true)} />
+          <Decide sym={sym} owns={owns} moment={moment} said={today?.text ?? null} known={() => knownNow(x)} state={state} store={store} done={() => setOpen(true)} />
         </>}
         <p className="pl-foot">
           {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}

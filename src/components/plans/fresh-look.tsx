@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { readPoints, shortName } from "@/lib/chart-rules/points";
+import { knownNow } from "@/lib/known";
 import { ANSWERS, usd, type Answer } from "@/lib/plans";
 import { Decide } from "./decide";
 import type { Facts } from "./facts";
@@ -41,7 +42,7 @@ export function FreshLook({ x, item, state, store, rest, open, leave }: { x: Fac
             <div className="pl-answers">{(Object.keys(ANSWERS) as Answer[]).map((a) => <button key={a} type="button" disabled={busy} onClick={() => void answer(a)}>{ANSWERS[a]}</button>)}</div>
           </> : <>
             <b role="status">Noted: {ANSWERS[said]}{chose && `, ${chose}`}.</b>
-            {!chose && <Decide sym={x.sym} owns moment={moment} said={ANSWERS[said]} state={state} store={store} done={setChose} />}
+            {!chose && <Decide sym={x.sym} owns moment={moment} said={ANSWERS[said]} known={() => knownNow(x)} state={state} store={store} done={setChose} />}
             <div className="pl-answers">{rest.length > 0 ? <button type="button" onClick={() => open(rest[0])}>Next: {rest[0]}</button> : <button type="button" onClick={leave}>Done</button>}</div>
             <span>{rest.length ? `${rest.length} more to look at.` : "That was the last one for today."}</span>
           </>}

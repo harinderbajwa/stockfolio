@@ -2,11 +2,12 @@
 // next to the S&P 500? Pure, so it is easy to test. A price can go someone's way by luck, so the two are
 // always told apart. Not acting counts too: "Don't buy" and "Not yet" are decisions like any other.
 import type { RoleId } from "@/lib/hold";
+import { readKnown, type Known } from "@/lib/known";
 import { ANSWERS, type Sure } from "@/lib/plans";
 import { Prices, type Past } from "@/lib/results";
 
 /** A line of plan_log, as the database has it. */
-export type LogRow = { id: number; symbol: string; at: string; kind: string; text: string; price: number | string | null; owned: boolean | null; hold_for: string | null; sure: Sure | null; why: string | null; about: number | null };
+export type LogRow = { id: number; symbol: string; at: string; kind: string; text: string; price: number | string | null; owned: boolean | null; hold_for: string | null; sure: Sure | null; why: string | null; about: number | null; /** what our research showed then, see known.ts */ facts?: unknown };
 
 /** What the price did: the way they decided, the other way, or about the same as the S&P 500. */
 export type Way = "with" | "against" | "even";
@@ -18,6 +19,8 @@ export type LookBack = {
   /** whether their reason turned out to be true, once they said so */ held: string | null;
   /** they decided to own it */ wants: boolean; owned: boolean | null;
   /** their last answer that day to "Is your reason still true?", before they decided */ said: string | null;
+  /** what our research showed when they decided; null for decisions from before we saved it */ known: Known | null;
+  /** whether they would decide the same with only that, once they said so */ again: string | null;
 };
 
 /** How many days after a decision we look back, by how long they planned to hold. */
@@ -48,9 +51,13 @@ function reasonOf(d: LogRow, rows: LogRow[]): string | null {
   return wantsIt(d) ? rows.filter((r) => r.kind === "reason" && r.symbol === d.symbol && r.at <= d.at).sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id).at(-1)?.text ?? null : null;
 }
 
+/** Whether we still have a question about it. What happened stays hidden until they have answered. */
+export const asks = (x: LookBack) => x.ready && (toReplay(x) || (!!x.reason && !x.held));
+export const toReplay = (x: LookBack) => !!x.known && !x.again;
+
 /** How many decisions wait for an answer on this day. Needs no prices. */
 export const waiting = (rows: LogRow[], today: string) => {
-  const done = new Set(rows.map((r) => r.about));
+  const done = new Set(rows.filter((r) => r.kind === "review").map((r) => r.about));
   return decisions(rows).filter((d) => dueOn(d) <= today && !done.has(d.id) && reasonOf(d, rows)).length;
 };
 
@@ -69,10 +76,10 @@ export function lookBack(rows: LogRow[], pasts: Map<string, Past | null>, spyPas
   const spy = new Prices(spyPast);
   return decisions(rows).map((d) => {
     const from = nyDay(d.at), due = dueOn(d), ready = due <= spy.last, to = ready ? due : spy.last;
-    const review = rows.filter((r) => r.about === d.id).sort((a, b) => a.id - b.id).at(-1);
+    const last = (kind: string) => rows.filter((r) => r.kind === kind && r.about === d.id).sort((a, b) => a.id - b.id).at(-1)?.text ?? null;
     return {
       id: d.id, s: d.symbol, at: d.at, what: d.text, price: d.price == null ? null : Number(d.price), sure: d.sure, reason: reasonOf(d, rows),
-      due, ready, moved: to > from ? move(d, from, to, pasts.get(d.symbol), spy) : null, held: review?.text ?? null,
+      due, ready, moved: to > from ? move(d, from, to, pasts.get(d.symbol), spy) : null, held: last("review"), known: readKnown(d.facts), again: last("again"),
       wants: wantsIt(d), owned: d.owned,
       said: rows.filter((r) => r.kind === "answer" && r.symbol === d.symbol && r.at <= d.at && nyDay(r.at) === from).sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id).at(-1)?.text ?? null,
     };

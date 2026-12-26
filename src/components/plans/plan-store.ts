@@ -1,4 +1,5 @@
 import { clean, type Answer, ANSWERS, type Entry, type Plan, type Sure, type Watch, type WatchKind } from "@/lib/plans";
+import type { Known } from "@/lib/known";
 import { createClient } from "@/lib/supabase/client";
 
 // The member's own plans in the browser: read once, changed at once on the screen and saved by itself a
@@ -19,10 +20,11 @@ export type Snapshot = {
 /** What is kept beside each line of the record. */
 export type Moment = { price: number | null; owned: boolean | null; hold_for: string | null };
 /** What else goes with a decision, or the decision a review is about. */
-export type Extra = { sure?: Sure; why?: string; about?: number };
+export type Extra = { sure?: Sure; why?: string; /** what our research showed */ facts?: Known; about?: number };
 export type PlanStore = ReturnType<typeof createPlanStore>;
 
 const MISSING = ["42P01", "PGRST205"];
+const NO_COLUMN = ["PGRST204", "42703"];
 const WAIT = 700;
 const blank = (symbol: string): Item => {
   const now = new Date().toISOString();
@@ -142,7 +144,8 @@ export function createPlanStore() {
       const price = m.price && m.price > 0 ? m.price : null;
       const row = { symbol: sym, kind, text, price, owned: m.owned, hold_for: m.hold_for };
       let { error } = await from("plan_log").insert({ ...row, ...extra });
-      if (error && ["PGRST204", "42703"].includes(error.code) && kind === "decision") { set({ reviews: false }); extra = {}; ({ error } = await from("plan_log").insert(row)); } // the migration has not been run
+      if (error && NO_COLUMN.includes(error.code) && extra.facts) { extra = { ...extra, facts: undefined }; ({ error } = await from("plan_log").insert({ ...row, ...extra })); } // the replay migration has not been run
+      if (error && NO_COLUMN.includes(error.code) && kind === "decision") { set({ reviews: false }); extra = {}; ({ error } = await from("plan_log").insert(row)); } // the migration has not been run
       if (error) { set({ save: "failed", problem: "We could not add that to your record. Try again." }); return false; }
       change(sym, (i) => ({ ...i, log: [...(i.log ?? []), { at: new Date().toISOString(), kind, text, price, sure: extra.sure, why: extra.why }] }));
       return true;
