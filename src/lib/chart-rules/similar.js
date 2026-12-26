@@ -1,18 +1,18 @@
 // "Similar past situations": the companies that looked most like this one does today, on June 30 of each past year,
 // with only what was public that day (data/past-cases.json, made by data-service/rating/history.py). It shows what
-// followed; it does not say what comes next. A third of the cases have no price today, mostly because the company was
-// bought or failed later. So matches are found by reports alone, which we have for all of them, and a match without
-// a price is counted, never replaced. Measured in SIMILAR_TEST: measure again after changing `found`. No I/O.
+// followed; it does not say what comes next. Many of the companies were bought or failed since. So matches are found by
+// reports alone, which we have for all of them, and one without a price is counted, never replaced.
+// Measured in SIMILAR_TEST: measure again after changing `found`. No I/O.
 
 /** Where each figure stands in a stored case; the names are in `columns` of the file. */
 const AT = { company: 0, year: 1, business: 2, growth: 6, sales: 7, profit: 8, tag: 9, past: 10, quarter: 11, swing: 12, report: 13, next: 14, against: 15 };
 /**
  * What testing showed (Dec 2026: every case of 2017 to 2025 with a price, with matches from the years before it). How
  * the matches did said nothing about how the stock itself did against the S&P 500 a year later: a rank correlation of
- * 0.01, 0.8 standard errors from zero. The size of their moves hinted at the size of its own, but less than its own
- * usual swings do (0.21 and 0.34).
+ * 0.04, 1.8 standard errors from zero. The size of their moves hinted at the size of its own, but less than its own
+ * usual swings do (0.22 and 0.34).
  */
-export const SIMILAR_TEST = { cases: 11539, from: 2017, to: 2025 };
+export const SIMILAR_TEST = { cases: 13900, from: 2017, to: 2025 };
 
 const YEAR = 252, QUARTER = 63; // trading days
 const PARTS = 4; // growth, profitability, strength and quality, each from 0 to 100
@@ -113,17 +113,19 @@ const BARS = [-80, -60, -40, -20, 0, 20, 40, 60, 80, 100]; // limits between the
  * @param {Case[]} matches
  * @param {number[]} moves the limits between the bands
  * @param {(c: Case) => string | null} fate how a company ended after that day, if it did
+ * @param {Record<string, { next: number }>} market the S&P 500 from each June 30, in percent
  */
-export function followed(matches, moves, fate) {
+export function followed(matches, moves, fate, market) {
   const with_ = matches.filter(c => c[AT.next] != null), own = with_.map(c => c[AT.next]), against = with_.map(c => c[AT.against]), missing = matches.length - own.length;
-  const without = { bought: 0, bankrupt: 0, left: 0, silent: 0, unknown: 0 };
-  for (const c of matches) if (c[AT.next] == null) without[fate(c) ?? 'unknown']++;
+  const since = { trading: 0, bought: 0, bankrupt: 0, left: 0, silent: 0 };
+  for (const c of matches) since[fate(c) ?? 'trading']++;
   if (!own.length) return null;
   const zero = moves.indexOf(0) + 1, gaps = v => Array(missing).fill(v);
   return {
-    found: matches.length, companies: new Set(matches.map(c => c[AT.company])).size, priced: own.length, without,
+    found: matches.length, companies: new Set(matches.map(c => c[AT.company])).size, priced: own.length, /** what became of all of them since */ since,
     middle: through(own, moves, 0.5), low: through(own, moves, 0.25), high: through(own, moves, 0.75),
     rose: own.filter(b => b >= zero).length, against: through(against, moves, 0.5), beat: against.filter(b => b >= zero).length,
+    /** the middle year of the S&P 500 for the same cases */ index: with_.map(c => market[c[AT.year]].next).sort((a, b) => a - b)[own.length >> 1],
     /** the middle if every match without a price had done worse, or better, than all others */
     worst: through([...own, ...gaps(0)], moves, 0.5), best: through([...own, ...gaps(moves.length)], moves, 0.5),
     bars: [...BARS, null].map((to, i) => own.filter(b => (i ? b > moves.indexOf(BARS[i - 1]) : true) && (to === null || b <= moves.indexOf(to))).length),

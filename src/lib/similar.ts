@@ -15,13 +15,15 @@ type PastFile = {
   limits: Record<"year" | "quarter" | "swing", number[]>;
   /** limits between the bands of the next year's move, in percent */ moves: number[];
   /** the S&P 500 from each June 30, in percent */ market: Record<string, { next: number }>;
+  /** from the SEC, for companies that Yahoo no longer knows: by year and company, the ticker then, the past year and three months against the S&P 500, the usual day, and the moves over the next year and three months */
+  gone: Record<string, Record<string, [ticker: string, past: number | null, quarter: number | null, swing: number | null, next: number | null, short: number | null]>>;
   companies: Record<string, [names: [string, string | null][], ticker: string | null, endings: Ending[]]>;
   cases: (number | string | null)[][];
 };
 /** The figures that are compared. `past` and `quarter` are measured against the S&P 500. */
 export type Look = { business: number | null; /** in millions of dollars a year */ size: number | null; /** tenth, 9 is cheapest */ tag: number | null; past: number | null; quarter: number | null; swing: number | null };
 export type Match = {
-  year: number; name: string; /** when it has another one now */ nameNow: string | null; symbol: string; report: string; look: Look; alike: string[];
+  year: number; name: string; /** when it has another one now */ nameNow: string | null; /** its ticker, today or when it was last traded */ symbol: string; /** it can be opened on Charts */ live: boolean; /** how the company ended since, and when */ ended: Ending | null; report: string; look: Look; alike: string[];
   /** from 0 to 100 */ like: number;
   /** the band its price moved in over the next year, in percent; null at an open end */ band: [number | null, number | null] | null; market: number;
   /** null when its price could not be read just now */ after: { quarter: number; year: number; marketQuarter: number; marketYear: number } | null;
@@ -62,16 +64,16 @@ export const tidy = (name: string) => {
 const plain = (name: string) => name.toLowerCase().replace(/['’.,]/g, "").replace(/\b(inc|corp|corporation|company|co|ltd|plc|group|the|de)\b|[^a-z0-9]/g, "");
 
 async function matchOf(f: PastFile, picked: PastFile["cases"][number], like: number, now: Look, market: Prices): Promise<Match> {
-  const c = readCase(picked), year = Number(c.year), day = `${year}-06-30`, end = `${year + 1}-06-30`, [names, symbol] = f.companies[String(c.company)];
-  const p = await pricesOf(symbol!, `${year - 1}-06-01`, `${year + 1}-07-03`).catch(() => ({ days: [], closes: [] }));
+  const c = readCase(picked), year = Number(c.year), day = `${year}-06-30`, end = `${year + 1}-06-30`, [names, symbol, endings] = f.companies[String(c.company)], sec = f.gone[year]?.[String(c.company)];
+  const p = sec || !symbol ? { days: [], closes: [] } : await pricesOf(symbol, `${year - 1}-06-01`, `${year + 1}-07-03`).catch(() => ({ days: [], closes: [] }));
   const move = (q: Prices, to: string) => { const a = rowOf(q, day), b = rowOf(q, to); return a < 0 || b < 0 ? NaN : q.closes[b] / q.closes[a] - 1; };
   const own = priceFacts(p.closes, rowOf(p, day)), spy = priceFacts(market.closes, rowOf(market, day)), shape = shapeOf(picked);
-  const after = { quarter: move(p, `${year}-09-30`), year: move(p, end), marketQuarter: move(market, `${year}-09-30`), marketYear: move(market, end) };
+  const after = { quarter: sec ? sec[5] ?? NaN : move(p, `${year}-09-30`), year: sec ? sec[4] ?? NaN : move(p, end), marketQuarter: move(market, `${year}-09-30`), marketYear: move(market, end) };
   const then = tidy(names.find(([, until]) => !until || until > day)![0]), today = tidy(names.at(-1)![0]), accession = String(c.report);
-  const look: Look = { business: average(shape.business), size: shape.sales, tag: shape.tag, past: own && spy ? own.past - spy.past : null, quarter: own && spy ? own.quarter - spy.quarter : null, swing: own ? own.swing : null };
+  const look: Look = { business: average(shape.business), size: shape.sales, tag: shape.tag, past: sec ? sec[1] : own && spy ? own.past - spy.past : null, quarter: sec ? sec[2] : own && spy ? own.quarter - spy.quarter : null, swing: sec ? sec[3] : own ? own.swing : null };
   const alike = (Object.keys(ALIKE) as (keyof typeof ALIKE)[]).filter((k) => now[k] !== null && look[k] !== null && ALIKE[k](now[k], look[k])), b = c.next as number | null;
   return {
-    year, name: then, nameNow: plain(then) === plain(today) ? null : today, symbol: symbol!,
+    year, name: then, nameNow: plain(then) === plain(today) ? null : today, symbol: symbol ?? sec?.[0] ?? "", live: !!symbol, ended: endings.find(([, d]) => d > day) ?? null,
     report: `https://www.sec.gov/Archives/edgar/data/${c.company}/${accession.replaceAll("-", "")}/${accession}-index.htm`,
     look, alike, like, band: b === null ? null : [f.moves[b - 1] ?? null, f.moves[b] ?? null], market: f.market[year].next,
     after: Object.values(after).some(Number.isNaN) ? null : after,
@@ -96,8 +98,8 @@ export async function getSimilar(symbol: string): Promise<Similar | null> {
   };
   look.business = average(shape.business);
   const matches = found(shape, f.cases, Number(rating.cik)), endings = (c: PastFile["cases"][number]) => f.companies[String(c[0])][2];
-  const all = followed(matches, f.moves, (c) => endings(c).find(([, day]) => day > `${c[1]}-06-30`)?.[0] ?? null);
-  const every = followed(f.cases, f.moves, () => null);
+  const all = followed(matches, f.moves, (c) => endings(c).find(([, day]) => day > `${c[1]}-06-30`)?.[0] ?? null, f.market);
+  const every = followed(f.cases, f.moves, () => null, f.market);
   if (!all || !every) return null;
   // An example whose price can no longer be read stays, with the band we stored. Taking the next company instead would favor survivors.
   const history = await pricesOf("SPY", "2011-06-01", new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));

@@ -3,6 +3,7 @@ from datetime import date
 
 from rating.app import pack, plain_figures
 from rating.groups import grouped, groups, insurer_scores
+from rating import gone
 from rating.history import MOVES, band, endings, limits, market_value, moved, names, price_facts
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.odds import group, share, yearly
@@ -282,6 +283,29 @@ class PastCases(unittest.TestCase):
         self.assertIsNone(moved(prices, 103, 480))  # stopped trading before the end
         self.assertIsNone(moved(prices, 99, 466))
         self.assertEqual([band(m) for m in (-0.95, 0, 0.049, 5)], [0, MOVES.index(0) + 1, MOVES.index(0) + 1, len(MOVES)])
+
+    def test_names_from_the_sec_files(self):
+        same = lambda a, b: gone.same(gone.words(a), gone.words(b), len(b) >= gone.WIDTH)
+        self.assertTrue(same("Rouse Properties, Inc.", "ROUSE PPTYS INC COM (DE)"))
+        self.assertTrue(same("WHOLE FOODS MARKET INC", "WHOLE FOODS MKT INC"))
+        self.assertTrue(same("FAIRCHILD SEMICONDUCTOR INTERNATIONAL INC", "FAIRCHILD SEMICONDUCTOR INTL I"))
+        self.assertFalse(same("POWERWAVE TECHNOLOGIES INC", "POWER TECHNOLOGY INC"))
+        self.assertFalse(same("NEWPORT CORP", "NEWPARK RESOURCES INC"))
+
+    def test_split_in_prices_of_a_gone_company(self):
+        found = {"123456101": ([10, 11, 12, 13], [40.0, 42.0, 21.0, 22.0], {"ACME ROCKETS INC": [10, 13]}, {"ACME": 4})}
+        counts = [("0001-01-05", "0001-01-04", -90, 100.0), ("0001-01-20", "0001-01-18", -90, 200.0)]
+        one = gone.prices(found, gone.index(found), [["Acme Rockets, Inc.", None]], counts, list(range(1, 30)))
+        self.assertEqual((one["days"], one["close"], one["splits"]), ([9, 10, 11, 12], [20.0, 21.0, 21.0, 22.0], [(11, 2)]))
+        one = gone.prices(found, gone.index(found), [["Acme Rockets, Inc.", None]], counts[:1] + [("0001-01-20", "0001-01-18", -90, 100.0)], list(range(1, 30)))
+        self.assertEqual(one["splits"], [])  # the price halved, the share count did not change
+
+    def test_result_of_a_company_that_went(self):
+        one = {"days": [100, 200, 210], "close": [10.0, 14.0, 15.0], "part": [0, 0, 0]}
+        self.assertEqual(gone.result(one, 100, 465, ("bought", 212)), (0.5, 100, 210))
+        self.assertIsNone(gone.result(one, 100, 465))  # it did not end, so a price is missing
+        one = {"days": [100, 200, 460], "close": [10.0, 1.0, 30.0], "part": [0, 0, 1]}
+        self.assertEqual(gone.result(one, 100, 465, ("bankrupt", 205))[0], -0.9)  # not the new shares
 
     def test_limits_make_tenths(self):
         cuts = limits(range(200))

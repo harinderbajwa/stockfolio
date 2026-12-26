@@ -17,8 +17,11 @@ const about = (v: number) => percent(Math.round(v) / 100);
 /** The stored band of a move, for an example whose price we cannot read. */
 const within = ([low, high]: [number | null, number | null]) => (low === null ? `fell more than ${-high!}%` : high === null ? `rose more than ${low}%` : low >= 0 ? `rose ${low}% to ${high}%` : `fell ${-high}% to ${-low}%`);
 const CLOSE = 50; // when the middle score is lower, there is no close match
-/** What became of the matches that have no price a year later. */
-const GONE = [["bought", "bought since"], ["bankrupt", "bankrupt since"], ["left", "left the market"], ["silent", "stopped reporting"], ["unknown", "too new or not found"]] as const;
+/** What became of the matches since. */
+const SINCE = [["trading", "still trading"], ["bought", "bought since"], ["bankrupt", "bankrupt since"], ["left", "left the market"], ["silent", "stopped reporting"]] as const;
+const ENDED = { bought: "It was bought", bankrupt: "It went bankrupt", left: "It left the stock market", silent: "It stopped reporting" };
+const month = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+const EDGES = [-80, -60, -40, -20, 0, 20, 40, 60, 80, 100]; // between the bars, as in chart-rules/similar.js
 
 /** Each figure the way it is shown, for then and now. */
 const SAY: Record<keyof Look, { name: string; /** left out on a phone */ more: string; text: (l: Look) => string }> = {
@@ -56,39 +59,40 @@ export function SimilarPast({ x }: { x: Facts }) {
   );
 }
 
-/** What happened to most of them, in one line. */
-function point({ rose, beat, priced }: Similar["all"]) {
-  const up = rose * 2 > priced, ahead = beat * 2 > priced;
-  return up ? (ahead ? "Most rose, and most beat the S&P 500" : "Most rose, but most trailed the S&P 500") : ahead ? "Most fell, but most beat the S&P 500" : "Most fell, and most trailed the S&P 500";
+/** A share as balls out of ten. */
+function Ten({ n, of, what }: { n: number; of: number; what: string }) {
+  const ten = Math.round((n / of) * 10);
+  return <p className="pl-ten"><span aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < ten ? "on" : undefined} />)}</span><b>{ten} in 10</b> {what}</p>;
 }
 
 function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
   const { matches, all } = s, behind = (v: number) => { const n = Math.abs(Math.round(v)); return n ? `${n} point${n === 1 ? "" : "s"} ${v < 0 ? "behind" : "ahead"}` : "about the same"; }, [year, setYear] = useState(() => matches.reduce((a, b) => (b.like > a.like ? b : a)).year), m = matches.find((q) => q.year === year)!;
-  const lost = all.found - all.priced, gone = GONE.filter(([k]) => all.without[k]), loose = matches.map((q) => q.like).sort((a, b) => a - b)[matches.length >> 1] < CLOSE, most = Math.max(...all.bars);
+  const lost = all.found - all.priced, since = SINCE.filter(([k]) => all.since[k]), loose = matches.map((q) => q.like).sort((a, b) => a - b)[matches.length >> 1] < CLOSE, most = Math.max(...all.bars);
   return (
     <>
       <div className="pl-saw">
         <h2>Similar past situations</h2>
-        <p className="pl-point">{point(all)}</p>
-        <p>{all.found} closest cases, one year later.</p>
+        <p className="pl-point">Stocks like {name}, one year later</p>
+        <Ten n={all.rose} of={all.priced} what="went up" />
+        <Ten n={all.beat} of={all.priced} what="beat the S&amp;P 500" />
+        <p>$100 in a typical one became <b>${100 + Math.round(all.middle)}</b>. In the S&amp;P 500: <b>${100 + all.index}</b>.</p>
       </div>
       <div className="pl-all">
-        <div className="pl-found" aria-hidden="true"><i style={{ flexGrow: all.priced }} />{gone.map(([k]) => <i key={k} className={k} style={{ flexGrow: all.without[k] }} />)}</div>
-        <p className="pl-key"><span><i aria-hidden="true" /><b>{all.priced}</b> with a result</span>{gone.map(([k, t]) => <span key={k}><i className={k} aria-hidden="true" /><b>{all.without[k]}</b> {t}</span>)}</p>
-        <dl>
-          <div><dt>Middle result</dt><dd>about {about(all.middle)}</dd></div>
-          <div><dt>Half were between</dt><dd>{about(all.low)} and {about(all.high)}</dd></div>
-          <div><dt>Beat the S&amp;P 500</dt><dd>{all.beat} of {all.priced}</dd></div>
-          <div><dt>Middle vs S&amp;P 500</dt><dd>{behind(all.against)}</dd></div>
-        </dl>
-        <div className="pl-spread" role="img" aria-label={`Of ${all.priced} with a price, ${all.rose} rose and ${all.priced - all.rose} fell over the next year.`}>
+        <h3>How far {all.priced} stocks moved in a year</h3>
+        <p>Each bar counts stocks. Half ended between {about(all.low)} and {about(all.high)}.</p>
+        <div className="pl-spread" role="img" aria-label={`Of ${all.priced} stocks, ${all.rose} rose and ${all.priced - all.rose} fell over the next year.`}>
           {all.bars.map((n, i) => <span key={i}><b>{n || ""}</b><i className={i < 5 ? "down" : "up"} style={{ height: `${(n / most) * 64}px` }} /></span>)}
         </div>
-        <p className="pl-ends" aria-hidden="true"><span>Lost over 80%</span><span>No change</span><span>Gained over 100%</span></p>
+        <div className="pl-ends" aria-hidden="true">{EDGES.map((v, i) => <span key={v} className={i % 2 ? "odd" : undefined} style={{ left: `${((i + 1) / 11) * 100}%` }}>{v ? percent(v / 100) : "0%"}</span>)}</div>
+        <p className="pl-sides" aria-hidden="true"><span className="down">Lost money</span><span className="up">Made money</span></p>
+        <h3>What became of the companies</h3>
+        <div className="pl-found" aria-hidden="true">{since.map(([k]) => <i key={k} className={k} style={{ flexGrow: all.since[k] }} />)}</div>
+        <p className="pl-key">{since.map(([k, t]) => <span key={k}><i className={k} aria-hidden="true" /><b>{all.since[k]}</b> {t}</span>)}</p>
+        <p className="pl-like"><b>“Like {name}”</b> means close in business score and yearly sales: 20 companies from each year since {s.from}{lost > 0 && `. ${lost} of the ${all.found} have no price and are not in the graph`}.</p>
       </div>
       <div className="pl-each">
         <h3>{loose ? "No close match" : "Closest matches"}</h3>
-        <p>{loose ? `${name} is unusual. ` : ""}100 is identical, 0 is average.</p>
+        <p>{loose ? `${name} is unusual. ` : ""}Score: 100 is identical, 0 is no more alike than any company.</p>
       </div>
       <div className="pl-years" role="group" aria-label="One example for each year">
         {matches.map((q) => (
@@ -101,10 +105,11 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
         <div role="status">
           <h3>{shortName(m.name, m.symbol)}, June 30, {m.year}</h3>
           {m.after ? <><p>Over the next year it {moved(m.after.year)}. The S&amp;P 500 {moved(m.after.marketYear)}.</p>
+            {m.ended && <p>{ENDED[m.ended[0]]} in {month(m.ended[1])}.{m.ended[1] <= `${m.year + 1}-06-30` && " Its last price counts."}</p>}
             <p>After three months: {percent(m.after.quarter)}, S&amp;P 500 {percent(m.after.marketQuarter)}.</p></>
             : <><p>{m.band && `Over the next year it ${within(m.band)}. `}The S&amp;P 500 {moved(m.market / 100)}.</p><p>We can’t read its daily prices right now.</p></>}
           {m.nameNow && <p>Now called {shortName(m.nameNow, m.symbol)}.</p>}
-          <p className="pl-links"><a href={m.report} target="_blank" rel="noopener noreferrer">Its SEC report from then</a><a href={`#${encodeURIComponent(m.symbol)}`} onClick={() => scrollTo(0, 0)}>Its chart now</a></p>
+          <p className="pl-links"><a href={m.report} target="_blank" rel="noopener noreferrer">Its SEC report from then</a>{m.live && <a href={`#${encodeURIComponent(m.symbol)}`} onClick={() => scrollTo(0, 0)}>Its chart now</a>}</p>
         </div>
         <table>
           <thead><tr><th scope="col">Why it matched: {m.alike.length} of {s.compared.length} close</th><th scope="col">{m.symbol} then</th><th scope="col">{sym} now</th></tr></thead>
@@ -118,11 +123,11 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
           <div>
             <p><b>It doesn’t predict.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} cases from {SIMILAR_TEST.from} to {SIMILAR_TEST.to}, using only earlier years. How the matches did said nothing about how the stock itself did against the S&amp;P 500.</p>
             <p><b>Most stocks trail the S&amp;P 500.</b> For all {s.base.cases.toLocaleString("en-US")} past cases with a price, the middle was {behind(s.base.against)}, so compare with that.</p>
-            {lost > 0 && <p><b>{lost} of {all.found} have no price.</b> Most of these companies were bought or failed, often years later. If all of them had done worse than the rest, the middle would be about {about(all.worst)}; if all had done better, about {about(all.best)}.</p>}
-            <p><b>Gone within a year: {s.soon} of {all.found}.</b> Bought, bankrupt or off the stock market, from their SEC filings.</p>
-            <p><b>How we match.</b> We take June 30 of each year from {s.from} to {s.to} and only what was public that day, for companies with $300 million or more of shares in public hands, without banks and property. The 20 closest by business score and yearly sales count, also when the company is gone. No match is replaced by another.</p>
-            <p><b>The examples.</b> From each year’s 20, the one with the highest score, each company once. The score also needs its price from then, so a vanished company can’t be an example.</p>
-            <p><b>Not independent.</b> The {all.found} cases come from {all.companies} companies, and many share the same years. Results leave out dividends and are rounded.</p>
+            <p><b>Companies that are gone count too.</b> {s.soon} of {all.found} were bought, went bankrupt or left the market within the year. Then the last price counts. Their prices come from SEC files, which matched known prices within 2 points in 98% of 12,570 tests.</p>
+            {lost > 0 && <p><b>{lost} have no price.</b> If all of them had done worse than the rest, the typical result would be about {about(all.worst)}; if all had done better, about {about(all.best)}.</p>}
+            <p><b>How we match.</b> We take June 30 of each year from {s.from} to {s.to} and only what was public that day, for companies with $300 million or more of shares in public hands, without banks and property. No match is replaced by another.</p>
+            <p><b>The examples.</b> From each year’s 20, the one with the highest score over all {s.compared.length} figures, each company once.</p>
+            <p><b>Not independent.</b> The {all.found} cases come from {all.companies} companies, and many share the same years. “Typical” is the middle one. Results leave out dividends and are rounded.</p>
           </div>
         </details>
       </div>

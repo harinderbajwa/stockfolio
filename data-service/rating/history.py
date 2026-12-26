@@ -4,7 +4,8 @@
 
 Each case holds only what had been filed or traded by that day. What came later is kept apart: how a company ended
 (bankruptcy, bought, left the stock market), from its own SEC filings, so companies without a price today stay in the list.
-Prices stay on this machine. The file only says in which tenth of all cases a price-based figure fell, and in which band
+Their prices come from the SEC, see gone.py.
+Yahoo's prices stay on this machine. The file only says in which tenth of all cases a price-based figure fell, and in which band
 of MOVES the price moved over the next year; the website reads the prices of the few cases it shows when it shows them.
 """
 import argparse
@@ -25,6 +26,7 @@ from statistics import pstdev
 
 from filings.market import is_split
 
+from . import gone
 from .odds import yearly
 from .scoring import Company, factor_scores, rank
 
@@ -230,6 +232,17 @@ def limits(values):
     return [order[len(order) * n // 10] for n in range(1, 10)]
 
 
+def _later(lost, day, end, ends):
+    """(the move over the next year, the same against the market, the move over three months) from the SEC's prices."""
+    market, first = _shared["market"], lambda until: next(((what, _day(when)) for what, when in ends if day < _day(when) <= until), None)
+    found = gone.result(lost, day, end, first(end))
+    if not found:
+        return None
+    rise = moved(market, found[1], end if first(end) else found[2])
+    short = gone.result(lost, day, day + 92, first(day + 92))
+    return found[0], found[0] - rise, round(short[0], 3) if short else None
+
+
 def _year(year):
     """All cases of one June 30."""
     past, filed, tickers, folder = (_shared[k] for k in ("past", "filed", "tickers", "prices"))
@@ -246,6 +259,9 @@ def _year(year):
         ratios, path = dict(rating["ratios"]), folder / f"{tickers.get(cik)}.json"
         prices = json.loads(path.read_text()) if path.exists() else None
         traded = price_facts(prices, day) if prices else None
+        lost = None if traded else _shared["gone"].get(cik)
+        if lost:
+            traded, prices = gone.facts(lost, day, _shared["market"]["days"]), lost
         sales = [s for s in known["sales"] if s[0] <= text and day - s[1] < 500]
         value = market_value(known["counts"], prices, day) if traded else None
         if value:
@@ -257,13 +273,19 @@ def _year(year):
             if sales:
                 ratios["sales / enterprise value"] = (sales[-1][2] / (value + (ratios.get("debt / assets", (None,))[0] or 0) * rating["assets"]), "valid")
         companies.append(Company(cik, str(cik), "standard", rating["sic"], rating["assets"], ratios, rating["first_day"], rating["period_end"]))
-        more[cik] = rating, known, traded, sales, moved(prices, day, end) if traded else None
+        later = None
+        if lost:
+            later = _later(lost, day, end, known["endings"])
+        elif traded:
+            move = moved(prices, day, end)
+            later = None if move is None else (move, move - rise, None)
+        more[cik] = rating, known, traded, sales, later, lost
     scores = factor_scores(companies, rank(companies))
     read = lambda cik, name: (lambda s: s[0] if isinstance(s, tuple) else s)(scores[cik].get(name))
     against = lambda traded: {"year": traded["year"] - market["year"], "quarter": traded["quarter"] - market["quarter"], "swing": traded["swing"]}
-    cases = []
+    cases, seen = [], {}
     for company in companies:
-        rating, known, traded, sales, later = more[company.id]
+        rating, known, traded, sales, later, lost = more[company.id]
         business = [read(company.id, name) for name in BUSINESS]
         if sum(b is not None for b in business) < 3:
             continue
@@ -273,8 +295,12 @@ def _year(year):
         cases.append([company.id, year, *map(whole, business), None if growth is None else round(100 * growth),
                       round(sales[-1][2] / 1e6) if sales else None, whole(rating["net_income"] / 1e6 if rating["net_income"] is not None else None),
                       None if tag is None else min(9, int(tag / 10)), against(traded) if traded else None, known["reports"][text],
-                      *((None, None) if later is None else (band(later), band(later - rise)))])
-    return cases, {"year": round(100 * market["year"]), "next": round(100 * rise), "swing": round(100 * market["swing"] * math.sqrt(YEAR))}
+                      *((None, None) if later is None else (band(later[0]), band(later[1])))])
+        if lost and (traded or later):
+            apart = against(traded) if traded else {"year": None, "quarter": None, "swing": None}
+            seen[company.id] = [lost["tickers"][lost["part"][bisect_right(lost["days"], day) - 1]], *(None if apart[k] is None else round(apart[k], 4) for k in ("year", "quarter", "swing")),
+                                *((None, None) if later is None else (round(later[0], 3), later[2]))]
+    return cases, seen, {"year": round(100 * market["year"]), "next": round(100 * rise), "swing": round(100 * market["swing"] * math.sqrt(YEAR))}
 
 
 COLUMNS = ["company", "year", "growth", "profitability", "strength", "quality", "sales growth, %", "sales, $ million", "profit, $ million",
@@ -284,6 +310,7 @@ PRICED = 10  # the column where the price-based figures start
 
 
 def build(store, workers=4):
+    """Needs SEC_CONTACT the first time, for the prices of companies that are gone."""
     past = pickle.loads((store / "past" / "past.pkl").read_bytes())
     wanted = {cik: sorted(d for d, r in p["ratings"].items() if r["kind"] == "standard" and FIRST <= int(d[:4]) <= LAST) for cik, p in past.items()}
     wanted = {cik: days for cik, days in wanted.items() if days}
@@ -294,16 +321,21 @@ def build(store, workers=4):
     until = dt.date(*max(i.date_time for i in zipfile.ZipFile(facts).infolist())[:3]).toordinal()  # the day of the SEC's file
     with Pool(workers, _open, (facts,)) as pool:
         filed = dict(r for r in pool.imap_unordered(_read, [(c, d, past[c]["events"], until, known[c]) for c, d in wanted.items()], chunksize=16) if r[1])
-    _shared.update(past=past, filed=filed, tickers=tickers, prices=store / "past" / "prices")
-    _shared["market"] = json.loads((store / "past" / "prices" / f"{MARKET}.json").read_text())
+    gone.download(store / "past" / "fails", f"{FIRST - 1}06", f"{LAST + 1}07")
+    market = json.loads((store / "past" / "prices" / f"{MARKET}.json").read_text())
+    stocks = gone.stocks(store / "past" / "fails")
+    by = gone.index(stocks)
+    lost = {cik: gone.prices(stocks, by, names(known[cik], days), filed[cik]["counts"], market["days"]) for cik, days in wanted.items() if cik in filed}
+    _shared.update(gone={cik: p for cik, p in lost.items() if p}, market=market, past=past, filed=filed, tickers=tickers, prices=store / "past" / "prices")
     with Pool(workers) as pool:  # the workers get _shared with them
         years = dict(zip(range(FIRST, LAST + 1), pool.map(_year, range(FIRST, LAST + 1), chunksize=1)))
-    cases = [case for found, _ in years.values() for case in found]
+    cases = [case for found, _, _ in years.values() for case in found]
     cuts = {name: limits([case[PRICED][name] for case in cases if case[PRICED]]) for name in ("year", "quarter", "swing")}
     cases = [[*case[:PRICED], *(bisect_right(cuts[n], case[PRICED][n]) if case[PRICED] else None for n in cuts), *case[PRICED + 1:]] for case in cases]
     used = sorted({case[0] for case in cases})
     companies = {cik: [names(known[cik], wanted[cik]), tickers.get(cik) if (store / "past" / "prices" / f"{tickers.get(cik)}.json").exists() else None, [e for e in filed[cik]["endings"] if e[1] > wanted[cik][0]]] for cik in used}
-    return {"columns": COLUMNS, "market": {year: m for year, (_, m) in years.items()}, "limits": {n: [round(v, 4) for v in c] for n, c in cuts.items()}, "moves": MOVES, "companies": companies, "cases": cases}
+    return {"columns": COLUMNS, "market": {year: m for year, (_, _, m) in years.items()}, "limits": {n: [round(v, 4) for v in c] for n, c in cuts.items()}, "moves": MOVES, "companies": companies, "cases": cases,
+            "gone": {year: seen for year, (_, seen, _) in years.items()}}
 
 
 def after(found, case, days=365):
