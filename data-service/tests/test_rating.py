@@ -1,7 +1,9 @@
 import unittest
+from datetime import date
 
 from rating.app import pack, plain_figures
 from rating.groups import grouped, groups, insurer_scores
+from rating.history import endings, market_value, names, price_facts, tenths
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.odds import group, share, yearly
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
@@ -217,6 +219,65 @@ class Update(unittest.TestCase):
         self.assertFalse(worth_reading(facts(2e9, 1e8), "2026-03-31", 10, day))
         self.assertFalse(worth_reading(facts(2e9, 1e8), None, 10, day))
         self.assertFalse(worth_reading({}, last, 10, day))
+
+
+class PastCases(unittest.TestCase):
+    """rating.history: only what was public on the day, and how each company ended."""
+
+    until = date(2026, 12, 25).toordinal()
+
+    def ends(self, *events, reported="2017-05-01", listed=False, last_case="2017-06-30"):
+        day = lambda text: date.fromisoformat(text).toordinal()
+        return endings(events, day(reported), self.until, listed, day(last_case))
+
+    def test_bought(self):
+        done = [("2017-04-03", "25-NSE", ""), ("2017-04-06", "8-K", "2.01,3.01,5.01")]
+        self.assertEqual(self.ends(*done, reported="2017-02-20"), [("bought", "2017-04-03")])
+        # still reports because of its bonds
+        self.assertEqual(self.ends(*done, reported="2024-02-20", last_case="2016-06-30"), [("bought", "2017-04-03")])
+        # approved by a vote, the notice itself names no change of control
+        self.assertEqual(self.ends(("2017-01-10", "DEFM14A", ""), ("2017-04-03", "25-NSE", ""), reported="2017-02-20"), [("bought", "2017-04-03")])
+
+    def test_a_listed_company_has_not_ended(self):
+        self.assertEqual(self.ends(("2026-08-03", "25-NSE", ""), reported="2026-07-30", listed=True, last_case="2025-06-30"), [])  # one bond of many
+        self.assertEqual(self.ends(("2026-10-05", "8-K", "2.01,3.01"), ("2026-10-05", "25-NSE", ""), reported="2026-09-01", listed=True, last_case="2025-06-30"), [])
+        merged = [("2021-12-13", "8-K", "2.01,3.01,5.01"), ("2021-12-13", "25-NSE", "")]
+        self.assertEqual(self.ends(*merged, reported="2026-11-05", listed=True, last_case="2025-06-30"), [])
+        self.assertEqual(self.ends(*merged, reported="2026-11-05", last_case="2024-06-30"), [])
+
+    def test_bankrupt_then_gone(self):
+        found = self.ends(("2017-06-20", "8-K", "1.03"), ("2017-07-01", "8-K", "1.03,9.01"), ("2017-08-20", "25-NSE", ""), reported="2017-05-09")
+        self.assertEqual(found, [("bankrupt", "2017-06-20"), ("left", "2017-08-20")])
+        self.assertEqual(self.ends(("2016-01-04", "8-K", "1.03"), ("2020-01-04", "8-K", "1.03"), reported="2026-11-01"), [("bankrupt", "2016-01-04"), ("bankrupt", "2020-01-04")])
+
+    def test_silent(self):
+        self.assertEqual(self.ends(), [("silent", "2017-05-01")])
+        self.assertEqual(self.ends(reported="2026-11-01"), [])
+
+    def test_prices_after_the_day_do_not_count(self):
+        days = list(range(1000, 1400))
+        prices = {"days": days, "close": [100 + n % 3 for n in range(400)], "full": [100 + n % 3 for n in range(400)], "splits": []}
+        before = price_facts(prices, 1300)
+        prices["full"] = prices["full"][:301] + [900] * 99
+        self.assertEqual(price_facts(prices, 1300), before)
+        self.assertIsNone(price_facts(prices, 1200))  # less than a year of prices
+        self.assertIsNone(price_facts(prices, 1450))  # not traded any more
+
+    def test_market_value_as_it_was(self):
+        day = date(2020, 6, 30).toordinal()
+        # Yahoo shows 25 today for a price of 100 then, after a 4-for-1 split in August; a later report must not be used
+        prices = {"days": [day], "close": [25], "full": [25], "splits": [(day + 60, 4)]}
+        counts = [("2020-05-01", "2020-03-31", -90, 1e6), ("2020-07-30", "2020-06-30", -90, 9e6)]
+        self.assertEqual(market_value(counts, prices, day), 100e6)
+        prices["splits"].append((day - 30, 2))  # split after the count was filed
+        self.assertEqual(market_value(counts, prices, day), 200e6)
+
+    def test_name_of_that_time(self):
+        one = {"name": "Old Winddown", "former": [["BED BATH", "2000-01-01", "2023-09-20"], ["FIRST", "1992-01-01", "1999-01-01"]]}
+        self.assertEqual(names(one, ["2012-06-30"]), [["BED BATH", "2023-09-20"], ["Old Winddown", None]])
+
+    def test_tenths(self):
+        self.assertEqual(sorted(tenths({n: n for n in range(20)}).values()), sorted(list(range(10)) * 2))
 
 
 if __name__ == "__main__":
