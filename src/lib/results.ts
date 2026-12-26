@@ -60,6 +60,13 @@ export class Prices {
   /** Dividends per share for someone who bought on `from` and still had the share on `to`. */
   dividends(from: string, to: string) { return this.before(to) - this.before(from); }
   private before(d: string) { const i = upTo(this.paidDays, d); return i < 0 ? 0 : this.paid[i]; }
+  /** Whether a price paid that day can be of this stock: a ticker can go to another company later. */
+  fits(day: string, price: number | null): boolean {
+    const c = this.close(day);
+    if (c === null) return false;
+    const ratio = price == null ? 1 : price / (c * this.grown(day, true));
+    return ratio > 0.5 && ratio < 2;
+  }
   /** How many shares one share of that day is today. */
   grown(after: string, all = false) { return this.p.splits.reduce((n, [d, r]) => (d > after && (all || plain(r)) ? n * r : n), 1); }
 }

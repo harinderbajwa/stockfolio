@@ -42,6 +42,14 @@ export async function readTrades(user: string, db: Db): Promise<Map<string, Trad
 /** The table or column is not there: the averages migration has not been run. */
 const NOT_SET_UP = ["42P01", "PGRST205", "42703", "PGRST204"];
 
+/** The uploaded trades of the accounts that are switched on. */
+export async function readSwitchedOn(user: string, db: Db): Promise<Trade[]> {
+  const { data, error } = await db.from("broker_connections").select("accounts").eq("method", "csv").maybeSingle();
+  if (error) throw error;
+  const on = new Set(((data?.accounts ?? []) as { id: string; on: boolean }[]).filter((a) => a.on).map((a) => a.id));
+  return on.size ? [...(await readTrades(user, db))].flatMap(([id, t]) => (on.has(id) ? t : [])) : [];
+}
+
 /** The averages the member copied from Robinhood, by account. */
 export async function readAverages(user: string, db: Db): Promise<Map<string, Average[]>> {
   const byAccount = new Map<string, Average[]>();
