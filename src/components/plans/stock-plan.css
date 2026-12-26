@@ -146,6 +146,13 @@
 .pl-years i { flex: 1; background: var(--ink); opacity: .55; }
 .pl-years [aria-pressed="true"] i { opacity: 1; }
 .pl-case { grid-column: 2; display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.2fr); gap: 8px 36px; padding-top: 6px; }
+.pl-then { display: flex; flex-wrap: wrap; gap: 0 32px; margin: 4px 0 6px; }
+.pl-then dt { flex-basis: 100%; }
+.pl-then dd { margin: 0; color: var(--ink); font-weight: 600; }
+.pl-then dd b { display: block; font: 600 38px/1.15 var(--sans); }
+.pl-then.band dd b { font-size: 24px; }
+.pl-then .up { color: var(--up); } .pl-then .down { color: var(--down); }
+.pl-case .pl-soon { font-size: 14px; color: var(--mute); }
 .pl-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .pl-links a { min-height: 28px; line-height: 28px; }
 .pl-case table { width: 100%; align-self: start; border-collapse: collapse; font-size: 14px; }
