@@ -92,7 +92,9 @@ export function mountChart(root, features = {}, hold = {}) {
   // How much the chart shows, from least to most.
   const PRESETS = [['Simple', ['vol']], ['Standard', ['sma2', 'sma3', 'vol']], ['Detailed', ['sma1', 'sma2', 'sma3', 'vol', 'rsi', 'macd']]];
   const showing = () => IND.filter(x => x.on).map(x => x.id).join();
-  const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 504], ['5Y', 1260], ['All', 0]];
+  const RANGES = [['1W', 5, 'in a week'], ['1M', 21, 'in a month'], ['3M', 63, 'in three months'], ['6M', 126, 'in six months'], ['1Y', 252, 'in a year'], ['2Y', 504, 'in two years'], ['5Y', 1260, 'in five years'], ['All', 0, '']];
+  const FEWEST = 8; // candles that still make a chart; shorter periods are not offered
+  const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
   const store = { get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
   const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup' }, store.get('ui', {}));
@@ -103,6 +105,9 @@ export function mountChart(root, features = {}, hold = {}) {
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
   let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
   S.role = plan;
+  /** Shows another time frame. The chart then goes back as far as the picture on top, until the member picks a period. */
+  const showRole = id => { S.role = id; if (S.rangeFor === id) return; S.rangeFor = id; S.range = RANGES.find(r => r[1] === SPANS[id].back)[0]; };
+  showRole(plan);
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
   IND.forEach(x => { x.p0 = x.p; const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
   // Anyone still on the old default set of indicators moves to the simpler one; a chosen set is kept.
@@ -174,6 +179,9 @@ export function mountChart(root, features = {}, hold = {}) {
     return bars;
   }
   const viewTf = () => roleById[S.role][S.view];
+  const periods = tf => RANGES.filter(([, days]) => !days || days * PER_DAY[tf] >= FEWEST);
+  /** The period on screen: the chosen one, or the shortest that these candles can show. */
+  const period = tf => { const list = periods(tf); return list.find(r => r[0] === S.range) ?? list[0]; };
   function parseCSV(text) {
     const lines = text.trim().split(/\r?\n/).filter(Boolean);
     const head = lines[0].split(/[,;\t]/).map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
@@ -264,7 +272,7 @@ export function mountChart(root, features = {}, hold = {}) {
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart, ${esc(TIMEFRAMES[role[k]].label.toLowerCase())} candles"><b>${VIEW_NAMES[k]}</b><small>${esc(TIMEFRAMES[role[k]].label)}</small></button>`).join('');
     paintPresets();
     $('tools').textContent = S.cmp ? `Customize · vs ${S.cmp}` : 'Customize';
-    $('ranges').innerHTML = RANGES.map(([r]) => `<button type="button" data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
+    $('ranges').innerHTML = periods(viewTf()).map(([r]) => `<button type="button" data-r="${r}" aria-pressed="${period(viewTf())[0] === r}">${r}</button>`).join('');
     $('ctype').value = S.ctype;
     $('log').setAttribute('aria-pressed', S.log);
     $('ind').innerHTML = IND.map(x => `<label><input type="checkbox" data-i="${x.id}" ${x.on ? 'checked' : ''}><span class="sw" style="background:${x.col}"></span><span class="nm">${x.plain}${x.plain === x.name ? '' : ` <small>${x.name}</small>`}</span>${x.p.map((p, j) => ` <input type="number" aria-label="${x.name} setting ${j+1}" data-i="${x.id}" data-j="${j}" value="${p}" min="${x.id === 'bb' && j === 1 ? 0.5 : 2}" max="400" step="${x.id === 'bb' && j === 1 ? 0.5 : 1}">`).join('')}</label>`).join('');
@@ -435,9 +443,8 @@ export function mountChart(root, features = {}, hold = {}) {
     else { S.shape = !S.shape; save(); render(true).then(() => $('shape').querySelector('[data-shape="show"]')?.focus({ preventScroll: true })); }
   });
   // ranges are in trading days; other time frames convert them to their own candle counts
-  const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
   function applyRange(data, tf = viewTf()) {
-    const n = Math.round((RANGES.find(r => r[0] === S.range) || [0, 252])[1] * (PER_DAY[tf] || 1));
+    const n = Math.round(period(tf)[1] * PER_DAY[tf]);
     if (!n || n >= data.length) chart.timeScale().fitContent();
     else chart.timeScale().setVisibleLogicalRange({ from: data.length - n, to: data.length + 3 });
   }
@@ -572,9 +579,8 @@ export function mountChart(root, features = {}, hold = {}) {
     const back = n => d.length > n ? g.c / d[d.length - 1 - n].c - 1 : null;
     const y0 = d.findLast(b => b.t < last.t.slice(0, 4) + '-01-01');
     const R = [['1 week', back(5)], ['1 month', back(21)], ['3 months', back(63)], ['This year', y0 ? g.c / y0.c - 1 : null], ['1 year', back(252)], ['3 years', back(756)]].filter(r => r[1] != null);
-    const longest = R.findLast(x => x[0] !== '3 years');
-    if (longest) { const word = { 'This year': 'this year', '1 year': 'in a year' }[longest[0]] ?? `in ${longest[0]}`, tone = longest[1] >= 0 ? 'up' : 'down';
-      tabs?.say('chart', `${pct(longest[1])} ${word}`, tone); }
+    const [, days, word] = period(viewTf()), own = days && d.length > days * 0.98 ? back(Math.min(days, d.length - 1)) : null, move = own ?? g.c / d[0].c - 1; // for the period on the chart, or all there is; five years of prices can be a few days short
+    tabs?.say('chart', `${pct(move)} ${own == null ? `since ${d[0].t.slice(0, 4)}` : word}`, move >= 0 ? 'up' : 'down');
     tabs?.say('numbers', `${pct(g.c / g.hi - 1)} from its high`);
     const mxv = Math.max(...R.map(r => Math.abs(r[1])), 0.01);
     $('rets').innerHTML = R.map(([k, v]) => { const w = Math.abs(v) / mxv * 50; return `<div class="r"><span>${k}</span><span class="track"><span class="fill" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--up' : '--down'})"></span></span><span class="v ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</span></div>`; }).join('');
@@ -934,7 +940,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (disposed) return false;
     $('hint').textContent = '';
     if (tabs?.current() === 'decide') tabs.open('chart'); // it was about the other stock
-    S.sym = sym; S.role = plan; if (S.cmp === S.sym) S.cmp = '';
+    S.sym = sym; showRole(plan); if (S.cmp === S.sym) S.cmp = '';
     if (location.hash.slice(1) !== sym) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(sym));
     go(); return true;
   }
@@ -996,11 +1002,11 @@ export function mountChart(root, features = {}, hold = {}) {
   combo($('sym'), $('symlist'), openSym);
   combo($('cmp'), $('cmplist'), openCmp);
   on($('cmpx'), 'click', () => openCmp(''));
-  const setRole = id => { if (!roleById[id] || id === S.role) return; S.role = id; go(); };
+  const setRole = id => { if (!roleById[id] || id === S.role) return; showRole(id); go(); };
   /** Goes back to the member's own holding time, also when the page came from an alert about another one. */
   const backToPlan = () => {
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-    if (index.length) setRole(plan); else S.role = plan;
+    if (index.length) setRole(plan); else showRole(plan);
   };
   on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
   const signalClick = e => {
@@ -1049,7 +1055,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
-    if (qr && roleById[qr]) S.role = qr;
+    if (qr && roleById[qr]) showRole(qr);
     if (new URLSearchParams(location.search).has('help') && !plans) { decide.openFor(S.sym); tabs?.open('decide'); } // links from the portfolio and price emails
     if (new URLSearchParams(location.search).has('parts')) { parts.openFor(S.sym); tabs?.open('yours'); } // links in part reminders
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
