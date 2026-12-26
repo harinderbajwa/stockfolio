@@ -170,6 +170,7 @@ function OnePage({ features, picker }: Layout) {
               </div>
               <Tools features={features} />
               <ChartBox />
+              <div className="marks" data-el="signs" hidden />
               <div className="shape" data-el="shape" hidden />
               <p className="hint" data-el="hint" role="status" />
             </div>
@@ -253,6 +254,7 @@ function ChartPanel({ features }: { features: ChartFeatures }) {
         </div>
         <Tools features={features} />
         <ChartBox />
+        <div className="marks" data-el="signs" hidden />
         <div className="shape" data-el="shape" hidden />
       </div>
     </section>

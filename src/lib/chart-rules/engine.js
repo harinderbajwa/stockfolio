@@ -11,7 +11,9 @@ import { RULES, LIBRARY_VERSION } from './library.js';
 import { N } from './settings.js';
 
 /** @typedef {{ t: string, o: number, h: number, l: number, c: number, v: number }} Bar */
-/** @typedef {{ rule: string, dir: -1 | 0 | 1, title: string, detail: string, at?: string, level?: number }} Finding */
+/** @typedef {{ rule: string, dir: -1 | 0 | 1, title: string, detail: string, at?: string, level?: number, mark?: Mark }} Finding */
+/** Where a finding can be seen: the candle it happened on, by its time, and lines from one time and price to another.
+ * @typedef {{ t: string | number, lines: [string | number, number, string | number, number][] }} Mark */
 
 const W = Object.fromEntries(RULES.map(r => [r.id, r.weight]));
 
@@ -191,16 +193,22 @@ export function readChart(d, opts = {}) {
   const z = swings(d);
   const H = z.filter(s => s.type === 'H'), L = z.filter(s => s.type === 'L');
   const lastH = H[H.length - 1], lastL = L[L.length - 1];
+  /** @returns {{ mark: Mark }} candle i, and lines as [from candle, price, to candle, price] */
+  const mark = (i, ...lines) => ({ mark: { t: d[i].t, lines: lines.filter(l => l[2] > l[0]).map(([a, p, b, q]) => [d[a].t, p, d[b].t, q]) } });
+  const between = (a, b) => [a.i, a.p, b.i, b.p]; // a line between two swings
+  const area = (zn, to) => [[zn.from, zn.lo, to, zn.lo], [zn.from, zn.hi, to, zn.hi]];
+  const since = test => { let i = n; while (i > 0 && test(d[i - 1])) i--; return i; }; // the first of the candles up to now that pass
 
   /* trend and protected level */
   const trend = trendOf(z);
   let protectedLvl = null;
+  const steps = () => mark(Math.max(lastH.i, lastL.i), between(H[H.length - 2], lastH), between(L[L.length - 2], lastL));
   if (trend === 'up') {
     protectedLvl = [...L].reverse().find(s => s.i < lastH.i) || lastL;
-    add('trend-by-swings', 1, 'Uptrend by swings', `Higher highs and higher lows. The last swing high is ${fmt(lastH.p)} (${date(lastH.i)}).`);
+    add('trend-by-swings', 1, 'Uptrend by swings', `Higher highs and higher lows. The last swing high is ${fmt(lastH.p)} (${date(lastH.i)}).`, steps());
   } else if (trend === 'down') {
     protectedLvl = [...H].reverse().find(s => s.i < lastL.i) || lastH;
-    add('trend-by-swings', -1, 'Downtrend by swings', `Lower highs and lower lows. The last swing low is ${fmt(lastL.p)} (${date(lastL.i)}).`);
+    add('trend-by-swings', -1, 'Downtrend by swings', `Lower highs and lower lows. The last swing low is ${fmt(lastL.p)} (${date(lastL.i)}).`, steps());
   } else {
     add('trend-by-swings', 0, 'No trend: a range', `Swings are mixed. Range roughly ${fmt(Math.min(lastL.p, lastH.p))} to ${fmt(Math.max(lastL.p, lastH.p))}.`);
   }
@@ -211,7 +219,7 @@ export function readChart(d, opts = {}) {
     if (broken) { effTrend = 'range'; F[F.length - 1].dir = 0; F[F.length - 1].detail += ' Since then the protected level has broken.'; }
     add('protected-level', broken ? (isLow ? -1 : 1) : 0, `Protected ${isLow ? 'low' : 'high'} ${broken ? 'broken' : 'intact'}`,
       `${isLow ? 'Low' : 'High'} at ${fmt(protectedLvl.p)} (${date(protectedLvl.i)}). ${broken ? 'Closed beyond it: the trend read is invalidated.' : `A close ${isLow ? 'below' : 'above'} it would end this trend.`}`,
-      { level: protectedLvl.p });
+      { level: protectedLvl.p, ...(broken ? mark(since(b => isLow ? b.c < protectedLvl.p : b.c > protectedLvl.p), [protectedLvl.i, protectedLvl.p, n, protectedLvl.p]) : {}) });
   }
 
   /* structure breaks, CHoCH and MSS */
@@ -221,7 +229,7 @@ export function readChart(d, opts = {}) {
     const kind = lb.mss ? 'Market structure shift' : lb.choch ? 'Change of character' : 'Break of structure';
     const rule = lb.mss || lb.choch ? 'choch-vs-mss' : 'break-of-structure';
     const why = lb.mss ? 'a sweep came first and the break had force' : lb.choch ? `against the prior trend, but ${!lb.swept ? 'no sweep before it' : 'without displacement'}, so it is a warning, not a shift` : 'continuing the prior structure';
-    add(rule, lb.dir, `${kind} ${lb.dir > 0 ? 'up' : 'down'}`, `Closed ${lb.dir > 0 ? 'above' : 'below'} ${fmt(lb.level)} on ${date(lb.i)}: ${why}.`, { at: date(lb.i), level: lb.level });
+    add(rule, lb.dir, `${kind} ${lb.dir > 0 ? 'up' : 'down'}`, `Closed ${lb.dir > 0 ? 'above' : 'below'} ${fmt(lb.level)} on ${date(lb.i)}: ${why}.`, { at: date(lb.i), level: lb.level, ...mark(lb.i, [lb.from.i, lb.level, lb.i, lb.level]) });
   }
 
   /* liquidity pools and sweeps */
@@ -241,14 +249,14 @@ export function readChart(d, opts = {}) {
     const b = d[i];
     const hs = H.filter(s => s.confirmed < i && s.i > i - N.sweepLevelAge && b.h > s.p && b.c < s.p && !d.slice(s.i + 1, i).some(x => x.h > s.p));
     const ls = L.filter(s => s.confirmed < i && s.i > i - N.sweepLevelAge && b.l < s.p && b.c > s.p && !d.slice(s.i + 1, i).some(x => x.l < s.p));
-    if (hs.length) { const s = hs[hs.length - 1]; add('liquidity-sweep', -1, 'Buy-side swept', `On ${date(i)} price traded above the ${fmt(s.p)} high and closed back below it: a sweep, not a breakout.`, { at: date(i), level: s.p }); break; }
-    if (ls.length) { const s = ls[ls.length - 1]; add('liquidity-sweep', 1, 'Sell-side swept', `On ${date(i)} price traded below the ${fmt(s.p)} low and closed back above it: a sweep, not a breakdown.`, { at: date(i), level: s.p }); break; }
+    if (hs.length) { const s = hs[hs.length - 1]; add('liquidity-sweep', -1, 'Buy-side swept', `On ${date(i)} price traded above the ${fmt(s.p)} high and closed back below it: a sweep, not a breakout.`, { at: date(i), level: s.p, ...mark(i, [s.i, s.p, i, s.p]) }); break; }
+    if (ls.length) { const s = ls[ls.length - 1]; add('liquidity-sweep', 1, 'Sell-side swept', `On ${date(i)} price traded below the ${fmt(s.p)} low and closed back above it: a sweep, not a breakdown.`, { at: date(i), level: s.p, ...mark(i, [s.i, s.p, i, s.p]) }); break; }
   }
 
   /* displacement and the big-candle trap (last 10 candles) */
   for (let i = n; i > n - N.forceRecent; i--) {
     const u = displacementAt(d, i, 1), dn = displacementAt(d, i, -1);
-    if (u === true || dn === true) { add('displacement', u === true ? 1 : -1, `Displacement ${u === true ? 'up' : 'down'}`, `${date(i)}: bodies over twice the recent average, closing near the ${u === true ? 'high' : 'low'}, with follow-through.`, { at: date(i) }); break; }
+    if (u === true || dn === true) { add('displacement', u === true ? 1 : -1, `Displacement ${u === true ? 'up' : 'down'}`, `${date(i)}: bodies over twice the recent average, closing near the ${u === true ? 'high' : 'low'}, with follow-through.`, { at: date(i), ...mark(i) }); break; }
     if (u === 'pending' || dn === 'pending') { add('displacement', 0, 'Strong candle, follow-through not yet known', `The latest candle passes size and close tests; the next candle decides.`, { at: date(i) }); break; }
   }
   {
@@ -259,7 +267,7 @@ export function readChart(d, opts = {}) {
       const wickAgainst = up(b) ? (b.h - b.c) / rng : (b.c - b.l) / rng;
       const next = d[i + 1], retrace = up(b) ? (b.c - next.c) / body(b) : (next.c - b.c) / body(b);
       if (wickAgainst > N.trapWick || retrace > N.trapBack) {
-        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was much bigger than the candles before it but ${wickAgainst > N.trapWick ? 'closed far from its extreme' : 'the next candle went straight back into it'}.`, { at: date(i) });
+        add('big-candle-trap', up(b) ? -1 : 1, 'Big candle, not displacement', `${date(i)} was much bigger than the candles before it but ${wickAgainst > N.trapWick ? 'closed far from its extreme' : 'the next candle went straight back into it'}.`, { at: date(i), ...mark(i) });
         break;
       }
     }
@@ -270,20 +278,20 @@ export function readChart(d, opts = {}) {
   const volAt = i => { const s = d.slice(Math.max(0, i - 4), i + 1); return s.reduce((x, b) => x + b.v, 0) / s.length; };
   const [h1, h2] = H.slice(-2), [l1, l2] = L.slice(-2);
   if (h1 && h2 && h2.p > h1.p && n - h2.i <= Math.max(N.fadeRecent, N.divergenceRecent)) {
-    if (volume && n - h2.i <= N.fadeRecent && d[h2.i].v && volAt(h2.i) < N.fadeVolume * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`);
-    if (n - h2.i <= N.divergenceRecent && rsi[h2.i] != null && rsi[h1.i] != null && rsi[h2.i] < rsi[h1.i] - N.divergencePoints) add('momentum-divergence', -1, 'Bearish divergence', `Price made a higher high at ${fmt(h2.p)} but RSI made a lower high (${rsi[h2.i].toFixed(0)} vs ${rsi[h1.i].toFixed(0)}). Counts only after a close below the last higher low${l2 ? ` (${fmt(l2.p)})` : ''}.`);
+    if (volume && n - h2.i <= N.fadeRecent && d[h2.i].v && volAt(h2.i) < N.fadeVolume * volAt(h1.i)) add('volume-fade', -1, 'New high on fading volume', `The ${fmt(h2.p)} high (${date(h2.i)}) came on about ${Math.round((1 - volAt(h2.i) / volAt(h1.i)) * 100)}% less volume than the ${fmt(h1.p)} high. Context, not proof.`, mark(h2.i, between(h1, h2)));
+    if (n - h2.i <= N.divergenceRecent && rsi[h2.i] != null && rsi[h1.i] != null && rsi[h2.i] < rsi[h1.i] - N.divergencePoints) add('momentum-divergence', -1, 'Bearish divergence', `Price made a higher high at ${fmt(h2.p)} but RSI made a lower high (${rsi[h2.i].toFixed(0)} vs ${rsi[h1.i].toFixed(0)}). Counts only after a close below the last higher low${l2 ? ` (${fmt(l2.p)})` : ''}.`, mark(h2.i, between(h1, h2)));
   }
   if (l1 && l2 && l2.p < l1.p && n - l2.i <= N.divergenceRecent && rsi[l2.i] != null && rsi[l1.i] != null && rsi[l2.i] > rsi[l1.i] + N.divergencePoints)
-    add('momentum-divergence', 1, 'Bullish divergence', `Price made a lower low at ${fmt(l2.p)} but RSI made a higher low (${rsi[l2.i].toFixed(0)} vs ${rsi[l1.i].toFixed(0)}). Counts only after a close above the last lower high${h2 ? ` (${fmt(h2.p)})` : ''}.`);
+    add('momentum-divergence', 1, 'Bullish divergence', `Price made a lower low at ${fmt(l2.p)} but RSI made a higher low (${rsi[l2.i].toFixed(0)} vs ${rsi[l1.i].toFixed(0)}). Counts only after a close above the last lower high${h2 ? ` (${fmt(h2.p)})` : ''}.`, mark(l2.i, between(l1, l2)));
 
   /* candle delta proxy on the latest candle */
   {
     const clv = b => (b.h === b.l ? 0 : ((b.c - b.l) - (b.h - b.c)) / (b.h - b.l));
     const avgV = d.slice(n - 20, n).reduce((s, b) => s + b.v, 0) / 20;
     if (last.v && up(last) && body(last) > 1.5 * (d.slice(n - 10, n).reduce((s, b) => s + body(b), 0) / 10) && clv(last) < 0.2)
-      add('candle-delta', -1, 'Green candle, weak close', 'The latest candle is green and large but closed in the lower part of its range: a stand-in for selling inside the candle.');
+      add('candle-delta', -1, 'Green candle, weak close', 'The latest candle is green and large but closed in the lower part of its range: a stand-in for selling inside the candle.', mark(n));
     else if (volume && last.v && up(last) && clv(last) > 0.6 && last.v > N.strongVolume * avgV)
-      add('candle-delta', 1, 'Green candle backed by volume', 'Closed near its high on volume about ' + Math.round(last.v / avgV * 100 - 100) + '% above the average of the 20 before.');
+      add('candle-delta', 1, 'Green candle backed by volume', 'Closed near its high on volume about ' + Math.round(last.v / avgV * 100 - 100) + '% above the average of the 20 before.', mark(n));
   }
 
   /* zones from the latest breaks: order block, breaker, mitigation */
@@ -324,10 +332,10 @@ export function readChart(d, opts = {}) {
     const near = zn.dir > 0 ? c - zn.hi <= A : zn.lo - c <= A;
     const recent = d.slice(n - 9).some(b => b.l <= zn.hi && b.h >= zn.lo);
     add(zn.kind, inside || (zn.status === 'held' && near && recent) ? zn.dir : 0, `${zn.dir > 0 ? 'Bullish' : 'Bearish'} ${zoneNames[zn.kind]} ${fmt(zn.lo)} to ${fmt(zn.hi)}`,
-      `From ${date(zn.from)}. ${where}. Fails on a close ${zn.dir > 0 ? 'below ' + fmt(zn.lo) : 'above ' + fmt(zn.hi)}.`, { level: zn.dir > 0 ? zn.lo : zn.hi });
+      `From ${date(zn.from)}. ${where}. Fails on a close ${zn.dir > 0 ? 'below ' + fmt(zn.lo) : 'above ' + fmt(zn.hi)}.`, { level: zn.dir > 0 ? zn.lo : zn.hi, ...mark(Math.max(zn.to, d.findLastIndex(b => b.l <= zn.hi && b.h >= zn.lo)), ...area(zn, n)) });
   }
   const failed = zones.filter(zn => zn.status === 'failed' && n - zn.i <= 10).pop();
-  if (failed) add(failed.kind, -failed.dir, `${zoneNames[failed.kind][0].toUpperCase() + zoneNames[failed.kind].slice(1)} failed`, `A close through ${fmt(failed.dir > 0 ? failed.lo : failed.hi)} on ${date(failed.i)} invalidated it.`);
+  if (failed) add(failed.kind, -failed.dir, `${zoneNames[failed.kind][0].toUpperCase() + zoneNames[failed.kind].slice(1)} failed`, `A close through ${fmt(failed.dir > 0 ? failed.lo : failed.hi)} on ${date(failed.i)} invalidated it.`, mark(failed.i, ...area(failed, failed.i)));
 
   /* fair value gaps in the last 30 candles that are still open */
   const gaps = [];
@@ -350,7 +358,8 @@ export function readChart(d, opts = {}) {
     else if (closesBack) { title = 'Retest undecided'; }
     else { title = 'Retest held'; dir = lb.dir; }
     add(touched ? 'retest' : 'breakout-is-a-question', dir, title,
-      `${fmt(lb.level)} broke ${lb.dir > 0 ? 'up' : 'down'} on ${date(lb.i)}. ${!touched ? 'A breakout is a question until the old level is tested and holds.' : dir === lb.dir ? 'Price returned and closed back on the breakout side.' : dir ? 'A close back through the level: the break did not hold.' : 'Closes on both sides so far.'}`);
+      `${fmt(lb.level)} broke ${lb.dir > 0 ? 'up' : 'down'} on ${date(lb.i)}. ${!touched ? 'A breakout is a question until the old level is tested and holds.' : dir === lb.dir ? 'Price returned and closed back on the breakout side.' : dir ? 'A close back through the level: the break did not hold.' : 'Closes on both sides so far.'}`,
+      dir ? mark(dir === lb.dir ? d.findLastIndex((b, i) => i > lb.i && (dir > 0 ? b.l <= lb.level + A * 0.25 : b.h >= lb.level - A * 0.25)) : since(b => lb.dir > 0 ? b.c <= lb.level : b.c >= lb.level), [lb.from.i, lb.level, n, lb.level]) : {});
   }
 
   /* premium / discount in the last swing range */
@@ -359,7 +368,7 @@ export function readChart(d, opts = {}) {
     const pos = (c - bot) / (top - bot || 1);
     const zone = c < mid ? 'discount' : 'premium';
     const dir = effTrend === 'up' && zone === 'discount' ? 1 : effTrend === 'down' && zone === 'premium' ? -1 : 0;
-    add('premium-discount', dir, `In ${zone}`, `Close sits ${Math.round(Math.max(0, Math.min(1, pos)) * 100)}% of the way up the ${fmt(bot)} to ${fmt(top)} swing (middle ${fmt(mid)}).${dir ? ` That is the ${dir > 0 ? 'cheaper' : 'pricier'} half, with the trend going ${dir > 0 ? 'up' : 'down'}.` : ''}`);
+    add('premium-discount', dir, `In ${zone}`, `Close sits ${Math.round(Math.max(0, Math.min(1, pos)) * 100)}% of the way up the ${fmt(bot)} to ${fmt(top)} swing (middle ${fmt(mid)}).${dir ? ` That is the ${dir > 0 ? 'cheaper' : 'pricier'} half, with the trend going ${dir > 0 ? 'up' : 'down'}.` : ''}`, dir ? mark(n, [Math.min(lastH.i, lastL.i), mid, n, mid]) : {});
   }
 
   /* double top / double bottom: shown, but they never count. In our test on 164 stocks (1995 to 2026)

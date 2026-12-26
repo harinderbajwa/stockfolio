@@ -31,6 +31,7 @@ import { mountCompany } from './company';
 import { mountMeans } from './means';
 import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
 import { mountTrades } from './trades';
+import { mountBadges } from './badges';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
 import { answerHtml } from './answer';
@@ -103,6 +104,7 @@ export function mountChart(root, features = {}, hold = {}) {
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
+  S.signs = S.signs !== false; // whether the signs of the chart health are marked on it
   let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
   S.role = plan;
   /** Shows another time frame. The chart then goes back as far as the picture on top, until the member picks a period. */
@@ -311,6 +313,7 @@ export function mountChart(root, features = {}, hold = {}) {
       crosshair: { mode: 0 },
     });
     series = {};
+    candles = new Map(data.map(b => [b.t, b]));
     const c = data.map(b => b.c);
     const on = id => IND.find(x => x.id === id).on, P = id => IND.find(x => x.id === id).p, col = id => IND.find(x => x.id === id).col;
 
@@ -362,14 +365,15 @@ export function mountChart(root, features = {}, hold = {}) {
 
     // crossover markers
     const sig = signals(data);
-    if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
+    crossed = !cmpData && tf === '1d' && on('sma2') && on('sma3') ? sig.crosses.slice(-8) : []; // the arrows "Turned up" and "Turned down"
+    if (crossed.length) LC.createSeriesMarkers(main, crossed.map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
     // the member's own buys and sells
     drawTrades = () => {
       const T = themeOpts();
       const marks = cmpData ? [] : trades.markers(data).map(x => ({ time: x.t, position: x.buy ? 'belowBar' : 'aboveBar', color: x.buy ? T.up : T.down, shape: 'circle', size: x.auto ? 0.4 : 1, text: x.text }));
       if (tradeMarks) tradeMarks.setMarkers(marks); else if (marks.length) tradeMarks = LC.createSeriesMarkers(main, marks);
     };
-    tradeMarks = null;
+    tradeMarks = signBadges = null; signLines = [];
     drawTrades();
     // levels
     if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
@@ -436,6 +440,54 @@ export function mountChart(root, features = {}, hold = {}) {
       box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
     };
     shapePaint();
+  }
+  /**
+   * Marks the good and warning signs of the chart health where they happened, with the same numbers in a list below.
+   * Picking one brings it closer and shows its lines. They are read from the candles of the main view, so only that view has them.
+   */
+  let signBadges = null, signLines = [], signPick = null, signList = null, crossed = [], candles = new Map(); // candles: those on the chart, by time. signList: what is drawn now, for { key, list }
+  function drawSigns(r, role) {
+    const box = $('signs'), key = S.sym + ':' + role.id, MOST = 4; // of each kind, as in the tab
+    const seen = r && !S.cmp && S.ctype !== 'ha' && S.view === 'setup' && viewTf() === role.setup;
+    const kind = d => seen ? signsOf(r, role).filter(s => s.dir === d).slice(0, MOST) : [];
+    const list = [...kind(1), ...kind(-1)]; let n = 0;
+    list.forEach(s => { s.n = s.marks.length ? ++n : 0; });
+    if (signList?.key !== key) signPick = null;
+    signList = { key, list };
+    box.hidden = !list.length;
+    paintSigns();
+  }
+  function paintSigns() {
+    const list = signList?.list ?? [], T = themeOpts(), shown = S.signs ? list.filter(s => s.n) : [];
+    signLines.forEach(l => { try { chart.removeSeries(l); } catch {} }); signLines = []; // a redrawn chart has already dropped them
+    if (!chart || !main) return;
+    const pick = shown.find(s => s.text === signPick);
+    if (!signBadges && shown.length) main.attachPrimitive(signBadges = mountBadges({ up: T.up, down: T.down, bg: T.bg, font: getComputedStyle(root).fontFamily }));
+    signBadges?.set(shown.flatMap(s => [...new Set(s.marks.map(m => m.t))].filter(t => candles.has(t)).map(t => ({ time: t, price: candles.get(t)[s.dir > 0 ? 'l' : 'h'], up: s.dir > 0, text: String(s.n), on: s === pick }))), crossed.map(x => ({ time: x.t, price: candles.get(x.t)[x.up ? 'l' : 'h'], up: x.up })));
+    for (const m of pick?.marks ?? []) for (const [a, p, b, q] of m.lines) {
+      const l = line(0, pick.dir > 0 ? T.up : T.down, { lineWidth: 2, lineStyle: 2, autoscaleInfoProvider: () => null });
+      l.setData([{ time: a, value: p }, { time: b, value: q }]); signLines.push(l);
+    }
+    const row = s => s.n ? `<li><button type="button" data-sign="${s.n}" aria-pressed="${S.signs && s === pick}"><i>${s.n}</i><span>${esc(s.text)} <small>${esc(when(s.marks[0].t))}</small></span></button></li>` : `<li><i aria-hidden="true">–</i><span>${esc(s.text)}</span></li>`;
+    const part = (d, title, cls) => { const L = list.filter(s => s.dir === d); return L.length ? `<div class="${cls}"><h3>${title}</h3><ul>${L.map(row).join('')}</ul></div>` : ''; };
+    $('signs').innerHTML = `<div class="two">${part(1, 'Good signs', 'pos')}${part(-1, 'Warning signs', 'neg')}</div>`
+      + (list.some(s => s.n) ? `<p>${S.signs ? 'Pick a sign to see it up close. ' : ''}<button type="button" class="quiet" data-signs="show">${S.signs ? 'Hide from chart' : 'Show on chart'}</button></p>` : '');
+  }
+  on($('signs'), 'click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const s = signList.list.find(x => x.n === +b.dataset.sign);
+    if (s) { signPick = S.signs && signPick === s.text ? null : s.text; S.signs = true; } else S.signs = !S.signs;
+    save(); paintSigns();
+    if (s) reach(signPick ? s.marks : null);
+    $('signs').querySelector(s ? `[data-sign="${s.n}"]` : '[data-signs]')?.focus({ preventScroll: true });
+  });
+  /** Brings the chart close enough to see what a sign is about, up to today, or back to the period above it. */
+  function reach(marks) {
+    const times = [...candles.keys()], n = times.length;
+    if (!marks) { applyRange(times); return; }
+    const first = Math.min(...marks.flatMap(m => [m.t, ...m.lines.map(l => l[0])]).map(t => times.indexOf(t)).filter(i => i >= 0));
+    const back = Math.max(40, Math.round((n - first) * 1.25)); // a few candles more than it needs
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - back), to: n + 3 });
   }
   on($('shape'), 'click', e => {
     const what = e.target.closest('button')?.dataset.shape; if (!what) return;
@@ -604,16 +656,28 @@ export function mountChart(root, features = {}, hold = {}) {
     const r = readHealth(role, src, { fmt: v => money(v, s), market, marketName: MKT });
     readPaint = () => paintRead(r, role);
     readPaint();
+    drawSigns(r, role);
   }
   let readPaint = () => {};
+  /** The signs in plain words, the heaviest first. Two findings that read the same are one sign with two marks. */
+  function signsOf(r, role) {
+    const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir), by = new Map();
+    for (const f of r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a))) {
+      const text = plainSign(f, role.id), s = by.get(text) ?? { text, dir: Math.sign(f.dir), marks: [] };
+      if (f.mark) s.marks.push(f.mark);
+      by.set(text, s);
+    }
+    return [...by.values()];
+  }
   onDepth($('read'), 'health', () => readPaint());
+  on($('read'), 'click', e => { if (!e.target.closest('[data-see]')) return; S.signs = true; S.view = 'setup'; tabs?.open('chart'); go(true); });
   function paintRead(r, role) {
     const box = $('read'), dp = depthOf('health');
     if (!r?.findings.length) { tabs?.say('health', 'Not enough history'); box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
     const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
     const ctx = r.findings.filter(f => !f.dir);
-    const signs = d => [...new Set(ev.filter(f => f.dir * d > 0).map(f => plainSign(f, role.id)))];
+    const signs = d => signsOf(r, role).filter(s => s.dir === d).map(s => s.text);
     const good = signs(1), bad = signs(-1), V = plainHealth(r, side);
     tabs?.say('health', V.short ?? V.title, V.tone);
     const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
@@ -634,7 +698,7 @@ export function mountChart(root, features = {}, hold = {}) {
         + (ctx.length ? `<details><summary>Levels (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
         + `<p class="d">From ${RULES.length} rules learned from ${LESSON_VIDEOS} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
     }
-    box.innerHTML = h + depthBar('health', 'See the signs', 'Show technical detail');
+    box.innerHTML = h + (dp && tabbed && signsOf(r, role).some(s => s.marks.length) ? '<p><button type="button" class="quiet" data-see>See them on the chart</button></p>' : '') + depthBar('health', 'See the signs', 'Show technical detail');
   }
 
   /* ---------- time frame ladder: trade signal, explanation, suggested role ---------- */
