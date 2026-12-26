@@ -5,12 +5,12 @@ import type { RoleId } from "@/lib/hold";
 import type { Known } from "@/lib/known";
 
 /** A trade they chose themselves. Several of one stock on one day and side are one. */
-export type Choice = { s: string; day: string; kind: "buy" | "sell"; /** average for a share, as it was that day */ price: number | null };
+export type Choice = { s: string; day: string; kind: "buy" | "sell"; /** average for a share, as it was that day */ price: number | null; /** they also recorded it when they decided */ noted?: boolean };
 export type OldTrade = Choice;
 /** `again` is what they said when they replayed it, or null when they have not. */
 export type ReplayList = { trades: (OldTrade & { again: string | null })[]; missing?: boolean };
 /** What was known, and what came of it once they have answered. */
-export type ReplayDay = { known: Known | null; moved: LookBack["moved"]; due: string; again: string | null };
+export type ReplayDay = { known: Known | null; moved: LookBack["moved"]; due: string; /** their time frame today, which stands in for the one they had then */ hold: RoleId; again: string | null };
 
 /** The day we look at what came of a trade, by how long they hold now. How long they meant to hold then is not known. */
 export const dueAfter = (day: string, hold: RoleId) => later(day, LOOK_BACK[hold]);

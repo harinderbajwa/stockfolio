@@ -44,7 +44,7 @@ async function dayOf(user: CurrentUser, t: OldTrade, again: string | null, spy: 
   const hold = user.holdFor ?? DEFAULT_ROLE, due = dueAfter(t.day, hold);
   const known = await rebuild(t.s, t.day, t.price, hold);
   const moved = again ? move({ price: t.price, text: t.kind === "buy" ? "Buy it" : "Sell all", owned: null }, t.day, due, await getPast(t.s), spy) : null;
-  return { known, moved, due, again };
+  return { known, moved, due, hold, again };
 }
 
 export async function GET(req: NextRequest) {

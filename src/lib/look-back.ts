@@ -1,6 +1,7 @@
 // Looking back on what a member decided: did their reason turn out to be true, and what did the price do
 // next to the S&P 500? Pure, so it is easy to test. A price can go someone's way by luck, so the two are
-// always told apart. Not acting counts too: "Don't buy" and "Not yet" are decisions like any other.
+// always told apart. Only decisions recorded at the time come in here, never trades rebuilt from a report: their reason
+// and time frame are not known. Not acting counts too: "Don't buy" and "Not yet" are decisions like any other.
 import type { RoleId } from "@/lib/hold";
 import { readKnown, type Known } from "@/lib/known";
 import { ANSWERS, type Sure } from "@/lib/plans";
@@ -13,6 +14,7 @@ export type LogRow = { id: number; symbol: string; at: string; kind: string; tex
 export type Way = "with" | "against" | "even";
 export type LookBack = {
   id: number; s: string; at: string; what: string; price: number | null; sure: Sure | null;
+  /** how long they meant to hold, as it was saved then; null when it was not */ hold: string | null;
   /** in their own words, as it was when they decided; null when they gave none */ reason: string | null;
   /** the day we look back, YYYY-MM-DD */ due: string; ready: boolean;
   /** what the stock and the S&P 500 returned from that day until `due`, or so far; null without a price */ moved: { you: number; index: number; way: Way } | null;
@@ -78,7 +80,7 @@ export function lookBack(rows: LogRow[], pasts: Map<string, Past | null>, spyPas
     const from = nyDay(d.at), due = dueOn(d), ready = due <= spy.last, to = ready ? due : spy.last;
     const last = (kind: string) => rows.filter((r) => r.kind === kind && r.about === d.id).sort((a, b) => a.id - b.id).at(-1)?.text ?? null;
     return {
-      id: d.id, s: d.symbol, at: d.at, what: d.text, price: d.price == null ? null : Number(d.price), sure: d.sure, reason: reasonOf(d, rows),
+      id: d.id, s: d.symbol, at: d.at, what: d.text, price: d.price == null ? null : Number(d.price), hold: d.hold_for, sure: d.sure, reason: reasonOf(d, rows),
       due, ready, moved: to > from ? move(d, from, to, pasts.get(d.symbol), spy) : null, held: last("review"), known: readKnown(d.facts), again: last("again"),
       wants: wantsIt(d), owned: d.owned,
       said: rows.filter((r) => r.kind === "answer" && r.symbol === d.symbol && r.at <= d.at && nyDay(r.at) === from).sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id).at(-1)?.text ?? null,
