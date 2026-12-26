@@ -35,6 +35,13 @@ export async function weeklyByToken(token: string | null | undefined) {
   return data;
 }
 
+/** The morning email about changes that a link in it points at, or null. */
+export async function changesByToken(token: string | null | undefined) {
+  if (!token || !UUID.test(token)) return null;
+  const { data } = await createAdminClient().from("change_emails").select("user_id, enabled").eq("unsubscribe_token", token).maybeSingle();
+  return data;
+}
+
 /** The plan a member wrote that an email link points at, or null. */
 export async function memberPlanByToken(token: string | null | undefined) {
   if (!token || !UUID.test(token)) return null;
@@ -42,7 +49,7 @@ export async function memberPlanByToken(token: string | null | undefined) {
   return data;
 }
 
-/** Turns the alert, the emails of a plan or the weekly email off, or deletes the picked price or plan. Returns what was stopped, or null for an unknown link. */
+/** Turns the alert, the emails of a plan, the weekly or the morning email off, or deletes the picked price or plan. Returns what was stopped, or null for an unknown link. */
 export async function unsubscribe(token: string | null | undefined): Promise<string | null> {
   const a = await alertByToken(token);
   if (!a) {
@@ -55,6 +62,11 @@ export async function unsubscribe(token: string | null | undefined): Promise<str
     if (!plan) {
       const w = await weeklyByToken(token);
       if (!w) {
+        const changes = await changesByToken(token);
+        if (changes) {
+          await createAdminClient().from("change_emails").update({ enabled: false }).eq("user_id", changes.user_id);
+          return "morning email";
+        }
         const own = await memberPlanByToken(token);
         if (own) await createAdminClient().from("member_plans").update({ emails: false }).eq("unsubscribe_token", token);
         return own?.symbol ?? null;
