@@ -5,13 +5,11 @@
 import { reportMove, valueFigures } from './means.js';
 
 /**
- * What testing showed (Dec 2026, June 30 of 2012 to 2025, prices of companies still listed in Dec 2026): 14,055 times we
- * compared the side of the company below with a price more than 5% up or down over a year. Whether the two agreed made no
- * dependable difference to the next year against the S&P 500, nor to the number of moves of more than 25 points from it in
- * three months: the same sign in both halves and more than two standard errors were asked for. The other pairs are not tested.
- * Measure again after changing companySide.
+ * What testing showed (Dec 2026, companies still listed then): whether the two facts of a pair agreed made no dependable
+ * difference to the next year against the S&P 500, for any of the four pairs. The figures and the pass mark are in
+ * src/lib/conflict-results.ts. Measure again after changing a rule here.
  */
-export const CONFLICT_TEST = { from: 2012, to: 2025, cases: 14055 };
+export const CONFLICT_TEST = { from: 2012, to: 2025 };
 
 const STRONG = 60, WEAK = 40; // average place among similar companies, from 0 to 100
 const CHEAP = 65, DEAR = 35; // place of the price tag, the same limits as factorWord in company.js
@@ -142,6 +140,6 @@ export function readConflict(x) {
     ],
     moves: background(x),
     next: x.next ? `Next report: ${date(x.next)}${x.earnings ? `, which usually moves it ${percent(x.earnings.usual)}` : ''}` : 'Next report: no date set yet',
-    test: `For company against price we looked at ${CONFLICT_TEST.from} to ${CONFLICT_TEST.to}. Whether the two agreed made no dependable difference to the year after. Companies that failed or were bought since are missing from that test. The other pairs are not tested yet.`,
+    test: `No. We checked all four kinds of disagreement on ${CONFLICT_TEST.from} to ${CONFLICT_TEST.to}. A year later, none had made a dependable difference to the price.`,
   };
 }

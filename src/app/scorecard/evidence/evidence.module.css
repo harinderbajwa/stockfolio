@@ -1,0 +1,40 @@
+/* What came after facts agreed or disagreed. Colors come from the theme (src/app/themes.css). */
+.page { padding-top: 26px; padding-bottom: 48px; }
+.page h1 { max-width: 22ch; margin: 6px 0 0; }
+.page h2 { margin: 0 0 6px; font-size: 24px; }
+.page h3 { margin: 0 0 4px; font: 600 18px/1.4 var(--sans); }
+.page section { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--rule); scroll-margin-top: 20px; }
+.page p { margin: 0 0 4px; }
+.page .lede { max-width: 62ch; margin: 14px 0 0; font-size: 18px; }
+.page .note { max-width: 72ch; margin: 0 0 14px; font-size: 15px; color: var(--mute); }
+.page ul { max-width: 72ch; margin: 0 0 16px; padding-left: 20px; }
+.page li { margin-bottom: 8px; }
+
+.pair { margin: 30px 0; }
+.page table { width: 100%; margin-bottom: 10px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.page :is(th, td) { padding: 8px 20px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400; }
+.page thead th { font-size: 14px; color: var(--mute); }
+.pair th:first-child { width: 42%; }
+.page :is(.n, thead th:last-child) { padding-right: 0; text-align: right; }
+.page .small { max-width: 780px; }
+.page small { font-size: 14px; color: var(--mute); }
+
+.fact { display: inline-flex; align-items: center; gap: 7px; min-width: 47%; margin-right: 10px; font-weight: 600; }
+.fact svg { flex: none; width: 12px; height: 18px; overflow: visible; }
+.fact i { font-weight: 400; font-style: normal; color: var(--mute); }
+.bar { display: inline-block; width: 110px; height: 10px; margin-right: 10px; background: color-mix(in srgb, var(--slate) 20%, var(--bg)); }
+.bar i { display: block; height: 100%; background: var(--slate); }
+.page .label { display: none; }
+
+@media (max-width: 860px) {
+  .pair thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pair :is(table, tbody) { display: block; }
+  .pair tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .pair tr :is(th, td) { width: auto; padding: 0; border: 0; }
+  .pair tr th:first-child { width: auto; grid-column: 1 / -1; }
+  .pair tr td.n { grid-column: 1 / -1; text-align: left; }
+  .page .label { display: block; }
+  .page .n .label { display: inline; }
+  .fact { display: flex; }
+  .bar { width: 100%; max-width: 160px; display: block; }
+}

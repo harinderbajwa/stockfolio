@@ -1,0 +1,42 @@
+// What came after facts about a stock agreed or disagreed, for /scorecard/evidence. Measured in December 2026 with the
+// pass mark set before looking: the yearly differences average more than three standard errors from zero and have the
+// same sign in 2012 to 2018 and 2019 to 2025. On shuffled results about 1 difference in 85 passed by luck.
+//
+// Company figures are those filed by June 30 of each year. Prices exist only for companies still listed in December 2026.
+// Measure again, all of it, after changing a rule in chart-rules/conflict.js, and keep CONFLICT_TEST there in step.
+
+export type Fact = { text: string; up: boolean };
+/** Of every 100: `ahead` beat the S&P 500 over the next year, `big` were more than 25 points away from it after three months. */
+export type Case = { a: Fact; b: Fact; agree: boolean; n: number; ahead: number; big: number };
+export type PairResult = { id: string; title: string; cases: Case[]; /** the differences in `big` that passed */ big: string };
+
+const up = (text: string): Fact => ({ text, up: true }), down = (text: string): Fact => ({ text, up: false });
+const row = (a: Fact, b: Fact, n: number, ahead: number, big: number): Case => ({ a, b, agree: a.up === b.up, n, ahead, big });
+
+export const RESULTS: PairResult[] = [
+  { id: "price", title: "The company and its price", big: "Large moves were more common for weak companies and after falling prices.", cases: [
+    row(up("Company doing well"), down("price falling"), 1896, 46, 12), row(up("Company doing well"), up("price rising"), 4678, 44, 7),
+    row(down("Company doing badly"), up("price rising"), 2391, 42, 12), row(down("Company doing badly"), down("price falling"), 2180, 44, 24),
+  ] },
+  { id: "report", title: "An earnings report and the price that day", big: "Large moves were most common after a miss that the price rose on.", cases: [
+    row(up("Earned more than expected"), down("price fell"), 10362, 43, 17), row(up("Earned more than expected"), up("price rose"), 18216, 45, 15),
+    row(down("Earned less than expected"), up("price rose"), 2990, 44, 24), row(down("Earned less than expected"), down("price fell"), 8644, 43, 19),
+  ] },
+  { id: "tag", title: "The business and its price tag", big: "Among expensive stocks, large moves were more common for weak companies.", cases: [
+    row(up("Stronger than most"), down("cheaper than most"), 1439, 43, 9), row(up("Stronger than most"), up("more expensive"), 1216, 47, 11),
+    row(down("Weaker than most"), up("more expensive"), 887, 40, 20), row(down("Weaker than most"), down("cheaper than most"), 247, 43, 14),
+  ] },
+  { id: "loss", title: "Sales and profit", big: "Large moves were about three times as common for companies losing money, growing or not.", cases: [
+    row(up("Sales growing"), down("losing money"), 1356, 44, 25), row(up("Sales growing"), up("making a profit"), 7984, 44, 8),
+    row(down("Sales shrinking"), up("making a profit"), 2109, 43, 9), row(down("Sales shrinking"), down("losing money"), 840, 45, 26),
+  ] },
+];
+
+/** How a stock moved on its report next to the S&P 500, on average in percent, by its price tag among similar companies. */
+export const ON_REPORT = [
+  { text: "Missed, and more expensive than most", n: 3507, move: -3.2 }, { text: "Missed, and cheaper than most", n: 3600, move: -4.4 },
+  { text: "Beat, and more expensive than most", n: 10204, move: 1.8 }, { text: "Beat, and cheaper than most", n: 10595, move: 1.6 },
+];
+
+/** Of every 100 cases on June 30, how many have no prices because the company is not listed any more, or not under a ticker we know. */
+export const NO_PRICES = 30;
