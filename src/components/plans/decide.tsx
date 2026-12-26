@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import type { Known } from "@/lib/known";
 import { patternsFor, sureness } from "@/lib/patterns";
 import { DECISIONS, SURE, type Sure } from "@/lib/plans";
 import { usePastDecisions } from "./past-decisions";
 import type { Moment, PlanStore, Snapshot } from "./plan-store";
 
 /** "What did you decide?", how sure they are and why. For their plan and for the fresh look. */
-export function Decide({ sym, owns, moment, said, state, store, done }: { sym: string; owns: boolean; moment: Moment; /** their answer today to "Is your reason still true?" */ said: string | null; state: Snapshot; store: PlanStore; done: (what: string) => void }) {
+export function Decide({ sym, owns, moment, said, known, state, store, done }: { sym: string; owns: boolean; moment: Moment; /** their answer today to "Is your reason still true?" */ said: string | null; /** what our research shows now, to keep with the decision */ known: () => Known; state: Snapshot; store: PlanStore; done: (what: string) => void }) {
   const [busy, setBusy] = useState(false), [picked, setPicked] = useState(""), [because, setBecause] = useState(""), past = usePastDecisions();
   async function decide(what: string, how?: Sure) {
     setBusy(true);
-    const saved = await store.note(sym, "decision", what, moment, how && { sure: how, ...(because.trim() && { why: because.trim() }) });
+    const saved = await store.note(sym, "decision", what, moment, { facts: known(), ...(how && { sure: how, ...(because.trim() && { why: because.trim() }) }) });
     setBusy(false);
     if (saved) { setPicked(""); setBecause(""); done(what); }
   }

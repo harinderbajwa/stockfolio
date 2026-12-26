@@ -22,14 +22,16 @@ export async function GET() {
   const answer = (a: DecisionsAnswer) => NextResponse.json(a, { headers: { "cache-control": "private, no-store" } });
   const db = await createClient();
   try {
-    const rows: LogRow[] = [];
+    const rows: LogRow[] = [], old = "id, symbol, at, kind, text, price, owned, hold_for, sure, why, about";
+    let columns = `${old}, facts`;
     for (let at = 0; ; at += PAGE) {
-      const { data, error } = await db.from("plan_log").select("id, symbol, at, kind, text, price, owned, hold_for, sure, why, about").in("kind", ["reason", "answer", "decision", "review"]).order("id").range(at, at + PAGE - 1);
+      const { data, error } = await db.from("plan_log").select(columns).in("kind", ["reason", "answer", "decision", "review", "again"]).order("id").range(at, at + PAGE - 1);
+      if (error?.code === "42703" && columns !== old) { columns = old; at -= PAGE; continue; } // the replay migration has not been run
       if (error) {
         if (["42703", "42P01", "PGRST205"].includes(error.code)) return answer({ list: [], missing: true, unread: [] });
         throw error;
       }
-      rows.push(...(data as LogRow[]));
+      rows.push(...(data as unknown as LogRow[]));
       if (data.length < PAGE) break;
     }
     const symbols = [...new Set(decisions(rows).map((d) => d.symbol))];

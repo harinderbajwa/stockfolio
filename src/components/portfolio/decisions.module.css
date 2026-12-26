@@ -47,3 +47,33 @@
 .how p { max-width: 90ch; margin-top: 8px; }
 
 @media (max-width: 700px) { .rows li { grid-template-columns: minmax(0, 1fr); } }
+
+/* Decision Replay: their reason and one question on the left, what was known then on the right. */
+.asks li > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.asks .ask { margin-top: auto; }
+.asks .replay { grid-column: 1 / -1; display: grid; grid-template: "head facts" auto "ask facts" 1fr / minmax(0, 1fr) minmax(0, 1fr); gap: 12px 48px; }
+.asks .replay .ask { margin-top: 0; }
+.replay .facts { grid-area: facts; }
+.asks .replay .q { margin-top: 6px !important; }
+.asks h3 { margin: 0; font-size: 16px; }
+.told { display: flex; flex-direction: column; gap: 8px; }
+.asks .own { background: var(--bg); } .asks .index { background: color-mix(in srgb, var(--bg) 50%, var(--ink)); } .asks .track { background-image: linear-gradient(currentColor, currentColor); }
+.page .known ul { margin: 0; }
+.asks .known ul li { background: none; }
+.page .known li { display: grid; grid-template-columns: 136px minmax(0, 1fr) 116px; align-items: center; gap: 12px; min-height: 38px; padding: 4px 0; border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); font-size: 15px; }
+.known li > span { font-size: 14px; }
+.known li > span + b + span { display: flex; align-items: center; gap: 6px; }
+.known i { flex: none; width: 11px; height: 11px; border: 2px dashed currentColor; border-radius: 50%; box-sizing: border-box; }
+.known .good i { border-style: solid; background: currentColor; }
+.known .look i { border-style: solid; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.known summary, .then summary { display: list-item; min-height: 32px; font-size: 14px; line-height: 32px; cursor: pointer; }
+.known dl { margin: 0; font-size: 14px; }
+.known dl div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+.known dd { margin: 0; text-align: right; }
+.known small { display: block; margin-top: 4px; font-size: 13px; }
+@media (max-width: 700px) {
+  .asks .replay { display: flex; gap: 18px; }
+  .page .known li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .known li b { grid-row: 2; }
+  .known li > span + b + span { grid-row: 1 / 3; grid-column: 2; }
+}
