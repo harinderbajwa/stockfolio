@@ -1,10 +1,11 @@
 import "server-only";
 
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { createHmac, hkdfSync } from "node:crypto";
 import type { CurrentUser } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { amount, cleanSymbol, type Import } from "./holdings";
+import { open, seal } from "./seal";
 
 // Schwab, directly through its Trader API. The owner signs in on Schwab's own page, which sends them
 // back with a one-time code. We swap that for a sign-in that lasts 7 days, keep it encrypted
@@ -36,20 +37,12 @@ class SignInAgain extends Error {}
 // sign-ins cannot be read, but Schwab would not accept them either.
 const key = (use: string) => Buffer.from(hkdfSync("sha256", process.env.SCHWAB_APP_SECRET!, "", `stockfolio schwab ${use}`, 32));
 
-function lock(text: string, user: string): string {
-  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key("sign-in"), iv).setAAD(Buffer.from(user));
-  const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
-}
+const lock = (text: string, user: string) => seal(text, key("sign-in"), user);
 
 function unlock(locked: string, user: string): string {
-  const b = Buffer.from(locked, "base64");
-  try {
-    const d = createDecipheriv("aes-256-gcm", key("sign-in"), b.subarray(0, 12)).setAAD(Buffer.from(user)).setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
-  } catch {
-    throw new SignInAgain();
-  }
+  const text = open(locked, key("sign-in"), user);
+  if (text === null) throw new SignInAgain();
+  return text;
 }
 
 /* ---------- talking to Schwab ---------- */
