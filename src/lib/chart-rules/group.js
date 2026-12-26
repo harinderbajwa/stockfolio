@@ -31,6 +31,8 @@ const FUNDS = {
 };
 /** The tickers of these funds. */
 export const FUND_LIST = Object.keys(FUNDS);
+/** @param {string} fund @returns {string | null} what its companies are called, such as "chip stocks" */
+export const nameOfGroup = fund => FUNDS[fund] ?? null;
 /** Yahoo's sector and industry names. An industry without a fund of its own goes by its sector. */
 const SECTORS = {
   'Technology': 'XLK', 'Communication Services': 'XLC', 'Consumer Cyclical': 'XLY', 'Financial Services': 'XLF', 'Healthcare': 'XLV', 'Industrials': 'XLI',
@@ -56,6 +58,14 @@ export function groupFor(sector, industry) {
   const fund = INDUSTRIES[(industry ?? '').replace(/\s*—\s*/g, ' - ')] ?? SECTORS[sector ?? ''];
   return fund ? { fund, name: FUNDS[fund], tested: PASSED.has(fund) } : null;
 }
+
+/**
+ * Whether a company belongs to what a fund stands for. A chip company counts as a chip stock and as a technology stock.
+ * @param {string} fund
+ * @param {string | null | undefined} sector
+ * @param {string | null | undefined} industry
+ */
+export const inGroup = (fund, sector, industry) => groupFor(null, industry)?.fund === fund || SECTORS[sector ?? ''] === fund;
 
 /** Fewest days in common with the fund, in the year before, to say how closely they moved. */
 const ENOUGH = 200;

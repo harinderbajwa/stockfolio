@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { ResultsAnswer } from "@/app/api/portfolio/results/route";
+import type { ResultsAnswer } from "@/lib/my-results";
 import { NotAdvice } from "@/components/not-advice";
 import { useTip, type Tip } from "@/components/explain";
 import { gapOf, MOVE, type Habit, type HabitId, type Results as Found, type StockResult } from "@/lib/results";

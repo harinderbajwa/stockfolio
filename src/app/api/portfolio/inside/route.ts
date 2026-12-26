@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
-import { pickInside, type FundFile } from "@/lib/inside";
+import { getFundFile } from "@/lib/fund-file";
+import { pickInside } from "@/lib/inside";
 import { createClient } from "@/lib/supabase/server";
 import { TICKER_RE } from "@/lib/yahoo";
 
@@ -9,8 +8,6 @@ import { TICKER_RE } from "@/lib/yahoo";
 // report to the SEC (data/fund-holdings.json). How much money is in each stays in the browser. Null without such a fund.
 
 const MAX = 300;
-let file: Promise<FundFile> | null = null;
-const load = () => (file ??= readFile(path.join(process.cwd(), "data", "fund-holdings.json"), "utf8").then((t) => JSON.parse(t) as FundFile).catch((e) => { file = null; throw e; }));
 
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
@@ -19,7 +16,7 @@ export async function GET(req: NextRequest) {
   const asked = [...new Set((req.nextUrl.searchParams.get("s") ?? "").split(","))];
   if (asked.length > MAX || asked.some((s) => !TICKER_RE.test(s))) return NextResponse.json({ error: "Unknown stocks." }, { status: 400 });
   try {
-    return NextResponse.json(pickInside(await load(), asked), { headers: { "cache-control": "private, no-store" } });
+    return NextResponse.json(pickInside(await getFundFile(), asked), { headers: { "cache-control": "private, no-store" } });
   } catch {
     return NextResponse.json({ error: "Could not read the funds." }, { status: 500 });
   }
