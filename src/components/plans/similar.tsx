@@ -3,27 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { SIMILAR_TEST } from "@/lib/chart-rules/similar";
 import { shortName } from "@/lib/chart-rules/points";
-import type { Look, Match, Similar } from "@/lib/similar";
+import type { Look, Similar } from "@/lib/similar";
 import type { Facts } from "./facts";
 
-// One past case from each year: a company that looked like this one does today, and what its price did next.
+// What followed for all past cases like this company, those that vanished counted too, and one example from each year.
 // It loads when it comes near the screen, because the prices of 14 stocks are read for it.
 
 const kept = new Map<string, Similar | null>();
-const percent = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(0)}%`;
+const percent = (v: number | null) => v === null ? "unknown" : Math.abs(v) < 0.005 ? "0%" : `${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(0)}%`;
 const moved = (v: number) => (Math.abs(v) < 0.005 ? "did not move" : `${v < 0 ? "fell" : "rose"} ${Math.abs(v * 100).toFixed(0)}%`);
 const money = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(m < 9950 ? 1 : 0)} billion` : `$${m.toFixed(0)} million`);
-const FEW = 3; // with fewer figures alike, the bar is pale
-const TALLEST = 1; // a rise of 100% fills the space above the line
+const about = (v: number) => percent(Math.round(v) / 100);
+/** The stored band of a move, for an example whose price we cannot read. */
+const within = ([low, high]: [number | null, number | null]) => (low === null ? `fell more than ${-high!}%` : high === null ? `rose more than ${low}%` : low >= 0 ? `rose ${low}% to ${high}%` : `fell ${-high}% to ${-low}%`);
+/** What became of the matches that have no price a year later. */
+const GONE = [["bought", "bought since"], ["bankrupt", "bankrupt since"], ["left", "left the market"], ["silent", "stopped reporting"], ["unknown", "too new or not found"]] as const;
 
 /** Each figure the way it is shown, for then and now. */
 const SAY: Record<keyof Look, { name: string; /** left out on a phone */ more: string; text: (l: Look) => string }> = {
   business: { name: "Business score", more: ", from 0 to 100", text: (l) => (l.business === null ? "unknown" : l.business.toFixed(0)) },
-  size: { name: "Yearly sales", more: ", not compared", text: (l) => (l.size === null ? "unknown" : money(l.size)) },
+  size: { name: "Yearly sales", more: "", text: (l) => (l.size === null ? "unknown" : money(l.size)) },
   tag: { name: "Price tag", more: ", next to similar companies", text: (l) => (l.tag === null ? "unknown" : l.tag >= 7 ? "cheaper" : l.tag <= 2 ? "more expensive" : "about average") },
   past: { name: "Past year vs S&P 500", more: "", text: (l) => percent(l.past) },
   quarter: { name: "3 months vs S&P 500", more: "", text: (l) => percent(l.quarter) },
-  swing: { name: "Usual day", more: ", up or down", text: (l) => `${(l.swing * 100).toFixed(1)}%` },
+  swing: { name: "Usual day", more: ", up or down", text: (l) => (l.swing === null ? "unknown" : `${(l.swing * 100).toFixed(1)}%`) },
 };
 
 export function SimilarPast({ x }: { x: Facts }) {
@@ -53,58 +56,69 @@ export function SimilarPast({ x }: { x: Facts }) {
 }
 
 function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
-  const { matches, nearby } = s, [year, setYear] = useState(() => matches.reduce((a, b) => (b.alike.length >= a.alike.length ? b : a)).year), m = matches.find((q) => q.year === year)!;
-  const rose = matches.filter((q) => q.after.year > 0).length, beat = matches.filter((q) => q.after.year > q.after.marketYear).length;
-  const gone = ([["bought", "bought"], ["bankrupt", "bankrupt"], ["left", "off the stock market"], ["silent", "no longer reporting"]] as const).filter(([k]) => nearby[k]).map(([k, t]) => `${nearby[k]} ${t}`);
+  const { matches, all } = s, behind = (v: number) => { const n = Math.abs(Math.round(v)); return n ? `${n} point${n === 1 ? "" : "s"} ${v < 0 ? "behind" : "ahead"}` : "about the same"; }, [year, setYear] = useState(() => matches.reduce((a, b) => (b.like > a.like ? b : a)).year), m = matches.find((q) => q.year === year)!;
+  const lost = all.found - all.priced, gone = GONE.filter(([k]) => all.without[k]), most = Math.max(...all.bars);
   return (
     <>
       <div className="pl-saw">
         <h2>Similar past situations</h2>
-        <p>The company most like {name} now, in each past year.</p>
-        <p><b>{rose} of {matches.length}</b> rose the next year, <b>{beat}</b> beat the S&amp;P 500. Not a forecast.</p>
-        {matches.filter((q) => q.alike.length < FEW).length > matches.length / 2 && <p>Few are really alike, because {name} is unusual right now.</p>}
-        <p className="pl-key"><span><i className="bar" aria-hidden="true" />The stock</span><span><i className="tick" aria-hidden="true" />S&amp;P 500</span>{matches.some((q) => q.alike.length < FEW) && <span><i className="bar pale" aria-hidden="true" />Less alike</span>}</p>
+        <p>{all.found} past cases most like {name} by their reports, and the year that followed.</p>
+        <p><b>This is history, not a forecast.</b></p>
       </div>
-      <div className="pl-years" role="group" aria-label="One case for each year">
-        {matches.map((q) => <Column key={q.year} m={q} on={q.year === year} pick={() => setYear(q.year)} />)}
+      <div className="pl-all">
+        <div className="pl-found" aria-hidden="true"><i style={{ flexGrow: all.priced }} />{gone.map(([k]) => <i key={k} className={k} style={{ flexGrow: all.without[k] }} />)}</div>
+        <p className="pl-key"><span><i aria-hidden="true" /><b>{all.priced}</b> with a price a year later</span>{gone.map(([k, t]) => <span key={k}><i className={k} aria-hidden="true" /><b>{all.without[k]}</b> {t}</span>)}</p>
+        <dl>
+          <div><dt>Middle result</dt><dd>about {about(all.middle)}</dd></div>
+          <div><dt>Half were between</dt><dd>{about(all.low)} and {about(all.high)}</dd></div>
+          <div><dt>Beat the S&amp;P 500</dt><dd>{all.beat} of {all.priced}</dd></div>
+          <div><dt>Middle vs S&amp;P 500</dt><dd>{behind(all.against)}</dd></div>
+        </dl>
+        <div className="pl-spread" role="img" aria-label={`Of ${all.priced} with a price, ${all.rose} rose and ${all.priced - all.rose} fell over the next year.`}>
+          {all.bars.map((n, i) => <span key={i}><b>{n || ""}</b><i className={i < 5 ? "down" : "up"} style={{ height: `${(n / most) * 64}px` }} /></span>)}
+        </div>
+        <p className="pl-ends" aria-hidden="true"><span>Lost over 80%</span><span>No change</span><span>Gained over 100%</span></p>
+      </div>
+      <div className="pl-each">
+        <h3>The closest in each year</h3>
+        <p>Similarity score: 100 is the same, 0 is no closer than average.</p>
+      </div>
+      <div className="pl-years" role="group" aria-label="One example for each year">
+        {matches.map((q) => (
+          <button key={q.year} type="button" aria-pressed={q.year === year} onClick={() => setYear(q.year)} aria-label={`${q.year}, ${shortName(q.name, q.symbol)}, similarity score ${q.like}`}>
+            <span aria-hidden="true"><i style={{ height: `${Math.max(3, q.like)}%` }} /></span><b>{q.like}</b><small className="pl-who">{q.symbol}</small><small>{q.year}</small>
+          </button>
+        ))}
       </div>
       <div className="pl-case">
         <div role="status">
           <h3>{shortName(m.name, m.symbol)}, June 30, {m.year}</h3>
-          <p>Over the next year it {moved(m.after.year)}. The S&amp;P 500 {moved(m.after.marketYear)}.</p>
-          <p>After three months: {percent(m.after.quarter)}, S&amp;P 500 {percent(m.after.marketQuarter)}.</p>
+          {m.after ? <><p>Over the next year it {moved(m.after.year)}. The S&amp;P 500 {moved(m.after.marketYear)}.</p>
+            <p>After three months: {percent(m.after.quarter)}, S&amp;P 500 {percent(m.after.marketQuarter)}.</p></>
+            : <><p>{m.band && `Over the next year it ${within(m.band)}. `}The S&amp;P 500 {moved(m.market / 100)}.</p><p>We can’t read its daily prices right now.</p></>}
           {m.nameNow && <p>Now called {shortName(m.nameNow, m.symbol)}.</p>}
           <p className="pl-links"><a href={m.report} target="_blank" rel="noopener noreferrer">Its SEC report from then</a><a href={`#${encodeURIComponent(m.symbol)}`} onClick={() => scrollTo(0, 0)}>Its chart now</a></p>
         </div>
         <table>
-          <thead><tr><th scope="col">{m.alike.length} of {s.compared.length} alike</th><th scope="col">{m.symbol} then</th><th scope="col">{sym} now</th></tr></thead>
+          <thead><tr><th scope="col">Why it matched: {m.alike.length} of {s.compared.length} close</th><th scope="col">{m.symbol} then</th><th scope="col">{sym} now</th></tr></thead>
           <tbody>
             {s.compared.map((id) => { const say = SAY[id as keyof Look], same = m.alike.includes(id);
-              return <tr key={id} className={same ? undefined : "apart"}><th scope="row"><i aria-hidden="true" />{say.name}<span className="pl-more">{say.more}</span><span className="sr-only">{same ? ", alike" : ", different"}</span></th><td>{say.text(m.look)}</td><td>{say.text(s.now)}</td></tr>; })}
-            <tr className="extra"><th scope="row">{SAY.size.name}<span className="pl-more">{SAY.size.more}</span></th><td>{SAY.size.text(m.look)}</td><td>{SAY.size.text(s.now)}</td></tr>
+              return <tr key={id} className={same ? undefined : "apart"}><th scope="row"><i aria-hidden="true" />{say.name}<span className="pl-more">{say.more}</span><span className="sr-only">{same ? ", close" : ", different"}</span></th><td>{say.text(m.look)}</td><td>{say.text(s.now)}</td></tr>; })}
           </tbody>
         </table>
         <details>
-          <summary>About this comparison</summary>
+          <summary>What is missing, and how we match</summary>
           <div>
-            <p><b>Not for what comes next.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} past cases. How the matches did said nothing about how the stock itself did against the S&amp;P 500 a year later.</p>
-            <p><b>Some companies can’t be in the picture.</b> We have no prices for most companies that were bought or failed. Of the {nearby.count} cases closest in business and sales, with or without a price, this many were gone a year later: {gone.length ? gone.join(", ") : "none"}.</p>
-            <p><b>How we match.</b> We look at June 30 of each year. We compare {s.compared.length} things, the business counting double, and use only what was public on that day. Each company appears once. Price moves leave out dividends.</p>
+            <p><b>No sign that it predicts.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} cases from {SIMILAR_TEST.from} to {SIMILAR_TEST.to}, using only earlier years. How the matches did said nothing about how the stock itself did against the S&amp;P 500.</p>
+            <p><b>Most stocks trail the S&amp;P 500.</b> For all {s.base.cases.toLocaleString("en-US")} past cases with a price, the middle was {behind(s.base.against)}, so compare with that.</p>
+            {lost > 0 && <p><b>{lost} of {all.found} have no price.</b> Most of these companies were bought or failed, often years later. If all of them had done worse than the rest, the middle would be about {about(all.worst)}; if all had done better, about {about(all.best)}.</p>}
+            <p><b>Gone within a year: {s.soon} of {all.found}.</b> Bought, bankrupt or off the stock market, from their SEC filings.</p>
+            <p><b>How we match.</b> We take June 30 of each year from {s.from} to {s.to} and only what was public that day, for companies with $300 million or more of shares in public hands, without banks and property. The 20 closest by business score and yearly sales count, also when the company is gone. No match is replaced by another.</p>
+            <p><b>The examples.</b> From each year’s 20, the one with the highest score, each company once. The score also needs its price from then, so a vanished company can’t be an example.</p>
+            <p><b>Not independent.</b> The {all.found} cases come from {all.companies} companies, and many share the same years. Results leave out dividends and are rounded.</p>
           </div>
         </details>
       </div>
     </>
-  );
-}
-
-function Column({ m, on, pick }: { m: Match; on: boolean; pick: () => void }) {
-  const at = (v: number) => 50 - Math.max(-1, Math.min(1, v / TALLEST)) * 50, a = at(m.after.year), up = m.after.year >= 0;
-  return (
-    <button type="button" aria-pressed={on} onClick={pick} aria-label={`${m.year}, ${shortName(m.name, m.symbol)}: ${moved(m.after.year)} over the next year`}>
-      <b>{percent(m.after.year)}</b>
-      <span aria-hidden="true"><i className={`${up ? "up" : "down"}${m.alike.length < FEW ? " pale" : ""}`} style={{ top: `${Math.min(50, a)}%`, height: `${Math.max(1.5, Math.abs(50 - a))}%` }} /><i className="tick" style={{ top: `${at(m.after.marketYear)}%` }} /></span>
-      <small className="pl-who">{m.symbol}</small>
-      <small><span>20</span>{String(m.year).slice(2)}</small>
-    </button>
   );
 }

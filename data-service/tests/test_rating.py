@@ -3,7 +3,7 @@ from datetime import date
 
 from rating.app import pack, plain_figures
 from rating.groups import grouped, groups, insurer_scores
-from rating.history import endings, limits, market_value, names, price_facts
+from rating.history import MOVES, band, endings, limits, market_value, moved, names, price_facts
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.odds import group, share, yearly
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
@@ -275,6 +275,13 @@ class PastCases(unittest.TestCase):
     def test_name_of_that_time(self):
         one = {"name": "Old Winddown", "former": [["BED BATH", "2000-01-01", "2023-09-20"], ["FIRST", "1992-01-01", "1999-01-01"]]}
         self.assertEqual(names(one, ["2012-06-30"]), [["BED BATH", "2023-09-20"], ["Old Winddown", None]])
+
+    def test_move_over_a_year(self):
+        prices = {"days": [100, 101, 465], "close": [10, 20, 15]}
+        self.assertEqual(moved(prices, 103, 466), -0.25)
+        self.assertIsNone(moved(prices, 103, 480))  # stopped trading before the end
+        self.assertIsNone(moved(prices, 99, 466))
+        self.assertEqual([band(m) for m in (-0.95, 0, 0.049, 5)], [0, MOVES.index(0) + 1, MOVES.index(0) + 1, len(MOVES)])
 
     def test_limits_make_tenths(self):
         cuts = limits(range(200))

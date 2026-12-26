@@ -4,8 +4,8 @@
 
 Each case holds only what had been filed or traded by that day. What came later is kept apart: how a company ended
 (bankruptcy, bought, left the stock market), from its own SEC filings, so companies without a price today stay in the list.
-Prices stay on this machine. The file only says in which tenth of all cases a price-based figure fell, with the limits
-between the tenths; the website reads the prices of the cases it shows when it shows them.
+Prices stay on this machine. The file only says in which tenth of all cases a price-based figure fell, and in which band
+of MOVES the price moved over the next year; the website reads the prices of the few cases it shows when it shows them.
 """
 import argparse
 import datetime as dt
@@ -40,6 +40,8 @@ SMALLEST, LARGEST = 3e7, 4e12  # a market value outside this comes from a share 
 CLOSE = 45  # days between the notice that a purchase is complete and the end of the listing
 AGAIN = 400  # days after which another bankruptcy notice is a new bankruptcy
 SILENT = 300  # days without a report after which a company has stopped reporting
+PAUSE = 7  # days without trading after which there is no price for a day
+MOVES = [-90, -80, -70, -60, -50, -40, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200]  # limits between the bands, in percent
 
 _shared = {}
 
@@ -90,6 +92,18 @@ def price_facts(prices, day):
         return None
     steps = [math.log(full[n] / full[n - 1]) for n in range(at - YEAR + 1, at + 1)]
     return {"at": at, "year": full[at] / full[at - YEAR] - 1, "quarter": full[at] / full[at - QUARTER] - 1, "swing": pstdev(steps)}
+
+
+def moved(prices, day, until):
+    """How far the price went between two days, without dividends. None when there is no price for one of them."""
+    days, close = prices["days"], prices["close"]
+    a, b = (bisect_right(days, d) - 1 for d in (day, until))
+    return None if min(a, b) < 0 or day - days[a] > PAUSE or until - days[b] > PAUSE else close[b] / close[a] - 1
+
+
+def band(move):
+    """The band of MOVES a move falls in: 0 is a loss of more than 90%."""
+    return bisect_right(MOVES, 100 * move)
 
 
 def market_value(counts, prices, day):
@@ -220,7 +234,8 @@ def _year(year):
     """All cases of one June 30."""
     past, filed, tickers, folder = (_shared[k] for k in ("past", "filed", "tickers", "prices"))
     day, text = _day(f"{year}-06-30"), f"{year}-06-30"
-    market = price_facts(_shared["market"], day)
+    market, end = price_facts(_shared["market"], day), _day(f"{year + 1}-06-30")
+    rise = moved(_shared["market"], day, end)
     companies, more = [], {}
     for cik, one in past.items():
         rating, known = one["ratings"].get(text), filed.get(cik)
@@ -242,13 +257,13 @@ def _year(year):
             if sales:
                 ratios["sales / enterprise value"] = (sales[-1][2] / (value + (ratios.get("debt / assets", (None,))[0] or 0) * rating["assets"]), "valid")
         companies.append(Company(cik, str(cik), "standard", rating["sic"], rating["assets"], ratios, rating["first_day"], rating["period_end"]))
-        more[cik] = rating, known, traded, sales
+        more[cik] = rating, known, traded, sales, moved(prices, day, end) if traded else None
     scores = factor_scores(companies, rank(companies))
     read = lambda cik, name: (lambda s: s[0] if isinstance(s, tuple) else s)(scores[cik].get(name))
     against = lambda traded: {"year": traded["year"] - market["year"], "quarter": traded["quarter"] - market["quarter"], "swing": traded["swing"]}
     cases = []
     for company in companies:
-        rating, known, traded, sales = more[company.id]
+        rating, known, traded, sales, later = more[company.id]
         business = [read(company.id, name) for name in BUSINESS]
         if sum(b is not None for b in business) < 3:
             continue
@@ -257,12 +272,14 @@ def _year(year):
         whole = lambda v: None if v is None else round(v)
         cases.append([company.id, year, *map(whole, business), None if growth is None else round(100 * growth),
                       round(sales[-1][2] / 1e6) if sales else None, whole(rating["net_income"] / 1e6 if rating["net_income"] is not None else None),
-                      None if tag is None else min(9, int(tag / 10)), against(traded) if traded else None, known["reports"][text]])
-    return cases, {"year": round(100 * market["year"]), "swing": round(100 * market["swing"] * math.sqrt(YEAR))}
+                      None if tag is None else min(9, int(tag / 10)), against(traded) if traded else None, known["reports"][text],
+                      *((None, None) if later is None else (band(later), band(later - rise)))])
+    return cases, {"year": round(100 * market["year"]), "next": round(100 * rise), "swing": round(100 * market["swing"] * math.sqrt(YEAR))}
 
 
 COLUMNS = ["company", "year", "growth", "profitability", "strength", "quality", "sales growth, %", "sales, $ million", "profit, $ million",
-           "price tag, 9 is cheapest", "year against the market", "three months against the market", "usual swings", "report"]
+           "price tag, 9 is cheapest", "year against the market", "three months against the market", "usual swings", "report",
+           "band of the next year", "the same, against the market"]
 PRICED = 10  # the column where the price-based figures start
 
 
@@ -283,10 +300,10 @@ def build(store, workers=4):
         years = dict(zip(range(FIRST, LAST + 1), pool.map(_year, range(FIRST, LAST + 1), chunksize=1)))
     cases = [case for found, _ in years.values() for case in found]
     cuts = {name: limits([case[PRICED][name] for case in cases if case[PRICED]]) for name in ("year", "quarter", "swing")}
-    cases = [[*case[:PRICED], *(bisect_right(cuts[n], case[PRICED][n]) if case[PRICED] else None for n in cuts), case[-1]] for case in cases]
+    cases = [[*case[:PRICED], *(bisect_right(cuts[n], case[PRICED][n]) if case[PRICED] else None for n in cuts), *case[PRICED + 1:]] for case in cases]
     used = sorted({case[0] for case in cases})
     companies = {cik: [names(known[cik], wanted[cik]), tickers.get(cik) if (store / "past" / "prices" / f"{tickers.get(cik)}.json").exists() else None, [e for e in filed[cik]["endings"] if e[1] > wanted[cik][0]]] for cik in used}
-    return {"columns": COLUMNS, "market": {year: m for year, (_, m) in years.items()}, "limits": {n: [round(v, 4) for v in c] for n, c in cuts.items()}, "companies": companies, "cases": cases}
+    return {"columns": COLUMNS, "market": {year: m for year, (_, m) in years.items()}, "limits": {n: [round(v, 4) for v in c] for n, c in cuts.items()}, "moves": MOVES, "companies": companies, "cases": cases}
 
 
 def after(found, case, days=365):
@@ -306,4 +323,4 @@ if __name__ == "__main__":
     for year in range(FIRST, LAST + 1):
         cases = [c for c in found["cases"] if c[1] == year]
         ends = [after(found, c) for c in cases]
-        print(year, len(cases), "with prices", sum(c[10] is not None for c in cases), {w: ends.count(w) for w in ("bankrupt", "bought", "left", "silent")})
+        print(year, len(cases), "with prices", sum(c[10] is not None for c in cases), "with a next year", sum(c[-1] is not None for c in cases), {w: ends.count(w) for w in ("bankrupt", "bought", "left", "silent")})
