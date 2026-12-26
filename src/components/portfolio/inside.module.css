@@ -1,0 +1,21 @@
+/* Inside your funds: each company with what is owned directly (dark) and through funds (light). */
+.box { margin-bottom: 30px; }
+.box h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; }
+.box p { margin: 0 0 8px; font-size: 14px; }
+.key { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--mute); }
+.key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--slate); }
+.key span + span i, .bar .via { background: color-mix(in srgb, var(--slate) 42%, var(--bg)); }
+.box ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px 32px; margin: 0 0 12px; padding: 0; list-style: none; }
+.box li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.box li a { overflow: hidden; padding-block: 6px; color: var(--ink); text-overflow: ellipsis; text-underline-offset: 3px; white-space: nowrap; }
+.box li b { font-variant-numeric: tabular-nums; }
+.bar { display: flex; grid-column: 1 / 3; gap: 2px; height: 14px; }
+.bar i { height: 100%; background: var(--slate); }
+.box li small { grid-column: 1 / 3; font-size: 13px; color: var(--mute); }
+.box details { margin-top: 6px; font-size: 14px; }
+.box summary { display: flex; align-items: center; min-height: 44px; width: max-content; color: var(--slate); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.box details p { max-width: 70ch; line-height: 1.5; color: var(--mute); }
+.box details a { color: inherit; text-underline-offset: 3px; }
+/* a phone starts with three companies, so that the map is not far down */
+.phone { display: none; }
+@media (max-width: 640px) { .few li:nth-child(n + 4) { display: none; } .phone { display: inline-block; } }

@@ -19,6 +19,7 @@ import { OlderTrades } from "./older";
 import { RoughRide } from "./rough-ride";
 import { SinceTab, sinceWords, useBriefing } from "./since";
 import { SharedReasons } from "./shared";
+import { InsideFunds } from "./inside";
 import { MovedTogether } from "./together";
 import page from "./portfolio.module.css";
 import base from "./answer.module.css";
@@ -84,7 +85,7 @@ export function PortfolioPlans(props: Props) {
         <WeeklyOffer />
       </>)}
       {panel("decided", <><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /><OlderTrades /><Moments /></>)}
-      {panel("map", <><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
+      {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <Stocks plain lines={lines} signals={signals} quotes={quotes} since={past.since} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
       {panel("did", <><Results inside plain />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
