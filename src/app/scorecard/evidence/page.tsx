@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NotAdvice } from "@/components/not-advice";
 import { CONFLICT_TEST } from "@/lib/chart-rules/conflict.js";
-import { NO_PRICES, ON_REPORT, RESULTS, type Fact } from "@/lib/conflict-results";
+import { NO_PRICES, NO_REPORTS, ON_REPORT, RESULTS, type Fact } from "@/lib/conflict-results";
 import styles from "./evidence.module.css";
 
 export const metadata: Metadata = {
@@ -55,7 +55,7 @@ export default function EvidencePage() {
             <p><b>Within three months:</b> {p.big}</p>
           </div>
         ))}
-        <p className={styles.note}>Most of those stocks were jumpy to begin with. Measured against each stock’s own usual swings, none of the differences held up.</p>
+        <p className={styles.note}>Most of those stocks were jumpy to begin with. Measured against each stock’s own usual swings, one difference was left, and only just: companies doing badly while their price fell made an unusually large move in about 4 of 100 cases, the others in the first table in 2 or 3.</p>
       </section>
 
       <section aria-labelledby="tag" data-part="Reports and price tags">
@@ -71,10 +71,11 @@ export default function EvidencePage() {
       <section aria-labelledby="how" data-part="How we tested">
         <h2 id="how">How we tested, and the limits</h2>
         <ul>
-          <li><b>Companies are missing.</b> We only have prices for companies still listed in December 2026. For about {NO_PRICES} in 100 cases there are none, often because the company failed or was bought. That can make weak companies look better than they were.</li>
+          <li><b>Companies that are gone count too.</b> If one was bought or failed, we use prices from SEC files, up to its last one. About {NO_PRICES} in 100 cases still have no price.</li>
+          <li><b>Except for earnings reports.</b> We have no old forecasts for companies that are gone. That leaves out about {NO_REPORTS} in 100, often companies that failed or were bought, and can make a miss look less bad than it was.</li>
           <li><b>Only what was known then.</b> We used company figures filed by June 30 of each year, and each earnings report on its own day. A few analyst forecasts may have been corrected later.</li>
           <li><b>The rules came first.</b> We wrote down what counts before looking. A difference had to be clear across the years, and point the same way in {from} to 2018 and 2019 to {to}.</li>
-          <li><b>Luck still plays a part.</b> With shuffled results, about 1 comparison in 110 passed. We made about 70.</li>
+          <li><b>Luck still plays a part.</b> With shuffled results, about 1 comparison in 190 passed. We made about 70.</li>
           <li><b>“Not dependable” is not “none”.</b> A small difference could be hidden in the ups and downs of {to - from + 1} years.</li>
           <li><b>Close to the card, not the same.</b> For years past, a price counts as rising or falling after a move of over 5% in a year. The card on Charts reads highs and lows. The price tag here uses three of its four comparisons.</li>
           <li><b>A very large move</b> means ending three months more than 25 points above or below the S&amp;P 500. For reports, we count from the day after, and only when the price moved 3% or more on it.</li>
