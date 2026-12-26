@@ -83,6 +83,12 @@ const DEFS = /** @type {const} */ ({
   equalApart: { rule: 'chart-shapes', value: 15, unit: 'candles', label: 'Fewest candles between equal highs (or lows)' },
   cupShortest: { rule: 'chart-shapes', value: 35, unit: 'candles', label: 'Shortest cup' },
   cupLongest: { rule: 'chart-shapes', value: 250, unit: 'candles', label: 'Longest cup' },
+  levelSide: { rule: 'price-levels', value: 5, unit: 'candles', label: 'Candles on each side that must be lower (or higher) for a turning point' },
+  levelWidth: { rule: 'price-levels', value: 1, unit: 'x', label: 'Turning points this close count as the same price, in typical candle sizes' },
+  levelApart: { rule: 'price-levels', value: 10, unit: 'candles', label: 'Fewest candles between the first and the last turn' },
+  levelBreak: { rule: 'price-levels', value: 0.5, unit: 'x', label: 'How far past it a close must be to break it, in typical candle sizes' },
+  levelFar: { rule: 'price-levels', value: 8, unit: 'x', label: 'Farthest from the price, in typical candle sizes' },
+  levelMost: { rule: 'price-levels', value: 0.4, unit: '%', label: 'Farthest from the price, as a share of it' },
 });
 
 /** @typedef {keyof typeof DEFS} SettingKey */

@@ -6,9 +6,10 @@
 import * as LC from 'lightweight-charts';
 import { LESSON_VIDEOS, ruleById, RULES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, LEVEL_CAVEAT, plainLevel, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { factVerdict } from '@/lib/chart-rules/facts';
 import { gainWords, shareWords } from '@/lib/chart-rules/position';
+import { findLevels } from '@/lib/chart-rules/levels';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop } from '@/lib/chart-rules/decide';
 import { readMeans } from '@/lib/chart-rules/means';
@@ -104,6 +105,7 @@ export function mountChart(root, features = {}, hold = {}) {
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
+  S.steps = S.steps !== false; // whether the prices where buyers and sellers stepped in are drawn on it
   S.signs = S.signs !== false; // whether the signs of the chart health are marked on it
   let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
   S.role = plan;
@@ -378,7 +380,8 @@ export function mountChart(root, features = {}, hold = {}) {
     // levels
     if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
 
-    drawShape(cmpData || S.ctype === 'ha' ? null : data, tf, T);
+    const shape = drawShape(cmpData || S.ctype === 'ha' ? null : data, tf, T);
+    drawLevels(cmpData || S.ctype === 'ha' || S.view !== 'setup' ? null : data, tf, T, shape);
 
     // range
     if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data, tf);
@@ -416,13 +419,13 @@ export function mountChart(root, features = {}, hold = {}) {
     chartRead(S.sym);
     ladderRead(S.sym);
   }
-  /** Draws the one shape the chart shows today, if any, and explains it under the chart. */
+  /** Draws the one shape the chart shows today, if any, and explains it under the chart. Returns it. */
   let shapeOpen = false, shapePaint = () => {};
   function drawShape(data, tf, T) {
     const box = $('shape'), s = data && findShape(data);
     box.hidden = !s; box.innerHTML = '';
     shapePaint = () => {};
-    if (!s) return;
+    if (!s) return null;
     if (S.shape) {
       s.lines.forEach(pts => { const l = line(0, T.shape, { lineWidth: 3, lastValueVisible: false }); l.setData(pts.map(p => ({ time: data[p.i].t, value: p.p }))); });
       const dots = line(0, T.shape, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 5 });
@@ -440,7 +443,41 @@ export function mountChart(root, features = {}, hold = {}) {
       box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
     };
     shapePaint();
+    return s;
   }
+  /**
+   * Draws the nearest price below where buyers stepped in before, and the nearest above where sellers did, over the
+   * period of "My time frame". One that a line of the drawn shape already shows is left out.
+   */
+  let levelsOpen = false, levelsPaint = () => {};
+  function drawLevels(data, tf, T, shape) {
+    const box = $('steps'), span = data?.slice(-Math.round(SPANS[S.role].back * PER_DAY[tf]));
+    const drawn = shape && S.shape ? shape.lines.map(l => l[l.length - 1].p) : [];
+    const list = span ? findLevels(span).filter(x => !drawn.some(p => Math.abs(p - x.p) < x.near)) : [];
+    levelsPaint = () => {};
+    box.hidden = !list.length; box.innerHTML = '';
+    if (!list.length) return;
+    const last = span[span.length - 1].t;
+    if (S.steps) for (const x of list) {
+      const l = line(0, T.ink, { lineWidth: 1, lineStyle: 3, lastValueVisible: true });
+      l.setData([{ time: span[x.turns[0]].t, value: x.p }, { time: last, value: x.p }]);
+      // named where it starts: the end of the line is where the numbers of the signs are
+      LC.createSeriesMarkers(l, [{ time: span[x.turns[0]].t, position: x.side > 0 ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0, color: T.ink, text: x.side > 0 ? 'Buyers' : 'Sellers' }]);
+    }
+    const day = t => typeof t === 'number' || t.slice(0, 4) === last.slice(0, 4) ? when(t).split(',')[0] : longDate(t);
+    levelsPaint = () => {
+      box.innerHTML = `<ul>${list.map(x => `<li><span class="sw" aria-hidden="true"></span><span>${esc(plainLevel(x, money(x.p, S.sym), day(span[x.turns[0]].t)))}</span></li>`).join('')}</ul>`
+        + (levelsOpen ? `<p>${esc(LEVEL_CAVEAT)}</p>` : '')
+        + `<p><button type="button" class="quiet" data-steps="show">${S.steps ? 'Hide from chart' : 'Show on chart'}</button> <button type="button" class="quiet" data-steps="more" aria-expanded="${levelsOpen}">${levelsOpen ? 'Show less' : 'Details'}</button></p>`;
+    };
+    levelsPaint();
+  }
+  on($('steps'), 'click', e => {
+    const what = e.target.closest('button')?.dataset.steps; if (!what) return;
+    const back = () => $('steps').querySelector(`[data-steps="${what}"]`)?.focus({ preventScroll: true });
+    if (what === 'more') { levelsOpen = !levelsOpen; levelsPaint(); back(); }
+    else { S.steps = !S.steps; save(); render(true).then(back); }
+  });
   /**
    * Marks the good and warning signs of the chart health where they happened, with the same numbers in a list below.
    * Picking one brings it closer and shows its lines. They are read from the candles of the main view, so only that view has them.

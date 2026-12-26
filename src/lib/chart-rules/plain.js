@@ -128,6 +128,11 @@ export const HOLD = { day: 'Within a day', short: 'Days to weeks', medium: '1 to
 /* ---------- shapes drawn on the chart (shapes.js) ---------- */
 
 /** What testing showed about these shapes (Dec 2026: 164 large US stocks, daily prices 1995 to 2026). */
+/** @param {import('./levels.js').Level} x @param {string} price @param {string} first the day it first turned there */
+export const plainLevel = (x, price, first) => `${x.side > 0 ? 'Buyers' : 'Sellers'} stepped in near ${price}, ${x.turns.length === 2 ? 'twice' : `${x.turns.length} times`} since ${first}.`;
+/** From the test in levels.js: daily prices, 79,000 times a stock came back to such a price. */
+export const LEVEL_CAVEAT = 'Traders call these support and resistance. They show where the price turned before, not where it will turn next. We tested this on daily prices of 495 US stocks since 1995. When a stock came back to a price where buyers had stepped in, it turned up again 52 times in 100. At any other price it did so 54 times. For sellers it was 43 against 45. These lines do not change the signs.';
+
 export const SHAPE_CAVEAT = 'This helps you read the chart. It does not tell you what comes next: in our tests, stocks did no better after a shape like this than at other times.';
 
 // kind -> [title, what traders call it, what it means]

@@ -119,6 +119,9 @@
 .sf-charts .marks p { margin: 4px 0 0; font-size: 14px; color: var(--mute); }
 .sf-charts .marks .quiet { min-height: 36px; padding: 0; font-size: 14px; }
 @media (max-width: 600px) { .sf-charts .marks .two { grid-template-columns: minmax(0, 1fr); } .sf-charts .marks li button { min-height: 44px; align-items: center; } }
+.sf-charts .steps .sw { width: 18px; height: 0; margin: 0 4px; border-top: 2px dashed var(--ink); border-radius: 0; align-self: center; }
+.sf-charts .steps p { max-width: 68ch; }
+.sf-charts .steps .quiet { margin-right: 14px; }
 .sf-charts .shape { margin-top: 12px; padding: 14px 0 0; border-top: 1px solid var(--rule); }
 .sf-charts .shape .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
 .sf-charts .shape h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 17px; }

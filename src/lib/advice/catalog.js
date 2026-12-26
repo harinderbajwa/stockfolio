@@ -120,6 +120,7 @@ export const SECTIONS = [
         { id: 'index-timing', job: 'info', holds: ['short', 'medium'], why: 'It uses a 21-day average.', does: 'Says whether big technology stocks are above their recent average. Part of the "market is healthy" line.' },
         { id: 'news-candle', job: 'info', holds: ['day', 'short'], why: LAST_DAY, does: 'Notes a sudden, very large move and suggests waiting for it to settle.' },
         { id: 'chart-shapes', name: 'Shapes drawn on the chart', job: 'info', holds: ALL, does: 'Draws one well-known shape when there is a clear one: a range, a triangle, head and shoulders, a cup with a handle, or two or three equal highs or lows. It explains the chart. In our test, no shape told us how a stock would do next.' },
+        { id: 'price-levels', name: 'Where buyers and sellers stepped in', job: 'info', holds: ALL, does: 'Draws the nearest price below where the stock turned up at least twice, and the nearest above where it turned down. It explains the chart. In our test, such a price held no more often than any other price.' },
         { id: 'structure-clarity', job: 'info', holds: ALL, does: 'Checks how often breaks hold on each chart, to suggest the holding time that suits a stock.' },
       ] },
     ],
