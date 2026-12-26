@@ -46,3 +46,13 @@
   .sum button { min-height: 32px; }
   .why { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the groups, folded into one small picture */
+.groups { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 2px 8px; border: 0; border-top: 1px solid var(--rule); background: none; font-size: 13px; text-align: left; }
+.groups:hover { background: var(--bg); }
+.groups:focus-visible { outline-offset: -3px; }
+.groups u { text-underline-offset: 3px; white-space: nowrap; }
+.bars { flex: none; display: flex; gap: 3px; height: 28px; background: linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat; }
+.bars i { width: 6px; margin-bottom: 14px; align-self: flex-end; background: var(--up); }
+.bars .fell { margin: 14px 0 0; align-self: flex-start; background: var(--down); }
+@media (max-width: 760px) { .groups { position: sticky; left: 0; width: calc(100vw - 40px); min-height: 44px; } }

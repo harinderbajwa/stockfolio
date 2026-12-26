@@ -11,9 +11,10 @@ import { AlsoMentioned } from "./also";
 import { Conflict } from "./conflict";
 import { Decide } from "./decide";
 import type { Facts } from "./facts";
-import { Direction, RowPicture } from "./gist";
+import { Direction, PointPicture } from "./gist";
 import { GrowthOdds } from "./odds";
 import { Picture } from "./picture";
+import { Proof } from "./proof";
 import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import "./stock-plan.css";
@@ -41,14 +42,13 @@ export function StockPlan({ x, state, store, fresh }: { x: Facts | null; state: 
 }
 
 function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: PlanStore; fresh: () => void }) {
-  const read = readPoints(x), [at, setAt] = useState("trend"), point = read.points.find((p) => p.id === at) ?? read.points[0], item = state.items[x.sym];
+  const read = readPoints(x), [at, setAt] = useState("trend"), [more, setMore] = useState(false), point = read.points.find((p) => p.id === at) ?? read.points[0], item = state.items[x.sym];
   return (
     <>
       <section className="pl-top" aria-label="Our research">
         <div className="pl-gist">
           <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
-          <ul>{read.rows.map((r) => <li key={r.text}><RowPicture row={r} />{r.text}</li>)}</ul>
-          <span>Our research, the same for every member.</span>
+          <span>Our research, the same for every member</span>
         </div>
         <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
       </section>
@@ -56,15 +56,25 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
         <div className="pl-tiles">
           {read.points.map((p) => (
             <button key={p.id} type="button" aria-pressed={p.id === point.id} onClick={() => setAt(p.id)} onMouseEnter={() => setAt(p.id)} onFocus={() => setAt(p.id)}>
-              <span>{p.label}</span><b>{p.tile}</b><span className={`pl-state ${p.state}`}><i aria-hidden="true" />{WORD[p.state]}</span>
+              <span>{p.label}</span><b>{p.tile}</b><span className={`pl-state ${p.state}`}><i aria-hidden="true" />{WORD[p.state]}</span>{p.pic && <PointPicture row={p.pic} />}
             </button>
           ))}
         </div>
         <div className="pl-detail">
-          <div><h2>{point.head}</h2><p>{point.text}</p></div>
-          <dl>{point.used.slice(0, 5).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          <div>{point.rule && <><h3>How we work it out</h3><p>{point.rule}</p></>}</div>
-          <div>{point.test && <><h3>Can you rely on it?</h3><p>{point.test}</p></>}</div>
+          <div><h2>{point.head}</h2>{point.brief && <p title={point.brief}>{point.brief}</p>}</div>
+          <dl>{point.few.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl>
+          <div className="pl-behind">
+            {point.proof && <Proof of={point.proof} />}
+            {(point.rule || point.test) && <button type="button" className="link" aria-expanded={more} aria-controls="pl-more" onClick={() => setMore(!more)}>{more ? "Hide details" : "Details"}</button>}
+          </div>
+          {more && (point.rule || point.test) && (
+            <div className="pl-why" id="pl-more">
+              {point.text !== point.brief && <div><h3>In full</h3><p>{point.text}</p></div>}
+              {point.used.length > 0 && point.used.some(([, v], i) => v !== point.few[i]?.[1]) && <div><h3>Every number</h3><dl>{point.used.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>}
+              {point.rule && <div><h3>How we work it out</h3><p>{point.rule}</p></div>}
+              {point.test && <div><h3>{point.proof?.kind === "record" || point.proof?.kind === "past" ? "What our tests showed" : "Good to know"}</h3><p>{point.test}</p></div>}
+            </div>
+          )}
         </div>
       </section>
       <Conflict x={x} />
@@ -197,7 +207,7 @@ export function PlanStrip({ owned, state, current, open }: { owned: string[]; st
   list.sort((a, b) => Number(b.k === "look") - Number(a.k === "look") || a.s.localeCompare(b.s));
   return (
     <div className="pl-strip" role="group" aria-label="Your stocks and plans">
-      {list.map(({ s, k }) => <button key={s} type="button" aria-pressed={s === current} onClick={() => open(s)}><b>{s}</b><span className={k}><i aria-hidden="true" />{STAND[k]}</span></button>)}
+      {list.map(({ s, k }) => <button key={s} type="button" aria-pressed={s === current} onClick={() => open(s)}><b>{s}</b><span className={k} title={STAND[k]}><i aria-hidden="true" />{k === "none" ? <span className="sr-only">{STAND[k]}</span> : STAND[k]}</span></button>)}
     </div>
   );
 }

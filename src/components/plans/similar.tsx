@@ -60,8 +60,8 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
     <>
       <div className="pl-saw">
         <h2>Similar past situations</h2>
-        <p>The company most like {name} now, on June 30 of each year.</p>
-        <p><b>{rose} of {matches.length}</b> rose over the next year. <b>{beat}</b> beat the S&amp;P 500. That does not tell what comes next.</p>
+        <p>The company most like {name} now, in each past year.</p>
+        <p><b>{rose} of {matches.length}</b> rose the next year, <b>{beat}</b> beat the S&amp;P 500. Not a forecast.</p>
         {matches.filter((q) => q.alike.length < FEW).length > matches.length / 2 && <p>Few are really alike, because {name} is unusual right now.</p>}
         <p className="pl-key"><span><i className="bar" aria-hidden="true" />The stock</span><span><i className="tick" aria-hidden="true" />S&amp;P 500</span>{matches.some((q) => q.alike.length < FEW) && <span><i className="bar pale" aria-hidden="true" />Less alike</span>}</p>
       </div>
@@ -85,11 +85,11 @@ function Cases({ s, sym, name }: { s: Similar; sym: string; name: string }) {
           </tbody>
         </table>
         <details>
-          <summary>Can you rely on it?</summary>
+          <summary>About this comparison</summary>
           <div>
             <p><b>Not for what comes next.</b> We tried this on {SIMILAR_TEST.cases.toLocaleString("en-US")} past cases. How the matches did said nothing about how the stock itself did against the S&amp;P 500 a year later.</p>
             <p><b>Some companies can’t be in the picture.</b> We have no prices for most companies that were bought or failed. Of the {nearby.count} cases closest in business and sales, with or without a price, this many were gone a year later: {gone.length ? gone.join(", ") : "none"}.</p>
-            <p><b>How we match.</b> We compare {s.compared.length} things, the business counting double, and use only what was public on that day. Each company appears once. Price moves leave out dividends.</p>
+            <p><b>How we match.</b> We look at June 30 of each year. We compare {s.compared.length} things, the business counting double, and use only what was public on that day. Each company appears once. Price moves leave out dividends.</p>
           </div>
         </details>
       </div>

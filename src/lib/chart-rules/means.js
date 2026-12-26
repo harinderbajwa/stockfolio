@@ -34,8 +34,14 @@ const sec = cik => ({ name: 'Its reports at the SEC', url: `https://www.sec.gov/
 export const NOT_USED = 'Analyst ratings and price targets, bets against the stock, insider buying and selling, option prices, and what managers said on the earnings call.';
 
 /**
- * @typedef {{ id: string, head: string, text: string, tag: { word: string, ok: boolean }, used: [string, string][], rule: string, test: string, gap: string, links: { name: string, url: string }[] }} Line
+ * @typedef {{ id: string, head: string, text: string, tag: { word: string, ok: boolean }, used: [string, string][], rule: string, test: string, gap: string, links: { name: string, url: string }[], proof: Proof, brief?: string, few?: [string, string][] }} Line
+ *   proof: what stands behind it, as a small picture (plans/proof.tsx). brief, few: `text` and `used` for the panel on top of Charts, cut to what the headline does not say yet
+ * @typedef {{ kind: 'record' | 'fact' | 'past' | 'gap', word: string, sub: string, n?: number }} Proof n: right so many times in 10
  */
+/** @returns {Proof} */
+const fact = (word, sub = '') => ({ kind: 'fact', word, sub });
+/** @returns {Proof} */
+const record = (inside, sub, word = 'Right') => ({ kind: 'record', n: Math.round(inside / 10), word: `${word} ${Math.round(inside / 10)} times in 10`, sub });
 
 /** What the last highs and lows did. */
 function trendLine({ sym, L, bias, now, exact }) {
@@ -47,8 +53,10 @@ function trendLine({ sym, L, bias, now, exact }) {
     tag: !none && long && S ? { word: 'Tested, does not predict', ok: false } : UNTESTED, used: [last('H'), last('L'), ['Price now', exact(now)]].filter(Boolean),
     rule: 'Last two highs and last two lows both going up: rising. Both going down: falling. Anything else: no clear direction.',
     test: none ? 'There is nothing to test yet.' : !S ? 'Not tested by itself.' : !long ? 'Not tested for a holding time this short. For longer ones it did not predict the price.'
-      : `No, it does not predict. After ${S < 0 ? 'a fall like this' : 'a rise like this'}, prices did about as well as ${S < 0 ? 'at other times' : 'other stocks did'} (164 large US stocks, 1995 to 2026).`,
+      : `It does not predict. After ${S < 0 ? 'a fall like this' : 'a rise like this'}, prices did about as well as ${S < 0 ? 'at other times' : 'other stocks did'} (164 large US stocks, 1995 to 2026).`,
     gap: 'Where it goes from here. No signal we tested could tell.', links: [yahoo(sym)],
+    brief: none ? 'It needs more past prices.' : S ? `${S > 0 ? 'Higher' : 'Lower'} highs and ${S > 0 ? 'higher' : 'lower'} lows.` : 'Its highs and lows point different ways.',
+    proof: none ? { kind: 'gap', word: 'Nothing to show yet', sub: '' } : { kind: 'past', word: 'Shows the past, not the future', sub: '' },
   };
 }
 
@@ -67,10 +75,12 @@ function fallLine({ sym, drop, groupState }) {
     id: 'fall', head, text: c.kind === 'small' ? `${base}${theirs}. No real fall to look into.` : `${base}${theirs}.${suggest}`, tag: like != null ? TESTED : g ? { word: 'Fact, not used in the answer', ok: false } : FACT, used,
     rule: like != null ? `We see how much of the fall its industry alone would suggest, from how ${sym} moved with it over the year before. Half or more counts as most of it.`
       : 'If the market fell at least half as much over the same days, we say it fell with the market.',
-    test: like != null ? `Yes, over one and three months: closer to the real fall than the S&P 500 ${T.closer} times in 100, in ${T.falls.toLocaleString('en-US')} falls of 15% or more. It does not say what comes next.`
-      : g ? g.tested ? 'Too little history to compare it with its industry.' : `No. Its industry fund is one of ${T.funds - T.passed} (of ${T.funds}) that did not clearly beat the S&P 500 in our test. So we show what it did, not how much of the fall it explains.`
+    test: like != null ? `Over one and three months it came closer to the real fall than the S&P 500 ${T.closer} times in 100, in ${T.falls.toLocaleString('en-US')} falls of 15% or more. It does not say what comes next.`
+      : g ? g.tested ? 'Too little history to compare it with its industry.' : `Its industry fund is one of ${T.funds - T.passed} (of ${T.funds}) that did not clearly beat the S&P 500 in our test. So we show what it did, not how much of the fall it explains.`
         : groupState === 'failed' ? 'Its industry did not load, so this only compares it with the market.' : 'This only compares two numbers. We have no fund for its industry.',
     gap: `Why ${g ? 'its industry' : 'the market'} moved. Moving together does not prove a cause.`, links,
+    brief: c.kind === 'small' ? 'No real fall to look into.' : '', few: like != null ? [...used.slice(0, 3), used[4]] : used,
+    proof: like != null ? record(T.closer, `than the market alone, in ${T.falls.toLocaleString('en-US')} falls`, 'Closer') : fact('Prices, side by side', 'From Yahoo Finance'),
   };
 }
 
@@ -82,15 +92,15 @@ function rangeLine({ sym, now, ride, outlook, week, earnings, pos, about, exact 
     used: [['Price now', exact(now)], ['How bumpy it is', ride.ride.name], week && [week.report ? 'In a week, with an earnings report' : week.sure ? 'In a week' : 'In a week, if no earnings report comes', `${about(week.low)} to ${about(week.high)}`],
       earnings && ['Usual move around an earnings report', `${percent(earnings.usual)}, up or down`], earnings && [`Biggest of its last ${earnings.count}`, percent(earnings.biggest)]].filter(Boolean),
     rule: o ? o.rule : 'We stretch the size of its daily moves, over the last three months and the last year, to three months ahead.',
-    test: o ? o.test : `Yes. The price ended inside the range ${T.inside}% of the time (${T.stocks} US stocks, ${T.from} to ${T.to}), and ${T.crash}% in the 2008 crash.${week?.report ? ` In weeks with an earnings report it was ${EVENT_TEST.week.report}%.` : ''}`,
-    gap: 'News that nobody expects. About 2 times in 10 the price ends outside the range.', links: [{ name: 'How our ranges are doing now', url: '/scorecard' }, yahoo(sym)],
+    test: o ? o.test : `The price ended inside the range ${T.inside}% of the time (${T.stocks} US stocks, ${T.from} to ${T.to}), and ${T.crash}% in the 2008 crash.${week?.report ? ` In weeks with an earnings report it was ${EVENT_TEST.week.report}%.` : ''}`,
+    gap: 'News that nobody expects. About 2 times in 10 the price ends outside the range.', brief: 'How far it may move, not which way.', proof: record(o?.inside ?? T.inside, o?.on ?? `${T.stocks} US stocks, ${T.from} to ${T.to}`), links: [{ name: 'How our ranges are doing now', url: '/scorecard' }, yahoo(sym)],
   };
 }
 
 function stakeLine({ sym, now, pos, weight, fall, heavy, exact, about }) {
   if (!pos.shares) return {
     id: 'stake', head: 'Add how many shares you own to see what is at stake', text: 'Then we can say what a fall would mean for you in dollars.', tag: YOURS, used: pos.paid ? [['You paid', exact(pos.paid)], ['Price now', exact(now)]] : [['Price now', exact(now)]],
-    rule: 'Shares times the price is what they are worth.', test: 'Nothing to test: this is a sum.', gap: 'How many shares you have.', links: [],
+    rule: 'Shares times the price is what they are worth.', test: 'This is a sum.', gap: 'How many shares you have.', links: [], proof: fact('Your own numbers'),
   };
   const falls = fall != null && fall <= -0.1; // below that it hardly moved with the market, and the figure would only sound safe
   const worth = pos.shares * now, part = weight && (weight.share < 0.01 ? 'under 1%' : `${Math.round(weight.share * 100)}%`), gain = pos.paid ? (now - pos.paid) * pos.shares : null;
@@ -101,7 +111,7 @@ function stakeLine({ sym, now, pos, weight, fall, heavy, exact, about }) {
     used: [['Shares × price', `${pos.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })} × ${exact(now)}`], pos.paid && ['You paid', `${exact(pos.paid)} a share`], part && ['Its part of the stocks you entered', part], fall != null && ['If the market fell 20%', falls ? `about ${percent(fall)} down` : 'can’t say: it hardly moved with the market in the past year']].filter(Boolean),
     rule: 'Above 25% of your stocks in one company, we say it is a lot. The market figure uses how it moved with the S&P 500 over the past year, pulled a third of the way to average.',
     test: 'The market figure was tested on mixes of up to 20 stocks, and was close in 8 of 9 market falls since 1998. For one stock alone it is rougher.',
-    gap: 'Your savings, your debts and when you need the money. Those matter more than any signal.', links: [],
+    gap: 'Your savings, your debts and when you need the money. Those matter more than any signal.', links: [], proof: fact('Your own numbers'),
   };
 }
 
@@ -138,7 +148,9 @@ function companyLine({ now, info, rating }) {
       f.bought ? 'Some growth may come from companies it bought.' : '', rating?.letter ? `We rate it ${rating.letter}, ${rating.title.charAt(0).toLowerCase()}${rating.title.slice(1)}${info.newer ? ', from the report before' : ''}.` : '', info.newer && !info.newer.read ? newerNote(info.newer) : ''].filter(Boolean).join(' '), tag: FACT,
     used: [...rows.map(([a, b, note]) => [a, note ? `${b}, ${note}` : b]), rating?.letter && ['Our company rating', rating.letter]].filter(Boolean),
     rule: `From its reports to the SEC up to ${date(f.end)}, ${f.end.slice(0, 4)}. ${f.debtEnd ? 'It is newer than our ratings, so we read it straight from the SEC, the same way. ' : ''}We only multiply its shares by the price now. Profit includes one-off gains and losses.`,
-    test: rating?.letter ? `The figures are facts. The letter was tested: ${Math.round(T.failedE[0])} to ${Math.round(T.failedE[1])} in 100 E companies got into serious trouble within two years, and about 2 in 100 A companies. We have not shown that better letters mean better share prices.` : 'Nothing to test: these are figures the company reported.',
+    test: rating?.letter ? `The figures are facts. The letter was tested: ${Math.round(T.failedE[0])} to ${Math.round(T.failedE[1])} in 100 E companies got into serious trouble within two years, and about 2 in 100 A companies. We have not shown that better letters mean better share prices.` : 'These are figures the company reported.',
+    brief: info.newer && !info.newer.read ? 'A newer report is out. We have not read it yet.' : rating?.letter ? `We rate it ${rating.letter}, ${rating.title.charAt(0).toLowerCase()}${rating.title.slice(1)}.` : '',
+    few: rows.slice(0, 4).map(([a, b]) => [a, b]), proof: fact('From its own reports', 'Filed with the SEC'),
     gap: 'What happened after its last report, and shares it made or bought back since then.', links: [info.newer && { name: `Its new report, filed ${date(info.newer.filed)}`, url: info.newer.url }, sec(info.cik)].filter(Boolean),
   };
 }
@@ -168,7 +180,8 @@ function reportLine({ sym, daily, market, fund, info }) {
     text: [`Reported ${date(r.day)}${r.when === 'before' ? ' before the market opened' : r.when === 'after' ? ' after the market closed' : ''}.${diff == null || level ? '' : ` Analysts expected ${r.expected < 0 ? `a loss of ${perShare(-r.expected)}` : perShare(r.expected)}.`}`,
       own == null ? 'The market has not closed since, so we can’t show how the price took it.' : `By the next close the price ${moved(own)}${spy == null ? '' : `, while the S&P 500 ${moved(spy)}`}${grp == null ? '' : ` and ${info.group.name} ${moved(grp)}`}.`].join(' '), tag: FACT,
     used: [['Profit per share', perShare(r.actual)], r.expected != null && ['What analysts expected', perShare(r.expected)], own != null && [`${sym}, ${date(a.before.t)} to ${date(a.after.t)}`, upDown(own)], spy != null && ['S&P 500, same days', upDown(spy)], grp != null && [`${cap(info.group.name)}, same days`, upDown(grp)]].filter(Boolean),
-    rule: r.when ? 'We take the last close before the report and the first close after it.' : 'We don’t know the hour of this report, so we take the close of the day before and the close of the day after.', test: 'Nothing to test: these are results and prices. The price often falls on a better result, because the company’s outlook counts too.',
+    rule: r.when ? 'We take the last close before the report and the first close after it.' : 'We don’t know the hour of this report, so we take the close of the day before and the close of the day after.', brief: `Reported ${date(r.day)}${r.when === 'before' ? ', before the market opened' : r.when === 'after' ? ', after the market closed' : ''}.`, proof: fact('Published results', 'From Yahoo Finance and the SEC'),
+    test: 'The price often falls on a better result, because the company’s outlook counts too.',
     gap: 'What the company said about the coming quarters. Yahoo’s figure usually leaves out one-off costs, so it can differ from the official one and from other sites.', links: [{ name: 'Earnings at Yahoo Finance', url: `https://finance.yahoo.com/quote/${encodeURIComponent(sym)}/analysis/` }, told && { name: 'Its announcement at the SEC', url: told.url }, info.cik && sec(info.cik)].filter(Boolean),
   };
 }
@@ -197,7 +210,9 @@ function newsLine({ sym, live, info }) {
     id: 'news', head: !m ? 'No unusually big day in the last week' : !first ? seen ? `We found no news before ${name}` : `We can’t see all the news before ${name}` : early(first) ? `There was news before ${name}` : `News came out during ${name}`, text, tag: FACT,
     used: moves.slice(0, 4).map(d => { const x = best(d); return [`${date(d.day)}: ${upDown(d.move)}`, x ? `${early(x) ? 'after' : 'during it,'} ${what(x)}` : 'nothing found']; }),
     rule: 'A big day beats 80% of its last 60 days. We look for news from the close before it to its own close, as later news can’t be the reason.',
-    test: 'Nothing to test: these are dates and times. Most big days have no single clear reason.',
+    brief: first ? cap(what(first)) : next ? `New: ${what(next)}` : !m && all[0] ? `Newest: ${what(all[0])}, ${date(partOfDay(all[0].at).day)}` : '', few: moves.slice(0, 3).map(d => { const x = best(d); return [`${date(d.day)}, ${upDown(d.move)}`, !x ? 'no news found' : x.words ? `SEC filing: ${x.words}` : x.title]; }),
+    proof: fact('Real headlines and filings', first ? 'They may not be the reason' : ''),
+    test: 'Most big days have no single clear reason.',
     gap: `Whether the news caused the move.${info.headlines ? ` We only see the newest headlines${info.reach ? `, back to ${date(partOfDay(info.reach).day)}` : ''}, and leave out stock tips and lists.` : ''}${info.filings || missing ? '' : ` We don’t follow ${sym}’s filings.`}${missing ? ` We could not load ${missing} right now.` : ''}`,
     links: listed.map(x => ({ name: `${cap(what(x))}, ${stamp(x, days)}`, url: x.url })),
   };
@@ -213,7 +228,7 @@ function changeLine({ sym, L, bias, exact, now }) {
   return {
     id: 'change', head: 'What would change this answer', text, tag: RULE, used: [['Price now', exact(now)], level != null && [S < 0 ? 'The high to beat' : 'The low it is built on', `${exact(level)}, ${upDown(level / now - 1)} from now`]].filter(Boolean),
     rule: 'The answer goes by the same highs and lows as the first line. We read them again each time a new candle closes. It also changes with the time you plan to hold.',
-    test: 'This is where our rule changes its mind. It does not say what happens next.', gap: 'When it will happen, if it does.', links: [yahoo(sym)],
+    test: 'This is where our rule changes its mind. It does not say what happens next.', gap: 'When it will happen, if it does.', links: [yahoo(sym)], proof: fact('Our own rule'),
   };
 }
 
