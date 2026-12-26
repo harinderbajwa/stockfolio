@@ -32,11 +32,11 @@ export const ENOUGH = 5;
 
 const DAY = 86_400_000;
 export const nyDay = (at: string | Date) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const later = (d: string, n: number) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+export const later = (d: string, n: number) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
 const dueOn = (r: LogRow) => later(nyDay(r.at), LOOK_BACK[r.hold_for as RoleId] ?? LOOK_BACK.medium);
 
 /** Deciding to own it, or not to. "Not yet" keeps things as they are. */
-const wantsIt = (r: LogRow) => ["Keep it", "Buy more", "Buy it"].includes(r.text) || (r.text === "Not yet" && r.owned === true);
+const wantsIt = (r: Pick<LogRow, "text" | "owned">) => ["Keep it", "Buy more", "Buy it"].includes(r.text) || (r.text === "Not yet" && r.owned === true);
 
 /** The decisions that count: the last one of each day for each stock, so changing their mind the same day is not two. */
 export function decisions(rows: LogRow[]): LogRow[] {
@@ -61,7 +61,7 @@ export const waiting = (rows: LogRow[], today: string) => {
   return decisions(rows).filter((d) => dueOn(d) <= today && !done.has(d.id) && reasonOf(d, rows)).length;
 };
 
-function move(d: LogRow, from: string, to: string, own: Past | null | undefined, spy: Prices): LookBack["moved"] {
+export function move(d: Pick<LogRow, "price" | "text" | "owned">, from: string, to: string, own: Past | null | undefined, spy: Prices): LookBack["moved"] {
   if (!own?.days.length) return null;
   const prices = new Prices(own), a = prices.close(from), b = prices.close(to), i = spy.close(from), j = spy.close(to);
   if (!a || !b || !i || !j) return null;

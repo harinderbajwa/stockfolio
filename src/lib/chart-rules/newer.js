@@ -85,3 +85,46 @@ export function newerFigures(facts, old, report) {
     bought: spent && owned && spent >= LARGE_PURCHASE * owned ? spent : null,
   };
 }
+
+/** All labels that carry one figure: those that give the figure of the file today, and any that gave the same amounts over the same periods before.
+ * Companies change labels, most of them in 2018, and the periods that both cover tie the two together. */
+function family(facts, labels, read, value, end) {
+  const all = labels.map(l => rowsOf(facts, l)).filter(r => r.length), own = new Set(all.filter(r => same(read(r, end), value)));
+  const key = r => `${r.start ?? ''} ${r.end}`;
+  for (let grown = own.size > 0; grown;) {
+    grown = false;
+    const known = new Map([...own].flat().map(r => [key(r), r.val]));
+    for (const r of all) {
+      if (own.has(r)) continue;
+      const both = r.filter(x => known.has(key(x)));
+      if (both.length >= 3 && both.every(x => same(x.val, known.get(key(x))))) { own.add(r); grown = true; }
+    }
+  }
+  return labels.filter(l => { const r = rowsOf(facts, l); return [...own].some(o => o.length === r.length && o[0] === r[0]); });
+}
+
+/**
+ * What a company's reports showed before one day: only figures filed before it count, also when a later report changed them.
+ * Null when there was no report of the last seven months, or when we can't tell which figures are the right ones.
+ * @param {any} facts `facts` of the SEC's companyfacts
+ * @param {{ sales: number | null, profit: number | null, cash: number | null, shares: number | null, end: string, filed: string }} now today's figures from the file, to know the labels by
+ * @param {string} day
+ */
+export function figuresBefore(facts, now, day) {
+  const seen = r => r.filed < day, then = { 'us-gaap': {}, dei: {} };
+  for (const fam of ['us-gaap', 'dei']) for (const [label, x] of Object.entries(facts?.[fam] ?? {})) then[fam][label] = { units: Object.fromEntries(Object.entries(x.units).map(([u, rows]) => [u, rows.filter(seen)])) };
+  const pick = (labels, read, value) => value == null ? [] : family(facts, labels, read, value, now.end).map(l => rowsOf(then, l)).filter(r => r.length);
+  const sales = pick(SALES, yearTo, now.sales), profit = pick(PROFIT, yearTo, now.profit), cash = pick(CASH, at, now.cash);
+  const end = [...sales, ...profit].flat().filter(r => /^10-[KQ]/.test(r.form)).reduce((m, r) => r.end > m ? r.end : m, '');
+  if (!end || days(end, day) > 213) return null;
+  const agree = (rows, read, d) => { const v = rows.map(r => read(r, d)).filter(x => x != null); return v.length && v.every(x => same(x, v[0])) ? v[0] : null; };
+  const year = agree(sales, yearTo, end), made = agree(profit, yearTo, end), before = back(end, 365);
+  if (year == null && made == null) return null;
+  const filed = [...sales, ...profit].flat().filter(r => r.end === end).reduce((m, r) => !m || r.filed < m ? r.filed : m, '');
+  const every = facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? [], one = every.filter(r => r.filed === now.filed && same(r.val, now.shares)).length > 0;
+  const last = every.filter(seen).reduce((m, r) => r.filed > m ? r.filed : m, ''), counts = every.filter(r => r.filed === last);
+  return {
+    shares: one && counts.length === 1 && days(last, day) <= 213 ? counts[0].val : null, sales: year, salesBefore: year == null ? null : agree(sales, yearTo, before), profit: made,
+    cash: agree(cash, at, end), quarter: agree(sales, quarterTo, end), quarterBefore: agree(sales, quarterTo, before), debt: null, bought: null, end, filed, /** the day the shares were reported */ counted: last,
+  };
+}

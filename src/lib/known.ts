@@ -6,7 +6,7 @@ import { readPoints } from "@/lib/chart-rules/points";
 
 export type State = "good" | "look" | "unknown";
 export type KnownPoint = { label: string; tile: string; state: State; /** the figures behind it */ used: [string, string][] };
-export type Known = { v: 1; points: KnownPoint[]; /** a company, so it reports earnings */ company: boolean; /** the day of its next report, as expected then */ next: string | null };
+export type Known = { v: 1; points: KnownPoint[]; /** a company, so it reports earnings */ company: boolean; /** the day of its next report, as expected then */ next: string | null; /** made later for a trade from before we saved this, from what was public then */ rebuilt?: boolean };
 
 const cut = (s: unknown, n: number) => String(s).slice(0, n);
 
@@ -25,7 +25,7 @@ export function readKnown(v: unknown): Known | null {
     label: p.label, tile: p.tile, state: p.state === "good" || p.state === "look" ? p.state : "unknown",
     used: Array.isArray(p.used) ? p.used.filter((u) => Array.isArray(u) && u.length === 2).map(([a, b]) => [String(a), String(b)]) : [],
   }));
-  return points.length ? { v: 1, points, company: k.company === true, next: typeof k.next === "string" && /^\d{4}-\d\d-\d\d$/.test(k.next) ? k.next : null } : null;
+  return points.length ? { v: 1, points, company: k.company === true, rebuilt: k.rebuilt === true, next: typeof k.next === "string" && /^\d{4}-\d\d-\d\d$/.test(k.next) ? k.next : null } : null;
 }
 
 /** "In 5 days": how far away the next report was on the day of the decision. */

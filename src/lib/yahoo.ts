@@ -78,6 +78,18 @@ export type DailyRow = [string, number, number, number, number, number];
 export async function fetchDaily(sym: string): Promise<{ name: string; rows: DailyRow[] }> {
   const res = await fetchChart(sym, "5y", "1d");
   if (!isUsListing(res.meta)) throw new Error("not a US stock or ETF");
+  return { name: res.meta.longName || res.meta.shortName || sym, rows: closedDays(res) };
+}
+
+/** Closed daily candles from one day up to, but not including, another, also years ago. Per share as counted today, after all splits. */
+export async function fetchDays(sym: string, from: string, to: string): Promise<DailyRow[]> {
+  const body = await getJson(`${BASE}/v8/finance/chart/${encodeURIComponent(sym)}?period1=${Date.parse(from) / 1000}&period2=${Date.parse(to) / 1000}&interval=1d&includePrePost=false`);
+  const res = body?.chart?.result?.[0];
+  if (!res?.meta) throw new Error("no data");
+  return closedDays(res);
+}
+
+function closedDays(res: ChartResult): DailyRow[] {
   const q = res.indicators.quote[0];
   const offset = res.meta.gmtoffset ?? -5 * 3600;
   const now = Date.now() / 1000;
@@ -90,7 +102,7 @@ export async function fetchDaily(sym: string): Promise<{ name: string; rows: Dai
     if (rows.length && rows[rows.length - 1][0] === day) return;
     rows.push([day, +o.toFixed(4), +h.toFixed(4), +l.toFixed(4), +c.toFixed(4), q.volume[i] || 0]);
   });
-  return { name: res.meta.longName || res.meta.shortName || sym, rows };
+  return rows;
 }
 
 /** Robinhood opened in 2013, so no trade in its reports is older. */

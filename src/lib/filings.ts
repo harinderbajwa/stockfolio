@@ -39,10 +39,15 @@ export async function getFilings(cik: string): Promise<{ filings: Filing[]; repo
   }
 }
 
-/** Every figure the company reported to the SEC, a few megabytes. Null when the report is not in there yet. */
-export async function getFacts(cik: string, accession: string): Promise<unknown> {
+const readFacts = async (cik: string) => {
   const r = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik.padStart(10, "0")}.json`, { headers: { "user-agent": "Stockfolio" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`upstream ${r.status}`);
-  const text = await r.text();
+  return r.text();
+};
+/** Every figure the company reported to the SEC, a few megabytes. Null when the report is not in there yet. */
+export async function getFacts(cik: string, accession: string): Promise<unknown> {
+  const text = await readFacts(cik);
   return text.includes(accession) ? JSON.parse(text).facts : null;
 }
+/** The same, whatever the newest report in there is. */
+export const getAllFacts = async (cik: string): Promise<unknown> => JSON.parse(await readFacts(cik)).facts;
