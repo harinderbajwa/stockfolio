@@ -48,7 +48,6 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
       <section className="pl-top" aria-label="Our research">
         <div className="pl-gist">
           <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
-          <span>Our research, the same for every member</span>
         </div>
         <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
       </section>

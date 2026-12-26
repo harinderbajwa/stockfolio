@@ -51,7 +51,6 @@ export function FreshLook({ x, item, state, store, rest, open, leave }: { x: Fac
         <div>
           <h2>What we see today</h2>
           <ul>{points.map((p) => <li key={p.id}><span>{p.label}</span><b>{p.tile}</b><span className={`pl-state ${p.state}`}><i aria-hidden="true" />{WORD[p.state]}</span></li>)}</ul>
-          <small>Our research, the same for every member.</small>
         </div>
       </div>
       <NotAdvice />
