@@ -4,8 +4,8 @@
 
 Each case holds only what had been filed or traded by that day. What came later is kept apart: how a company ended
 (bankruptcy, bought, left the stock market), from its own SEC filings, so companies without a price today stay in the list.
-Prices stay on this machine. The file only says in which tenth of that year's companies a price-based figure fell; the
-website reads the prices of the cases it shows when it shows them.
+Prices stay on this machine. The file only says in which tenth of all cases a price-based figure fell, with the limits
+between the tenths; the website reads the prices of the cases it shows when it shows them.
 """
 import argparse
 import datetime as dt
@@ -210,10 +210,10 @@ def _read(job):
 
 # The cases
 
-def tenths(values):
-    """{key: 0 to 9} by place among the others."""
-    order = sorted(values, key=values.get)
-    return {key: 10 * n // len(order) for n, key in enumerate(order)}
+def limits(values):
+    """The nine values that split a list into tenths."""
+    order = sorted(values)
+    return [order[len(order) * n // 10] for n in range(1, 10)]
 
 
 def _year(year):
@@ -245,7 +245,7 @@ def _year(year):
         more[cik] = rating, known, traded, sales
     scores = factor_scores(companies, rank(companies))
     read = lambda cik, name: (lambda s: s[0] if isinstance(s, tuple) else s)(scores[cik].get(name))
-    placed = {name: tenths({c: m[2][name] for c, m in more.items() if m[2]}) for name in ("year", "quarter", "swing")}
+    against = lambda traded: {"year": traded["year"] - market["year"], "quarter": traded["quarter"] - market["quarter"], "swing": traded["swing"]}
     cases = []
     for company in companies:
         rating, known, traded, sales = more[company.id]
@@ -257,12 +257,13 @@ def _year(year):
         whole = lambda v: None if v is None else round(v)
         cases.append([company.id, year, *map(whole, business), None if growth is None else round(100 * growth),
                       round(sales[-1][2] / 1e6) if sales else None, whole(rating["net_income"] / 1e6 if rating["net_income"] is not None else None),
-                      None if tag is None else min(9, int(tag / 10)), *(placed[n].get(company.id) for n in ("year", "quarter", "swing")), known["reports"][text]])
+                      None if tag is None else min(9, int(tag / 10)), against(traded) if traded else None, known["reports"][text]])
     return cases, {"year": round(100 * market["year"]), "swing": round(100 * market["swing"] * math.sqrt(YEAR))}
 
 
 COLUMNS = ["company", "year", "growth", "profitability", "strength", "quality", "sales growth, %", "sales, $ million", "profit, $ million",
-           "price tag, 9 is cheapest", "price over a year", "price over three months", "usual swings", "report"]
+           "price tag, 9 is cheapest", "year against the market", "three months against the market", "usual swings", "report"]
+PRICED = 10  # the column where the price-based figures start
 
 
 def build(store, workers=4):
@@ -281,9 +282,11 @@ def build(store, workers=4):
     with Pool(workers) as pool:  # the workers get _shared with them
         years = dict(zip(range(FIRST, LAST + 1), pool.map(_year, range(FIRST, LAST + 1), chunksize=1)))
     cases = [case for found, _ in years.values() for case in found]
+    cuts = {name: limits([case[PRICED][name] for case in cases if case[PRICED]]) for name in ("year", "quarter", "swing")}
+    cases = [[*case[:PRICED], *(bisect_right(cuts[n], case[PRICED][n]) if case[PRICED] else None for n in cuts), case[-1]] for case in cases]
     used = sorted({case[0] for case in cases})
     companies = {cik: [names(known[cik], wanted[cik]), tickers.get(cik) if (store / "past" / "prices" / f"{tickers.get(cik)}.json").exists() else None, [e for e in filed[cik]["endings"] if e[1] > wanted[cik][0]]] for cik in used}
-    return {"columns": COLUMNS, "market": {year: m for year, (_, m) in years.items()}, "companies": companies, "cases": cases}
+    return {"columns": COLUMNS, "market": {year: m for year, (_, m) in years.items()}, "limits": {n: [round(v, 4) for v in c] for n, c in cuts.items()}, "companies": companies, "cases": cases}
 
 
 def after(found, case, days=365):

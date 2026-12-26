@@ -3,7 +3,7 @@ from datetime import date
 
 from rating.app import pack, plain_figures
 from rating.groups import grouped, groups, insurer_scores
-from rating.history import endings, market_value, names, price_facts, tenths
+from rating.history import endings, limits, market_value, names, price_facts
 from rating.model import FACTORS, LIMITED, NOT_ENOUGH, NOT_RATED, PARTIAL, RATIOS, SUFFICIENT, registry
 from rating.odds import group, share, yearly
 from rating.outcomes import bankrupt, chance_lower, distress, out_of_order, rank_correlation
@@ -276,8 +276,9 @@ class PastCases(unittest.TestCase):
         one = {"name": "Old Winddown", "former": [["BED BATH", "2000-01-01", "2023-09-20"], ["FIRST", "1992-01-01", "1999-01-01"]]}
         self.assertEqual(names(one, ["2012-06-30"]), [["BED BATH", "2023-09-20"], ["Old Winddown", None]])
 
-    def test_tenths(self):
-        self.assertEqual(sorted(tenths({n: n for n in range(20)}).values()), sorted(list(range(10)) * 2))
+    def test_limits_make_tenths(self):
+        cuts = limits(range(200))
+        self.assertEqual(cuts, list(range(20, 200, 20)))
 
 
 if __name__ == "__main__":
