@@ -13,6 +13,7 @@ import type { Facts } from "./facts";
 import { Direction, RowPicture } from "./gist";
 import { GrowthOdds } from "./odds";
 import { Picture } from "./picture";
+import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import "./stock-plan.css";
 
@@ -66,6 +67,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
         </div>
       </section>
       <Conflict x={x} />
+      <SimilarPast x={x} />
       {x.own ? <section className="pl-plan one"><p>Plans are for US stocks, funds and crypto. This is your own file, so there is nothing for us to watch.</p></section>
         : <Plan x={x} item={item} state={state} store={store} look={fresh} />}
       <NotAdvice />

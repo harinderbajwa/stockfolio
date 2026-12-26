@@ -83,6 +83,43 @@
 .pl-around dl div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--rule); }
 .pl-around dd { margin: 0; font-weight: 600; text-align: right; }
 
+/* similar past situations: one case from each year */
+.pl-past-cases { display: grid; grid-template-columns: minmax(210px, 270px) minmax(0, 1fr); gap: 10px 36px; min-height: 128px; box-sizing: border-box; padding: 14px; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.45; }
+.sf-charts .pl-past-cases h2 { margin: 0 0 3px; font-size: 20px; line-height: 1.3; }
+.sf-charts .pl-past-cases h3 { margin: 0 0 3px; font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
+.pl-past-cases p { margin: 0 0 4px; text-wrap: pretty; }
+.sf-charts .pl-past-cases .link { min-height: 28px; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pl-key { display: flex; flex-wrap: wrap; gap: 0 16px; white-space: nowrap; font-size: 14px; color: var(--mute); }
+.pl-key span { display: flex; align-items: center; gap: 7px; }
+.pl-key i { width: 14px; height: 14px; background: linear-gradient(90deg, var(--up) 50%, var(--down) 50%); }
+.pl-key .tick { height: 3px; background: var(--ink); }
+.pl-years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.sf-charts .pl-years button { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; row-gap: 2px; justify-items: stretch; height: 212px; min-width: 0; padding: 4px 0 2px; border: 0; background: none; color: var(--ink); text-align: center; }
+.sf-charts .pl-years button[aria-pressed="true"] { background: var(--panel); box-shadow: inset 0 -3px 0 var(--ink); }
+.sf-charts .pl-years button:focus-visible { outline-offset: -3px; }
+.pl-years b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.sf-charts .pl-years small { padding-bottom: 3px; font-size: 14px; line-height: 1.25; color: var(--mute); }
+.sf-charts .pl-years .pl-who { padding: 4px 0 0; color: var(--ink); }
+.pl-past-cases .pale { opacity: .4; }
+.sf-charts .pl-years button[aria-pressed="true"] small { color: var(--ink); font-weight: 600; }
+.pl-years button > span { position: relative; background: linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat; }
+.pl-years i { position: absolute; left: 24%; right: 24%; }
+.pl-years .up { background: var(--up); } .pl-years .down { background: var(--down); }
+.pl-years .tick { left: 12%; right: 12%; height: 3px; margin-top: -1.5px; background: var(--ink); box-shadow: 0 0 0 1px var(--bg); }
+.pl-case { grid-column: 2; display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.2fr); gap: 8px 36px; padding-top: 6px; }
+.pl-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.pl-links a { min-height: 28px; line-height: 28px; }
+.pl-case table { width: 100%; align-self: start; border-collapse: collapse; font-size: 14px; }
+.pl-case :is(th, td) { padding: 3px 0; border-bottom: 1px solid var(--rule); text-align: right; font-weight: 600; vertical-align: baseline; }
+.pl-case :is(th, td) + :is(th, td) { padding-left: 14px; white-space: nowrap; }
+.pl-case th:first-child { text-align: left; font-weight: 400; }
+.pl-case thead th { color: var(--mute); font-weight: 400; }
+.pl-case tbody i { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--ink); }
+.pl-case .apart i { background: none; }
+.pl-case details { grid-column: 1 / -1; font-size: 14px; }
+.pl-case summary { min-height: 24px; cursor: pointer; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; }
+.pl-case details > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 6px 32px; padding-top: 6px; }
+
 /* a fresh look: nothing else on the page, because the rest shows what they paid */
 .planfirst:has(> .pl-fresh) > :not(.topline, .pl-fresh, footer) { display: none !important; }
 .pl-fresh:not(.pl-wait) { padding-top: 16px; }
@@ -163,18 +200,23 @@
 
 @media (max-width: 1020px) {
   .pl-two { grid-template-columns: minmax(0, 1fr); }
-  .pl-top, .pl-plan, .pl-conflict { grid-template-columns: minmax(0, 1fr); }
-  .pl-around { grid-column: 1; }
+  .pl-top, .pl-plan, .pl-conflict, .pl-past-cases { grid-template-columns: minmax(0, 1fr); }
+  .pl-around, .pl-case { grid-column: 1; }
   .pl-detail { height: auto; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 }
 @media (max-width: 860px) {
-  .pl-conflict { padding-inline: 0; }
+  .pl-conflict, .pl-past-cases { padding-inline: 0; }
+  .pl-case { grid-template-columns: minmax(0, 1fr); }
+  .pl-case summary, .pl-links a { min-height: 44px; line-height: 44px; }
   .pl-around details { flex-basis: 100%; }
   .pl-around summary { min-height: 44px; line-height: 44px; }
   .pl-strip, .pl-plan, .pl-detail { margin-inline: -20px; }
   .pl-detail { padding-inline: 20px; }
 }
 @media (max-width: 700px) {
+  .pl-years b, .sf-charts .pl-years .pl-who, .pl-years small span, .pl-more { display: none; }
+  .sf-charts .pl-years button { grid-template-rows: minmax(0, 1fr) auto; height: 170px; }
+  .pl-case :is(th, td) + :is(th, td) { padding-left: 8px; white-space: normal; }
   .pl-reason { margin-inline: -20px; padding-inline: 20px; }
   .pl-fresh li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 6px 0; }
   .pl-fresh li b { grid-row: 2; }

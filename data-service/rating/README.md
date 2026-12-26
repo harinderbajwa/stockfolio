@@ -118,7 +118,7 @@ It needs `companyfacts.zip` in the store and `past.pkl`, which `rating.outcomes`
 
 - **How a company ended** comes from its own filings: `bankrupt` (8-K item 1.03), `bought` (the listing ended with a change of control or after a vote on a merger), `left` (the listing ended for another reason, a new holding company included) or `silent` (no report for 300 days). Bankrupt companies often go on, so later cases of them can exist.
 - **Left out:** companies that were already off the stock market on that June 30, or never on it.
-- **Prices are not in the file.** Price-based figures are only given as a tenth of that year's companies, 0 to 9. Companies without a price today keep their place in the list with those fields empty.
+- **Prices are not in the file.** Price-based figures (the past year and three months against the S&P 500, and the usual daily swing) are only given as a tenth of all cases, 0 to 9, with the limits between them under `limits`. Companies without a price today keep their place in the list with those fields empty.
 - **Names** are those of the time; a name with a day beside it was used until then.
 - **Industry** is the SEC's present code, not that of the time.
 
