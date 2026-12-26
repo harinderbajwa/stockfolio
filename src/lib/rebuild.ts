@@ -35,9 +35,7 @@ export const roleThen = (role: RoleId): RoleId => (role === "long" ? "long" : "m
  * Null when there are no prices from before that day, or the ticker belonged to another company.
  * @param price what was paid or got for a share, to notice another company's prices
  */
-export async function rebuild(sym: string, day: string, price: number | null, hold: RoleId): Promise<Known | null> {
-  const key = `${sym} ${day} ${price} ${roleThen(hold)}`, hit = done.get(key);
-  if (hit !== undefined) return hit;
+export async function factsBefore(sym: string, day: string, price: number | null, hold: RoleId) {
   const past = await getPast(sym);
   if (!past) return null;
   const prices = new Prices(past), before = past.days.findLast((d) => d < day);
@@ -73,7 +71,16 @@ export async function rebuild(sym: string, day: string, price: number | null, ho
     ride: readRisk(daily, now), week: null, earnings: null, exact: (v: number) => `$${v.toFixed(2)}`,
     about: (v: number) => `$${v.toLocaleString("en-US", v < 20 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`,
   };
-  const known = knownNow(x as unknown as Facts);
+  return { x, failed, split };
+}
+
+/** The same as the six points of the page, to keep. Null when factsBefore has nothing. */
+export async function rebuild(sym: string, day: string, price: number | null, hold: RoleId): Promise<Known | null> {
+  const key = `${sym} ${day} ${price} ${roleThen(hold)}`, hit = done.get(key);
+  if (hit !== undefined) return hit;
+  const got = await factsBefore(sym, day, price, hold);
+  if (!got) return null;
+  const { x, failed, split } = got, known = knownNow(x as unknown as Facts);
   // The calendar counts profit per share as after today's splits, so beside the price of the time it would mislead.
   const mixed = (k: string) => split && (k === "Profit per share" || k === "What analysts expected");
   const made: Known = { ...known, rebuilt: true, points: known.points.filter((p) => p.label !== "This week").map((p) => ({ ...p, used: p.used.filter(([k]) => !mixed(k)) })) };

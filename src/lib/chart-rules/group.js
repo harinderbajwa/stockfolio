@@ -31,6 +31,8 @@ const FUNDS = {
 };
 /** The tickers of these funds. */
 export const FUND_LIST = Object.keys(FUNDS);
+/** @param {string} fund @returns {string | null} what its companies are called, such as "chip stocks" */
+export const nameOfGroup = fund => FUNDS[fund] ?? null;
 /** Yahoo's sector and industry names. An industry without a fund of its own goes by its sector. */
 const SECTORS = {
   'Technology': 'XLK', 'Communication Services': 'XLC', 'Consumer Cyclical': 'XLY', 'Financial Services': 'XLF', 'Healthcare': 'XLV', 'Industrials': 'XLI',

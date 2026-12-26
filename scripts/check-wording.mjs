@@ -3,11 +3,12 @@
 //  1. Everything that tells people what they could do lives in src/lib/advice. Only the files below may
 //     import it, and each of them uses it for the version with signals alone.
 //  2. The wording in shared research, and in the version where members write their own plans, must not
-//     contain the phrases below. Wording for the version with signals belongs in src/lib/advice.
+//     contain the phrases in src/lib/companion/phrases.mjs. Wording for the version with signals belongs in src/lib/advice.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { PHRASES } from "../src/lib/companion/phrases.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), ".."), ADVICE = join(ROOT, "src/lib/advice");
 
@@ -29,13 +30,8 @@ const MAY_ADVISE = [
 ];
 
 /** Files and folders whose wording says what happened, never what to do. */
-const FACTS_ONLY = ["src/lib/chart-rules", "src/lib/market.ts", "src/lib/plans.ts", "src/lib/look-back.ts", "src/lib/known.ts", "src/lib/replay.ts", "src/lib/moments.ts", "src/lib/since.ts", "src/lib/briefing.ts", "src/lib/rebuild.ts", "src/lib/patterns.ts", "src/lib/shared-reasons.ts", "src/lib/odds.ts", "src/lib/conflict-results.ts", "src/lib/similar.ts", "src/app/scorecard/evidence", "src/lib/alerts/watch.ts", "src/lib/alerts/plan-email.ts", "src/lib/alerts/change-email.ts", "src/lib/alerts/changes.ts", "src/components/plans", "src/components/portfolio/plans.tsx", "src/components/portfolio/decisions.tsx", "src/components/portfolio/shared.tsx", "src/components/portfolio/known.tsx", "src/components/portfolio/older.tsx", "src/components/portfolio/moments.tsx", "src/components/portfolio/since.tsx", "src/components/portfolio/together.tsx", "src/lib/inside.ts", "src/components/portfolio/inside.tsx"];
+const FACTS_ONLY = ["src/lib/chart-rules", "src/lib/market.ts", "src/lib/plans.ts", "src/lib/look-back.ts", "src/lib/known.ts", "src/lib/replay.ts", "src/lib/moments.ts", "src/lib/since.ts", "src/lib/briefing.ts", "src/lib/rebuild.ts", "src/lib/patterns.ts", "src/lib/shared-reasons.ts", "src/lib/odds.ts", "src/lib/conflict-results.ts", "src/lib/similar.ts", "src/app/scorecard/evidence", "src/lib/alerts/watch.ts", "src/lib/alerts/plan-email.ts", "src/lib/alerts/change-email.ts", "src/lib/alerts/changes.ts", "src/components/plans", "src/components/portfolio/plans.tsx", "src/components/portfolio/decisions.tsx", "src/components/portfolio/shared.tsx", "src/components/portfolio/known.tsx", "src/components/portfolio/older.tsx", "src/components/portfolio/moments.tsx", "src/components/portfolio/since.tsx", "src/components/portfolio/together.tsx", "src/lib/inside.ts", "src/components/portfolio/inside.tsx", "src/lib/companion"];
 
-const PHRASES = [
-  /\b(buy|sell) (signals?|now|more|again|it|them|some|a part|at|near|around|below|above|the|only|if|when|everything)\b/i,
-  /\b(do not|don['’]t|never|no need to|time to|reasons? to|you (could|can|should|might want to)|better to|consider|wait (to|and|until|before)) (buy|buying|sell|selling|add|adding|hold|trade|act|chase)\b/i,
-  /\b(hold or add|hold, (do not|or) add|take (some )?profits?|taking (some )?profits?|stay out|stand aside|skip (it|this)|not one to chase|avoid (it|this|for now)|size down|ramp up|good (time|price|location) (to|for)|wait (for|until) (a|the|it|price)|new money|get out|you should|should you|keep what you have|nothing (else )?to do)\b/i,
-];
 /** Exact wording that contains a phrase without advising anybody. */
 const FINE = [
   "Nothing to do today", // no plan asks for an answer

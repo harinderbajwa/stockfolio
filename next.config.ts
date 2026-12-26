@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
     "/api/cron/plans": ["./data/company-rating/**/*"],
     "/api/cron/record": ["./data/company-rating/**/*"],
     "/admin/record": ["./data/company-rating/**/*"],
+    "/api/companion": ["./data/company-rating/**/*", "./data/past-cases.json", "./data/fund-holdings.json", "./data/prices/**/*"],
     "/admin/outlooks": ["./data/outlooks/**/*"],
   },
 };
