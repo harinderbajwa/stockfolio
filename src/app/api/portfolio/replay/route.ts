@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
-import { readTrades } from "@/lib/brokers/csv";
+import { readSwitchedOn } from "@/lib/brokers/csv";
 import { DEFAULT_ROLE } from "@/lib/hold";
 import { move, nyDay } from "@/lib/look-back";
 import { ANSWERS } from "@/lib/plans";
@@ -25,12 +25,8 @@ async function market() {
 }
 
 async function read(user: CurrentUser, db: Db, last: string): Promise<{ trades: OldTrade[]; said: Map<string, string>; missing: boolean }> {
-  const { data, error } = await db.from("broker_connections").select("accounts").eq("method", "csv").maybeSingle();
-  if (error) throw error;
-  const on = new Set(((data?.accounts ?? []) as { id: string; on: boolean }[]).filter((a) => a.on).map((a) => a.id));
-  if (!on.size) return { trades: [], said: new Map(), missing: false };
-  const [byAccount, answers, notes] = await Promise.all([
-    readTrades(user.id, db),
+  const [all, answers, notes] = await Promise.all([
+    readSwitchedOn(user.id, db),
     db.from("trade_replays").select("symbol, traded_on, kind, again").order("traded_on", { ascending: false }).limit(1000),
     db.from("plan_log").select("symbol, at").eq("kind", "decision").order("at", { ascending: false }).limit(1000),
   ]);
@@ -38,7 +34,7 @@ async function read(user: CurrentUser, db: Db, last: string): Promise<{ trades: 
   if (answers.error && !missing) throw answers.error;
   const noted = new Set((notes.data ?? []).map((n) => `${n.symbol} ${nyDay(n.at)}`));
   return {
-    missing, trades: oldTrades([...byAccount].flatMap(([id, t]) => (on.has(id) ? t : [])), user.holdFor ?? DEFAULT_ROLE, last, noted),
+    missing, trades: oldTrades(all, user.holdFor ?? DEFAULT_ROLE, last, noted),
     said: new Map((answers.data ?? []).map((r) => [`${r.symbol} ${r.traded_on} ${r.kind}`, r.again as string])),
   };
 }

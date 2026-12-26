@@ -14,6 +14,7 @@ import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import { arrow, change, chart, count, Empty, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
 import { Decisions, useDecisions } from "./decisions";
 import { Results } from "./results";
+import { Moments } from "./moments";
 import { OlderTrades } from "./older";
 import { RoughRide } from "./rough-ride";
 import { SharedReasons } from "./shared";
@@ -78,7 +79,7 @@ export function PortfolioPlans(props: Props) {
         {ready && !state.broken && <SharedReasons items={state.items} lines={lines} worth={totals.worth} />}
         <WeeklyOffer />
       </>)}
-      {panel("decided", <><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /><OlderTrades /></>)}
+      {panel("decided", <><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /><OlderTrades /><Moments /></>)}
       {panel("map", <>{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <Stocks plain lines={lines} signals={signals} quotes={quotes} since={past.since} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}

@@ -80,3 +80,9 @@
 .asks .go { align-self: flex-start; min-height: 44px; }
 .past li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 44px; border-bottom: 1px solid var(--rule); }
 .past button { min-height: 44px; }
+/* When you buy and sell: the bar is theirs, the line is any day. */
+.moments li { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 4px 16px; padding: 10px 0 12px; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.moments b, .moments small { text-align: right; font-variant-numeric: tabular-nums; }
+.moments small { font-size: 13px; color: var(--mute); }
+.moments .dots { position: relative; }
+.moments u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--ink); outline: 2px solid var(--bg); }
