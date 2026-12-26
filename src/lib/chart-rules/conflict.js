@@ -5,7 +5,7 @@
 import { reportMove, valueFigures } from './means.js';
 
 /**
- * What testing showed (Dec 2026, companies still listed then): whether the two facts of a pair agreed made no dependable
+ * What testing showed (Dec 2026, companies that are gone included except for reports): whether the two facts of a pair agreed made no dependable
  * difference to the next year against the S&P 500, for any of the four pairs. The figures and the pass mark are in
  * src/lib/conflict-results.ts. Measure again after changing a rule here.
  */
