@@ -105,6 +105,23 @@
 }
 
 /* the shape drawn on the chart, explained under it */
+.sf-charts .marks { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.35; }
+.sf-charts .marks .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; }
+.sf-charts .marks h3 { margin: 0 0 2px; font: 600 15px/1.4 var(--sans); color: inherit; }
+.sf-charts .marks ul { margin: 0; padding: 0; list-style: none; color: var(--ink); }
+.sf-charts .marks li, .sf-charts .marks li button { display: flex; align-items: baseline; gap: 10px; min-height: 0; padding: 5px 8px 5px 0; }
+.sf-charts .marks li:has(button) { padding: 0; }
+.sf-charts .marks li button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.sf-charts .marks i { flex: none; width: 26px; font-style: normal; font-weight: 600; text-align: center; }
+.sf-charts .marks .pos i { color: var(--up); } .sf-charts .marks .neg i { color: var(--down); }
+.sf-charts .marks [aria-pressed="true"] { background: var(--panel); }
+.sf-charts .marks small { font-size: 13px; color: var(--mute); white-space: nowrap; }
+.sf-charts .marks p { margin: 4px 0 0; font-size: 14px; color: var(--mute); }
+.sf-charts .marks .quiet { min-height: 36px; padding: 0; font-size: 14px; }
+@media (max-width: 600px) { .sf-charts .marks .two { grid-template-columns: minmax(0, 1fr); } .sf-charts .marks li button { min-height: 44px; align-items: center; } }
+.sf-charts .steps .sw { width: 18px; height: 0; margin: 0 4px; border-top: 2px dashed var(--ink); border-radius: 0; align-self: center; }
+.sf-charts .steps p { max-width: 68ch; }
+.sf-charts .steps .quiet { margin-right: 14px; }
 .sf-charts .shape { margin-top: 12px; padding: 14px 0 0; border-top: 1px solid var(--rule); }
 .sf-charts .shape .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
 .sf-charts .shape h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 17px; }

@@ -6,9 +6,10 @@
 import * as LC from 'lightweight-charts';
 import { LESSON_VIDEOS, ruleById, RULES } from '@/lib/chart-rules/library';
 import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, LEVEL_CAVEAT, plainLevel, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
 import { factVerdict } from '@/lib/chart-rules/facts';
 import { gainWords, shareWords } from '@/lib/chart-rules/position';
+import { findLevels } from '@/lib/chart-rules/levels';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop } from '@/lib/chart-rules/decide';
 import { readMeans } from '@/lib/chart-rules/means';
@@ -31,6 +32,7 @@ import { mountCompany } from './company';
 import { mountMeans } from './means';
 import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
 import { mountTrades } from './trades';
+import { mountBadges } from './badges';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
 import { answerHtml } from './answer';
@@ -92,7 +94,9 @@ export function mountChart(root, features = {}, hold = {}) {
   // How much the chart shows, from least to most.
   const PRESETS = [['Simple', ['vol']], ['Standard', ['sma2', 'sma3', 'vol']], ['Detailed', ['sma1', 'sma2', 'sma3', 'vol', 'rsi', 'macd']]];
   const showing = () => IND.filter(x => x.on).map(x => x.id).join();
-  const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 504], ['5Y', 1260], ['All', 0]];
+  const RANGES = [['1W', 5, 'in a week'], ['1M', 21, 'in a month'], ['3M', 63, 'in three months'], ['6M', 126, 'in six months'], ['1Y', 252, 'in a year'], ['2Y', 504, 'in two years'], ['5Y', 1260, 'in five years'], ['All', 0, '']];
+  const FEWEST = 8; // candles that still make a chart; shorter periods are not offered
+  const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
   const store = { get(k, d) { try { const v = localStorage.getItem('sf.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
   const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup' }, store.get('ui', {}));
@@ -101,8 +105,13 @@ export function mountChart(root, features = {}, hold = {}) {
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
+  S.steps = S.steps !== false; // whether the prices where buyers and sellers stepped in are drawn on it
+  S.signs = S.signs !== false; // whether the signs of the chart health are marked on it
   let plan = roleById[hold.plan] ? hold.plan : 'medium'; // S.role differs from it only while another holding time is tried on a stock
   S.role = plan;
+  /** Shows another time frame. The chart then goes back as far as the picture on top, until the member picks a period. */
+  const showRole = id => { S.role = id; if (S.rangeFor === id) return; S.rangeFor = id; S.range = RANGES.find(r => r[1] === SPANS[id].back)[0]; };
+  showRole(plan);
   if (!['bias', 'setup', 'trigger'].includes(S.view)) S.view = 'setup';
   IND.forEach(x => { x.p0 = x.p; const s = S.ind[x.id]; if (s) { x.on = s.on; if (s.p && s.p.length === x.p.length) x.p = s.p; } });
   // Anyone still on the old default set of indicators moves to the simpler one; a chosen set is kept.
@@ -174,6 +183,9 @@ export function mountChart(root, features = {}, hold = {}) {
     return bars;
   }
   const viewTf = () => roleById[S.role][S.view];
+  const periods = tf => RANGES.filter(([, days]) => !days || days * PER_DAY[tf] >= FEWEST);
+  /** The period on screen: the chosen one, or the shortest that these candles can show. */
+  const period = tf => { const list = periods(tf); return list.find(r => r[0] === S.range) ?? list[0]; };
   function parseCSV(text) {
     const lines = text.trim().split(/\r?\n/).filter(Boolean);
     const head = lines[0].split(/[,;\t]/).map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
@@ -264,7 +276,7 @@ export function mountChart(root, features = {}, hold = {}) {
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart, ${esc(TIMEFRAMES[role[k]].label.toLowerCase())} candles"><b>${VIEW_NAMES[k]}</b><small>${esc(TIMEFRAMES[role[k]].label)}</small></button>`).join('');
     paintPresets();
     $('tools').textContent = S.cmp ? `Customize · vs ${S.cmp}` : 'Customize';
-    $('ranges').innerHTML = RANGES.map(([r]) => `<button type="button" data-r="${r}" aria-pressed="${S.range === r}">${r}</button>`).join('');
+    $('ranges').innerHTML = periods(viewTf()).map(([r]) => `<button type="button" data-r="${r}" aria-pressed="${period(viewTf())[0] === r}">${r}</button>`).join('');
     $('ctype').value = S.ctype;
     $('log').setAttribute('aria-pressed', S.log);
     $('ind').innerHTML = IND.map(x => `<label><input type="checkbox" data-i="${x.id}" ${x.on ? 'checked' : ''}><span class="sw" style="background:${x.col}"></span><span class="nm">${x.plain}${x.plain === x.name ? '' : ` <small>${x.name}</small>`}</span>${x.p.map((p, j) => ` <input type="number" aria-label="${x.name} setting ${j+1}" data-i="${x.id}" data-j="${j}" value="${p}" min="${x.id === 'bb' && j === 1 ? 0.5 : 2}" max="400" step="${x.id === 'bb' && j === 1 ? 0.5 : 1}">`).join('')}</label>`).join('');
@@ -303,6 +315,7 @@ export function mountChart(root, features = {}, hold = {}) {
       crosshair: { mode: 0 },
     });
     series = {};
+    candles = new Map(data.map(b => [b.t, b]));
     const c = data.map(b => b.c);
     const on = id => IND.find(x => x.id === id).on, P = id => IND.find(x => x.id === id).p, col = id => IND.find(x => x.id === id).col;
 
@@ -354,19 +367,21 @@ export function mountChart(root, features = {}, hold = {}) {
 
     // crossover markers
     const sig = signals(data);
-    if (!cmpData && tf === '1d' && on('sma2') && on('sma3')) LC.createSeriesMarkers(main, sig.crosses.slice(-8).map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
+    crossed = !cmpData && tf === '1d' && on('sma2') && on('sma3') ? sig.crosses.slice(-8) : []; // the arrows "Turned up" and "Turned down"
+    if (crossed.length) LC.createSeriesMarkers(main, crossed.map(x => ({ time: x.t, position: x.up ? 'belowBar' : 'aboveBar', color: x.up ? T.up : T.down, shape: x.up ? 'arrowUp' : 'arrowDown', text: x.up ? 'Turned up' : 'Turned down' })));
     // the member's own buys and sells
     drawTrades = () => {
       const T = themeOpts();
       const marks = cmpData ? [] : trades.markers(data).map(x => ({ time: x.t, position: x.buy ? 'belowBar' : 'aboveBar', color: x.buy ? T.up : T.down, shape: 'circle', size: x.auto ? 0.4 : 1, text: x.text }));
       if (tradeMarks) tradeMarks.setMarkers(marks); else if (marks.length) tradeMarks = LC.createSeriesMarkers(main, marks);
     };
-    tradeMarks = null;
+    tradeMarks = signBadges = null; signLines = [];
     drawTrades();
     // levels
     if (!cmpData) (levels[S.sym] || []).forEach(p => main.createPriceLine({ price: p, color: T.accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'your line' }));
 
-    drawShape(cmpData || S.ctype === 'ha' ? null : data, tf, T);
+    const shape = drawShape(cmpData || S.ctype === 'ha' ? null : data, tf, T);
+    drawLevels(cmpData || S.ctype === 'ha' || S.view !== 'setup' ? null : data, tf, T, shape);
 
     // range
     if (oldRange) chart.timeScale().setVisibleLogicalRange(oldRange); else applyRange(data, tf);
@@ -404,13 +419,13 @@ export function mountChart(root, features = {}, hold = {}) {
     chartRead(S.sym);
     ladderRead(S.sym);
   }
-  /** Draws the one shape the chart shows today, if any, and explains it under the chart. */
+  /** Draws the one shape the chart shows today, if any, and explains it under the chart. Returns it. */
   let shapeOpen = false, shapePaint = () => {};
   function drawShape(data, tf, T) {
     const box = $('shape'), s = data && findShape(data);
     box.hidden = !s; box.innerHTML = '';
     shapePaint = () => {};
-    if (!s) return;
+    if (!s) return null;
     if (S.shape) {
       s.lines.forEach(pts => { const l = line(0, T.shape, { lineWidth: 3, lastValueVisible: false }); l.setData(pts.map(p => ({ time: data[p.i].t, value: p.p }))); });
       const dots = line(0, T.shape, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 5 });
@@ -428,6 +443,88 @@ export function mountChart(root, features = {}, hold = {}) {
       box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
     };
     shapePaint();
+    return s;
+  }
+  /**
+   * Draws the nearest price below where buyers stepped in before, and the nearest above where sellers did, over the
+   * period of "My time frame". One that a line of the drawn shape already shows is left out.
+   */
+  let levelsOpen = false, levelsPaint = () => {};
+  function drawLevels(data, tf, T, shape) {
+    const box = $('steps'), span = data?.slice(-Math.round(SPANS[S.role].back * PER_DAY[tf]));
+    const drawn = shape && S.shape ? shape.lines.map(l => l[l.length - 1].p) : [];
+    const list = span ? findLevels(span).filter(x => !drawn.some(p => Math.abs(p - x.p) < x.near)) : [];
+    levelsPaint = () => {};
+    box.hidden = !list.length; box.innerHTML = '';
+    if (!list.length) return;
+    const last = span[span.length - 1].t;
+    if (S.steps) for (const x of list) {
+      const l = line(0, T.ink, { lineWidth: 1, lineStyle: 3, lastValueVisible: true });
+      l.setData([{ time: span[x.turns[0]].t, value: x.p }, { time: last, value: x.p }]);
+      // named where it starts: the end of the line is where the numbers of the signs are
+      LC.createSeriesMarkers(l, [{ time: span[x.turns[0]].t, position: x.side > 0 ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0, color: T.ink, text: x.side > 0 ? 'Buyers' : 'Sellers' }]);
+    }
+    const day = t => typeof t === 'number' || t.slice(0, 4) === last.slice(0, 4) ? when(t).split(',')[0] : longDate(t);
+    levelsPaint = () => {
+      box.innerHTML = `<ul>${list.map(x => `<li><span class="sw" aria-hidden="true"></span><span>${esc(plainLevel(x, money(x.p, S.sym), day(span[x.turns[0]].t)))}</span></li>`).join('')}</ul>`
+        + (levelsOpen ? `<p>${esc(LEVEL_CAVEAT)}</p>` : '')
+        + `<p><button type="button" class="quiet" data-steps="show">${S.steps ? 'Hide from chart' : 'Show on chart'}</button> <button type="button" class="quiet" data-steps="more" aria-expanded="${levelsOpen}">${levelsOpen ? 'Show less' : 'Details'}</button></p>`;
+    };
+    levelsPaint();
+  }
+  on($('steps'), 'click', e => {
+    const what = e.target.closest('button')?.dataset.steps; if (!what) return;
+    const back = () => $('steps').querySelector(`[data-steps="${what}"]`)?.focus({ preventScroll: true });
+    if (what === 'more') { levelsOpen = !levelsOpen; levelsPaint(); back(); }
+    else { S.steps = !S.steps; save(); render(true).then(back); }
+  });
+  /**
+   * Marks the good and warning signs of the chart health where they happened, with the same numbers in a list below.
+   * Picking one brings it closer and shows its lines. They are read from the candles of the main view, so only that view has them.
+   */
+  let signBadges = null, signLines = [], signPick = null, signList = null, crossed = [], candles = new Map(); // candles: those on the chart, by time. signList: what is drawn now, for { key, list }
+  function drawSigns(r, role) {
+    const box = $('signs'), key = S.sym + ':' + role.id, MOST = 4; // of each kind, as in the tab
+    const seen = r && !S.cmp && S.ctype !== 'ha' && S.view === 'setup' && viewTf() === role.setup;
+    const kind = d => seen ? signsOf(r, role).filter(s => s.dir === d).slice(0, MOST) : [];
+    const list = [...kind(1), ...kind(-1)]; let n = 0;
+    list.forEach(s => { s.n = s.marks.length ? ++n : 0; });
+    if (signList?.key !== key) signPick = null;
+    signList = { key, list };
+    box.hidden = !list.length;
+    paintSigns();
+  }
+  function paintSigns() {
+    const list = signList?.list ?? [], T = themeOpts(), shown = S.signs ? list.filter(s => s.n) : [];
+    signLines.forEach(l => { try { chart.removeSeries(l); } catch {} }); signLines = []; // a redrawn chart has already dropped them
+    if (!chart || !main) return;
+    const pick = shown.find(s => s.text === signPick);
+    if (!signBadges && shown.length) main.attachPrimitive(signBadges = mountBadges({ up: T.up, down: T.down, bg: T.bg, font: getComputedStyle(root).fontFamily }));
+    signBadges?.set(shown.flatMap(s => [...new Set(s.marks.map(m => m.t))].filter(t => candles.has(t)).map(t => ({ time: t, price: candles.get(t)[s.dir > 0 ? 'l' : 'h'], up: s.dir > 0, text: String(s.n), on: s === pick }))), crossed.map(x => ({ time: x.t, price: candles.get(x.t)[x.up ? 'l' : 'h'], up: x.up })));
+    for (const m of pick?.marks ?? []) for (const [a, p, b, q] of m.lines) {
+      const l = line(0, pick.dir > 0 ? T.up : T.down, { lineWidth: 2, lineStyle: 2, autoscaleInfoProvider: () => null });
+      l.setData([{ time: a, value: p }, { time: b, value: q }]); signLines.push(l);
+    }
+    const row = s => s.n ? `<li><button type="button" data-sign="${s.n}" aria-pressed="${S.signs && s === pick}"><i>${s.n}</i><span>${esc(s.text)} <small>${esc(when(s.marks[0].t))}</small></span></button></li>` : `<li><i aria-hidden="true">–</i><span>${esc(s.text)}</span></li>`;
+    const part = (d, title, cls) => { const L = list.filter(s => s.dir === d); return L.length ? `<div class="${cls}"><h3>${title}</h3><ul>${L.map(row).join('')}</ul></div>` : ''; };
+    $('signs').innerHTML = `<div class="two">${part(1, 'Good signs', 'pos')}${part(-1, 'Warning signs', 'neg')}</div>`
+      + (list.some(s => s.n) ? `<p>${S.signs ? 'Pick a sign to see it up close. ' : ''}<button type="button" class="quiet" data-signs="show">${S.signs ? 'Hide from chart' : 'Show on chart'}</button></p>` : '');
+  }
+  on($('signs'), 'click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const s = signList.list.find(x => x.n === +b.dataset.sign);
+    if (s) { signPick = S.signs && signPick === s.text ? null : s.text; S.signs = true; } else S.signs = !S.signs;
+    save(); paintSigns();
+    if (s) reach(signPick ? s.marks : null);
+    $('signs').querySelector(s ? `[data-sign="${s.n}"]` : '[data-signs]')?.focus({ preventScroll: true });
+  });
+  /** Brings the chart close enough to see what a sign is about, up to today, or back to the period above it. */
+  function reach(marks) {
+    const times = [...candles.keys()], n = times.length;
+    if (!marks) { applyRange(times); return; }
+    const first = Math.min(...marks.flatMap(m => [m.t, ...m.lines.map(l => l[0])]).map(t => times.indexOf(t)).filter(i => i >= 0));
+    const back = Math.max(40, Math.round((n - first) * 1.25)); // a few candles more than it needs
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - back), to: n + 3 });
   }
   on($('shape'), 'click', e => {
     const what = e.target.closest('button')?.dataset.shape; if (!what) return;
@@ -435,9 +532,8 @@ export function mountChart(root, features = {}, hold = {}) {
     else { S.shape = !S.shape; save(); render(true).then(() => $('shape').querySelector('[data-shape="show"]')?.focus({ preventScroll: true })); }
   });
   // ranges are in trading days; other time frames convert them to their own candle counts
-  const PER_DAY = { '5m': 78, '15m': 26, '1h': 7, '4h': 2, '1d': 1, '1w': 1 / 5, '1mo': 1 / 21 };
   function applyRange(data, tf = viewTf()) {
-    const n = Math.round((RANGES.find(r => r[0] === S.range) || [0, 252])[1] * (PER_DAY[tf] || 1));
+    const n = Math.round(period(tf)[1] * PER_DAY[tf]);
     if (!n || n >= data.length) chart.timeScale().fitContent();
     else chart.timeScale().setVisibleLogicalRange({ from: data.length - n, to: data.length + 3 });
   }
@@ -572,9 +668,8 @@ export function mountChart(root, features = {}, hold = {}) {
     const back = n => d.length > n ? g.c / d[d.length - 1 - n].c - 1 : null;
     const y0 = d.findLast(b => b.t < last.t.slice(0, 4) + '-01-01');
     const R = [['1 week', back(5)], ['1 month', back(21)], ['3 months', back(63)], ['This year', y0 ? g.c / y0.c - 1 : null], ['1 year', back(252)], ['3 years', back(756)]].filter(r => r[1] != null);
-    const longest = R.findLast(x => x[0] !== '3 years');
-    if (longest) { const word = { 'This year': 'this year', '1 year': 'in a year' }[longest[0]] ?? `in ${longest[0]}`, tone = longest[1] >= 0 ? 'up' : 'down';
-      tabs?.say('chart', `${pct(longest[1])} ${word}`, tone); }
+    const [, days, word] = period(viewTf()), own = days && d.length > days * 0.98 ? back(Math.min(days, d.length - 1)) : null, move = own ?? g.c / d[0].c - 1; // for the period on the chart, or all there is; five years of prices can be a few days short
+    tabs?.say('chart', `${pct(move)} ${own == null ? `since ${d[0].t.slice(0, 4)}` : word}`, move >= 0 ? 'up' : 'down');
     tabs?.say('numbers', `${pct(g.c / g.hi - 1)} from its high`);
     const mxv = Math.max(...R.map(r => Math.abs(r[1])), 0.01);
     $('rets').innerHTML = R.map(([k, v]) => { const w = Math.abs(v) / mxv * 50; return `<div class="r"><span>${k}</span><span class="track"><span class="fill" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--up' : '--down'})"></span></span><span class="v ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</span></div>`; }).join('');
@@ -598,16 +693,28 @@ export function mountChart(root, features = {}, hold = {}) {
     const r = readHealth(role, src, { fmt: v => money(v, s), market, marketName: MKT });
     readPaint = () => paintRead(r, role);
     readPaint();
+    drawSigns(r, role);
   }
   let readPaint = () => {};
+  /** The signs in plain words, the heaviest first. Two findings that read the same are one sign with two marks. */
+  function signsOf(r, role) {
+    const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir), by = new Map();
+    for (const f of r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a))) {
+      const text = plainSign(f, role.id), s = by.get(text) ?? { text, dir: Math.sign(f.dir), marks: [] };
+      if (f.mark) s.marks.push(f.mark);
+      by.set(text, s);
+    }
+    return [...by.values()];
+  }
   onDepth($('read'), 'health', () => readPaint());
+  on($('read'), 'click', e => { if (!e.target.closest('[data-see]')) return; S.signs = true; S.view = 'setup'; tabs?.open('chart'); go(true); });
   function paintRead(r, role) {
     const box = $('read'), dp = depthOf('health');
     if (!r?.findings.length) { tabs?.say('health', 'Not enough history'); box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
     const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
     const ctx = r.findings.filter(f => !f.dir);
-    const signs = d => [...new Set(ev.filter(f => f.dir * d > 0).map(f => plainSign(f, role.id)))];
+    const signs = d => signsOf(r, role).filter(s => s.dir === d).map(s => s.text);
     const good = signs(1), bad = signs(-1), V = plainHealth(r, side);
     tabs?.say('health', V.short ?? V.title, V.tone);
     const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
@@ -628,7 +735,7 @@ export function mountChart(root, features = {}, hold = {}) {
         + (ctx.length ? `<details><summary>Levels (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
         + `<p class="d">From ${RULES.length} rules learned from ${LESSON_VIDEOS} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
     }
-    box.innerHTML = h + depthBar('health', 'See the signs', 'Show technical detail');
+    box.innerHTML = h + (dp && tabbed && signsOf(r, role).some(s => s.marks.length) ? '<p><button type="button" class="quiet" data-see>See them on the chart</button></p>' : '') + depthBar('health', 'See the signs', 'Show technical detail');
   }
 
   /* ---------- time frame ladder: trade signal, explanation, suggested role ---------- */
@@ -934,7 +1041,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (disposed) return false;
     $('hint').textContent = '';
     if (tabs?.current() === 'decide') tabs.open('chart'); // it was about the other stock
-    S.sym = sym; S.role = plan; if (S.cmp === S.sym) S.cmp = '';
+    S.sym = sym; showRole(plan); if (S.cmp === S.sym) S.cmp = '';
     if (location.hash.slice(1) !== sym) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(sym));
     go(); return true;
   }
@@ -996,11 +1103,11 @@ export function mountChart(root, features = {}, hold = {}) {
   combo($('sym'), $('symlist'), openSym);
   combo($('cmp'), $('cmplist'), openCmp);
   on($('cmpx'), 'click', () => openCmp(''));
-  const setRole = id => { if (!roleById[id] || id === S.role) return; S.role = id; go(); };
+  const setRole = id => { if (!roleById[id] || id === S.role) return; showRole(id); go(); };
   /** Goes back to the member's own holding time, also when the page came from an alert about another one. */
   const backToPlan = () => {
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-    if (index.length) setRole(plan); else S.role = plan;
+    if (index.length) setRole(plan); else showRole(plan);
   };
   on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
   const signalClick = e => {
@@ -1049,7 +1156,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
-    if (qr && roleById[qr]) S.role = qr;
+    if (qr && roleById[qr]) showRole(qr);
     if (new URLSearchParams(location.search).has('help') && !plans) { decide.openFor(S.sym); tabs?.open('decide'); } // links from the portfolio and price emails
     if (new URLSearchParams(location.search).has('parts')) { parts.openFor(S.sym); tabs?.open('yours'); } // links in part reminders
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
