@@ -13,7 +13,7 @@ export const MOMENTS: Record<MomentId, string> = {
 };
 /** `n` of `of` choices, and the share of days in the year before them on which the same was true. */
 export type Moment = { id: MomentId; n: number; of: number; any: number };
-export type Side = { kind: "buy" | "sell"; choices: number; stocks: number; list: Moment[] };
+export type Side = { kind: "buy" | "sell"; choices: number; stocks: number; /** how many of them they recorded when they decided; the others come from a report */ noted: number; list: Moment[] };
 
 const DAY = 86_400_000, YEAR = 252, HALF = 126, WEEK = 7;
 export const NEAR = 0.05, FAR = 0.2, MARKET_FAR = 0.1;
@@ -67,6 +67,6 @@ export function moments(choices: Choice[], pasts: Map<string, Prices | null>, sp
       const got = seen.map((s) => s[id]).filter((x) => x !== null);
       return got.length < ENOUGH ? [] : [{ id, n: got.filter((x) => x.then).length, of: got.length, any: mean(got.map((x) => x.any)) }];
     });
-    return list.length ? [{ kind, choices: own.length, stocks: new Set(own.map((c) => c.s)).size, list }] : [];
+    return list.length ? [{ kind, choices: own.length, stocks: new Set(own.map((c) => c.s)).size, noted: own.filter((c) => c.noted).length, list }] : [];
   });
 }

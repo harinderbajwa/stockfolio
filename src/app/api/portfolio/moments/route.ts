@@ -59,8 +59,8 @@ export async function GET() {
     ]);
     if (noted.error && !["42P01", "PGRST205"].includes(noted.error.code)) throw noted.error;
     const by = new Map<string, Choice>(), add = (c: Choice) => by.set(`${c.s} ${c.day} ${c.kind}`, c);
-    for (const n of noted.data ?? []) add({ s: n.symbol, day: nyDay(n.at), kind: n.text.startsWith("Buy") ? "buy" : "sell", price: n.price == null ? null : Number(n.price) });
-    choices(uploaded).forEach(add); // the same trade once, as it was made
+    for (const n of noted.data ?? []) add({ s: n.symbol, day: nyDay(n.at), kind: n.text.startsWith("Buy") ? "buy" : "sell", price: n.price == null ? null : Number(n.price), noted: true });
+    for (const c of choices(uploaded)) add({ ...c, noted: by.has(`${c.s} ${c.day} ${c.kind}`) }); // the same trade once, as it was made
     const list = [...by.values()];
     if (!list.length) return answer({ sides: [], unread: 0 });
 

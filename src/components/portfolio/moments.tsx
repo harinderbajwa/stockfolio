@@ -28,6 +28,7 @@ export function Moments() {
         {got.sides.map((side) => (
           <div key={side.kind}>
             <h2>{NAMES[side.kind]} <small>{side.kind === "buy" ? many(side.choices, "purchase", "purchases") : many(side.choices, "sale", "sales")}, {many(side.stocks, "stock", "stocks")}</small></h2>
+            <p className={styles.under}>{[side.choices > side.noted && `${side.choices - side.noted} from your report`, side.noted > 0 && `${side.noted} you recorded`].filter(Boolean).join(", ")}. All worked out later from prices.</p>
             <ul className={styles.moments}>
               {side.list.map((m) => (
                 <li key={m.id}>
@@ -42,6 +43,7 @@ export function Moments() {
       {(got.unread > 0 || got.noReports) && <p className="notice">{got.noReports ? "Earnings dates could not be loaded." : `Prices of ${many(got.unread, "stock", "stocks")} could not be loaded.`} {again}</p>}
       <details className={styles.how}>
         <summary>How we count this</summary>
+        <p>This counts what was going on when you traded, not how good a decision was. So trades from your report and decisions you recorded can stand together here.</p>
         <p>The bar is how often it was so when you traded. The line is how common it was on any day of the year before, for the same stocks. With few trades, a gap between the two can be chance.</p>
         <p>We use the close before the day you traded. Close to its high means within {pct(NEAR)} of it, far below means {pct(FAR)} or more, and for the S&amp;P 500 {pct(MARKET_FAR)} or more. The date of a report may not have been set yet when you traded.</p>
         <p>Several trades of one stock on one day count once. Recurring investments are left out. Each count needs at least 5 trades.</p>

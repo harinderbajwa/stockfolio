@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ANSWERS, usd, type Answer } from "@/lib/plans";
 import type { OldTrade, ReplayDay, ReplayList } from "@/lib/replay";
 import { day, Moved } from "./decisions";
+import { Part, Tag, Unknown } from "./basis";
 import { KnownThen } from "./known";
 import styles from "./decisions.module.css";
 
@@ -33,7 +34,7 @@ export function OlderTrades() {
   const go = (from: OldTrade) => { setSkipped((s) => new Set(s).add(idOf(from))); setPick(""); };
   const answered = (t: OldTrade, again: string) => { setPick(idOf(t)); setGot({ trades: got.trades.map((x) => (idOf(x) === idOf(t) ? { ...x, again } : x)) }); };
   return (
-    <div className={styles.page}>
+    <Part kind="rebuilt"><div className={styles.page}>
       <section aria-labelledby="older">
         <h2 id="older">Replay an older trade <small>{left.length ? `${left.length} left` : "All replayed"}</small></h2>
         <p className={styles.under}>What was known that day first. Then what came of it.</p>
@@ -43,7 +44,7 @@ export function OlderTrades() {
           <ul className={styles.past}>{done.map((t) => <li key={idOf(t)}><button type="button" className="link" onClick={() => { setPick(idOf(t)); document.getElementById("older")?.scrollIntoView({ block: "start" }); }}>{DID[t.kind]} {t.s}, {day(t.day)}</button> <span>Same again? {t.again}</span></li>)}</ul>
         </details>}
       </section>
-    </div>
+    </div></Part>
   );
 }
 
@@ -65,7 +66,8 @@ function One({ t, last, go, answered }: { t: OldTrade & { again: string | null }
   return (
     <li className={styles.replay}>
       <div>
-        <p className={styles.said}><b>{DID[t.kind]}</b> <Link href={`/charts#${encodeURIComponent(t.s)}`} prefetch={false}>{t.s}</Link> <span>{day(t.day)}{t.price ? ` at ${usd(t.price)}` : ""}</span></p>
+        <p className={styles.said}><b>{DID[t.kind]}</b> <Link href={`/charts#${encodeURIComponent(t.s)}`} prefetch={false}>{t.s}</Link> <span>{day(t.day)}{t.price ? ` at ${usd(t.price)}` : ""}</span> <Tag kind="rebuilt" /></p>
+        {ready && <Unknown hold={ready.hold} />}
       </div>
       <div className={styles.facts}>
         <h3>What was known before {day(t.day)}</h3>
@@ -78,6 +80,7 @@ function One({ t, last, go, answered }: { t: OldTrade & { again: string | null }
           <Moved s={t.s} moved={ready.moved} />
           {ready.moved && <p>From {day(t.day)} to {day(ready.due)}.</p>}
           <p>Same again? You said: {ready.again}.</p>
+          <p>Judgment or luck? Without your reason, we can’t tell.</p>
         </div> : ready?.known && <>
           <p className={styles.q}>Knowing only this, the same again?</p>
           <div className={styles.answers}>{(Object.keys(ANSWERS) as Answer[]).map((a) => <button key={a} type="button" disabled={busy} onClick={() => void answer(a)}>{ANSWERS[a]}</button>)}</div>

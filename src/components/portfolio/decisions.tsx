@@ -7,6 +7,7 @@ import type { PlanStore } from "@/components/plans/plan-store";
 import { asks, ENOUGH, EVEN, LOOK_BACK, tally, toReplay, verdict, type LookBack } from "@/lib/look-back";
 import { allPatterns } from "@/lib/patterns";
 import { ANSWERS, SURE, usd, type Answer } from "@/lib/plans";
+import { Lacks } from "./basis";
 import { KnownThen } from "./known";
 import styles from "./decisions.module.css";
 
@@ -17,7 +18,6 @@ type Got = DecisionsAnswer | "failed" | null;
 export const day = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const chart = (s: string) => `/charts#${encodeURIComponent(s)}`;
 const signed = (v: number) => `${Math.abs(v) < 0.0005 ? "" : v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(1)}%`;
-const many = (n: number) => `${n} decision${n === 1 ? "" : "s"}`;
 
 type Told = { held: string } | { again: string };
 
@@ -91,6 +91,7 @@ function Ask({ x, store, said }: { x: LookBack; store: PlanStore; said: (id: num
       <div>
         <Said x={x} />
         {x.reason && <blockquote>{x.reason}</blockquote>}
+        <Lacks x={x} />
       </div>
       {x.known && <div className={styles.facts}><h3>What was known on {day(x.at)}</h3><KnownThen known={x.known} at={x.at} /></div>}
       <div className={styles.ask}>
@@ -121,6 +122,7 @@ function Row({ x }: { x: LookBack }) {
         <Said x={x} />
         {x.reason && <p className={styles.reason}>“{x.reason}”</p>}
         <p className={styles.verdict}>{x.ready ? verdict(x) : `We look back on ${day(x.due)}`}</p>
+        <Lacks x={x} />
         {x.again && <p className={styles.reason}>{AGAIN[x.again]}</p>}
         {x.known && <details className={styles.then}><summary>What was known that day</summary><KnownThen known={x.known} at={x.at} /></details>}
       </div>
@@ -145,7 +147,7 @@ function Sums({ list }: { list: LookBack[] }) {
             <tr><th scope="row">It did not</th>{cell(t.luck, "Lucky")}{cell(t.wrong, "Wrong on both")}</tr>
           </tbody>
         </table>
-        {t.finished < ENOUGH && <p className={styles.under}>{many(t.finished)} so far. That is too few to say much.</p>}
+        <p className={styles.under}>Only decisions you recorded: {t.finished} so far{t.finished < ENOUGH && ", too few to say much"}.</p>
       </div>
       {rated.length > 0 && <div>
         <h2>How sure were you?</h2>

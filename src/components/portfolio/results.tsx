@@ -111,7 +111,7 @@ function Answer({ r, check, plain }: { r: Found; check: string[]; plain?: boolea
         <p><span><i className={styles.theirs} aria-hidden="true" /> Same money in the S&amp;P 500</span><b>{change(r.index)}</b></p>
       </div>
       <Line r={r} />
-      <p className={styles.fine}>From {day(r.from)} to {day(r.to)}. Each time you bought a stock, we put the same money in an S&amp;P 500 fund, and took it out when you sold.</p>
+      <p className={styles.fine}>From {day(r.from)} to {day(r.to)}. Each time you bought a stock, we put the same money in an S&amp;P 500 fund, and took it out when you sold. It is rebuilt from your trade report: your reasons and time frames then are not in it.</p>
       {left.length > 0 && <p className={styles.fine}><b>Not counted:</b> {names(left)}. {check.length > 0 && <>Some of your trades may be missing. <Link href="/account#robinhood">Upload a report from the day you opened the account</Link>. </>}{r.unpriced.length > 0 && "For some there is no market price, for example because the stock stopped trading, which can make your result look better or worse than it was."}</p>}
 
       <Habits habits={r.habits} plain={plain} />
@@ -190,7 +190,7 @@ function Habits({ habits, plain }: { habits: Habit[]; plain?: boolean }) {
   return (
     <section aria-labelledby="habits" data-part="Your habits">
       <h2 id="habits">Your habits</h2>
-      <p className={styles.under}>Each one is set against the S&amp;P 500. One trade can count in several, so they do not add up to the total.</p>
+      <p className={styles.under}>Each one is set against the S&amp;P 500. One trade can count in several, so they do not add up to the total. This is what your trades did, not how well you decided.</p>
       {cost.length > 0 ? <><h3>Cost you money</h3><ul className={styles.habits}>{cost.map((h) => <HabitRow key={h.id} h={h} plain={plain} />)}</ul></>
         : <p>No habit clearly cost you money.</p>}
       {helped.length > 0 && <><h3>Worked for you</h3><ul className={styles.habits}>{helped.map((h) => <HabitRow key={h.id} h={h} plain={plain} />)}</ul></>}
