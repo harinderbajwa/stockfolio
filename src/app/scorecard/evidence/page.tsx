@@ -74,7 +74,7 @@ export default function EvidencePage() {
           <li><b>Companies are missing.</b> We only have prices for companies still listed in December 2026. For about {NO_PRICES} in 100 cases there are none, often because the company failed or was bought. That can make weak companies look better than they were.</li>
           <li><b>Only what was known then.</b> We used company figures filed by June 30 of each year, and each earnings report on its own day. A few analyst forecasts may have been corrected later.</li>
           <li><b>The rules came first.</b> We wrote down what counts before looking. A difference had to be clear across the years, and point the same way in {from} to 2018 and 2019 to {to}.</li>
-          <li><b>Luck still plays a part.</b> With shuffled results, about 1 comparison in 85 passed. We made about 70.</li>
+          <li><b>Luck still plays a part.</b> With shuffled results, about 1 comparison in 110 passed. We made about 70.</li>
           <li><b>“Not dependable” is not “none”.</b> A small difference could be hidden in the ups and downs of {to - from + 1} years.</li>
           <li><b>Close to the card, not the same.</b> For years past, a price counts as rising or falling after a move of over 5% in a year. The card on Charts reads highs and lows. The price tag here uses three of its four comparisons.</li>
           <li><b>A very large move</b> means ending three months more than 25 points above or below the S&amp;P 500. For reports, we count from the day after, and only when the price moved 3% or more on it.</li>
