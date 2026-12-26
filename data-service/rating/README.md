@@ -107,3 +107,19 @@ The test makes the counts from what was known by June 2019 and compares them wit
 | 3 | 0.175 | 0.175 | 10 points |
 
 Over three years the groups help for growth of 15% or more a year and not below it. Over five years the counts were off by up to 19 points, because sales everywhere grew faster after 2020, so the website doesn't show five years. Other groupings were not tried.
+
+## Past cases, for "Similar past situations"
+
+```sh
+python3 -m rating.history --store store    # first run about 20 minutes, mostly names and prices; writes ../data/past-cases.json
+```
+
+It needs `companyfacts.zip` in the store and `past.pkl`, which `rating.outcomes` makes. Each case is an ordinary company on June 30 of 2012 to 2025 with a public float of at least $300 million, with only what had been filed or traded by that day: four business scores, sales growth, sales, profit, price tag, how the price had moved and its usual swings. `report` is the number of the SEC filing behind it.
+
+- **How a company ended** comes from its own filings: `bankrupt` (8-K item 1.03), `bought` (the listing ended with a change of control or after a vote on a merger), `left` (the listing ended for another reason, a new holding company included) or `silent` (no report for 300 days). Bankrupt companies often go on, so later cases of them can exist.
+- **Left out:** companies that were already off the stock market on that June 30, or never on it.
+- **Prices are not in the file.** Price-based figures are only given as a tenth of that year's companies, 0 to 9. Companies without a price today keep their place in the list with those fields empty.
+- **Names** are those of the time; a name with a day beside it was used until then.
+- **Industry** is the SEC's present code, not that of the time.
+
+The file has 23,641 cases of 3,447 companies. 7,201 cases (30%) have no price today: 5,992 of them were bought later, 604 left the market, 92 went bankrupt.
