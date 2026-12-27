@@ -2,6 +2,7 @@ import "server-only";
 import { FUND_LIST } from "@/lib/chart-rules/group.js";
 import { readingOf, resultOf, SPANS } from "@/lib/chart-rules/record.js";
 import { getCompanyRating } from "@/lib/company-rating";
+import { beforeResearch, makeResearch, saveResearch, type NewRecord } from "@/lib/research";
 import { inTurn, reportsOf, STOCKS } from "@/lib/scorecard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCloses, fetchDaily, fetchIntraday, TICKER_RE } from "@/lib/yahoo";
@@ -30,12 +31,12 @@ type Db = ReturnType<typeof createAdminClient>;
 const toBars = (rows: (string | number)[][]) => rows.map((a) => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4], v: a[5] }) as Bar);
 
 /** All candles of one stock. `gone` when Yahoo answers that it has no such stock, as opposed to not answering. */
-async function candles(sym: string): Promise<{ src: Record<string, Bar[]> | null; gone: boolean }> {
+async function candles(sym: string): Promise<{ src: Record<string, Bar[]> | null; name: string; gone: boolean }> {
   try {
     const [d, ...rest] = await Promise.all([fetchDaily(sym), ...["1h", "15m", "5m"].map((tf) => fetchIntraday(sym, tf).catch((e) => { if (refused(e)) throw e; return []; }))]);
-    return { src: { "1d": toBars(d.rows), "1h": toBars(rest[0]), "15m": toBars(rest[1]), "5m": toBars(rest[2]) }, gone: false };
+    return { src: { "1d": toBars(d.rows), "1h": toBars(rest[0]), "15m": toBars(rest[1]), "5m": toBars(rest[2]) }, name: d.name, gone: false };
   } catch (e) {
-    return { src: null, gone: !refused(e) };
+    return { src: null, name: sym, gone: !refused(e) };
   }
 }
 const refused = (e: unknown) => !(e instanceof Error && /^upstream 40[04]|^no data|^not a US/.test(e.message));
@@ -61,7 +62,7 @@ async function call<T>(db: Db, name: string, args?: Row): Promise<T> {
   return data as T;
 }
 
-export type RecordResult = { day: string; saved: number; scored: number; left: number; note: string };
+export type RecordResult = { day: string; saved: number; scored: number; left: number; /** new research records (src/lib/research.ts), how many could not be made, and why the last one could not */ research?: number; missed?: number; why?: string; note: string };
 
 /**
  * Saves the last close's readings for every stock that does not have them yet and checks the older ones whose
@@ -85,18 +86,20 @@ export async function runRecord(seconds = 240): Promise<RecordResult> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const due = SPANS.map((span) => ({ span, until: days.at(-1 - span) })).filter((x) => x.until);
 
-  let saved = 0, scored = 0, at = 0, bad = 0, note = "";
+  const miss = (n: number) => (e: unknown) => { missed += n; why = e instanceof Error ? e.message : "unknown"; return null; };
+  let saved = 0, scored = 0, research = 0, missed = 0, why: string | undefined, at = 0, bad = 0, note = "";
   while (at < todo.length && !note) {
     if (Date.now() > until) { note = "Out of time. The next run goes on from here."; break; }
     const part = todo.slice(at, at + SAVE);
-    const [reports, open] = await Promise.all([
+    const [reports, open, before] = await Promise.all([
       reportsOf(part.filter((s) => !funds.has(s)), today).catch(() => null),
       call<Due[]>(db, "record_due", { symbols: part, due }),
+      beforeResearch(db, part, day).catch(miss(part.length)),
     ]);
-    const readings: Row[] = [], signals: Row[] = [], results: Row[] = [];
+    const readings: Row[] = [], signals: Row[] = [], results: Row[] = [], records: NewRecord[] = [];
     await inTurn(part, Math.ceil(SAVE / AT_ONCE), async (few) => {
       for (const symbol of few) {
-        const { src, gone } = await candles(symbol);
+        const { src, name, gone } = await candles(symbol);
         if (!src && !gone) { bad++; continue; }
         bad = 0;
         for (const d of open) if (d.symbol === symbol) { const r = resultOf(d, days, src); if (r) results.push(r); }
@@ -104,17 +107,21 @@ export async function runRecord(seconds = 240): Promise<RecordResult> {
         const rating = await getCompanyRating(symbol).catch(() => null);
         const x = readingOf({ symbol, src, market: spyBars, fund: funds.has(symbol), reports: reports?.get(symbol) ?? null, letter: rating?.letter ?? rating?.group ?? null, place: rating?.place == null ? null : Math.round(rating.place), version: RECORD_VERSION });
         readings.push(x.reading); signals.push(...x.signals);
+        // a stock whose research can't be made is still part of the daily record
+        const known = reports?.get(symbol), made = before && (await makeResearch({ symbol, name, src, market: spyBars, fund: funds.has(symbol), rating, reports: known ?? null, before }).catch(miss(1)));
+        if (made) records.push(made);
       }
     });
     // The time may have come close to the next opening while loading.
     if (Date.now() >= market.nextOpen) { note = "The market has opened. Readings are saved after the close."; break; }
     saved += await call<number>(db, "record_save", { readings, signals, results });
     scored += results.length;
+    research += (await saveResearch(db, records).catch(miss(records.length))) ?? 0;
     at += part.length;
     if (bad >= REFUSED) note = "Yahoo stopped answering. The next run goes on from here.";
   }
   while (Date.now() < until + 30_000 && (await call<number>(db, "record_totals")) > 0);
-  return { day, saved, scored, left: Math.max(0, todo.length - at), note: note || `Saved ${saved} stocks and checked ${scored} earlier readings.${todo.length > saved ? ` ${todo.length - saved} had no prices for this day.` : ""}` };
+  return { day, saved, scored, left: Math.max(0, todo.length - at), research, missed, why, note: note || `Saved ${saved} stocks and checked ${scored} earlier readings.${todo.length > saved ? ` ${todo.length - saved} had no prices for this day.` : ""}` };
 }
 
 export type Total = { span: number; kind: string; role: number; part: string; /** starting days */ days: number; n: number; a: number; b: number | null; c: number | null };

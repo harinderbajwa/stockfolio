@@ -16,6 +16,7 @@ import { Direction, PointPicture } from "./gist";
 import { GrowthOdds } from "./odds";
 import { Picture } from "./picture";
 import { Proof } from "./proof";
+import { RecordLine } from "./research-record";
 import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import { day, offered, part, WatchRow, type Can } from "./watch-row";
@@ -49,6 +50,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
       <section className="pl-top" aria-label="Our research">
         <div className="pl-gist">
           <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
+          {!x.basic && <RecordLine sym={x.sym} role={x.L.role} />}
         </div>
         <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
       </section>
