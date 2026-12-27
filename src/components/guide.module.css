@@ -30,6 +30,8 @@
 .dim { box-shadow: 0 0 0 200vmax rgb(0 0 0 / .42); }
 
 @media (max-width: 860px) {
+  /* room to scroll the end of a page clear of the card */
+  :global(body):has(> aside.card) { padding-bottom: 360px; }
   .card { right: 0; left: 0; bottom: calc(60px + env(safe-area-inset-bottom)); width: auto; max-height: 70svh; padding: 8px 20px 14px; border-width: 1px 0 0; box-shadow: 0 -10px 32px rgb(0 0 0 / .2); }
   .say { margin-top: 14px; }
   .say h2 { font-size: 19px; margin-bottom: 4px; }

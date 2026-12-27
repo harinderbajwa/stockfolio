@@ -110,7 +110,9 @@ function Frame({ step, card, tell }: { step: Step; card: RefObject<HTMLElement |
     /** Brings the part into view, clear of the card. */
     function bring(el: HTMLElement) {
       const tab = step.open ? document.querySelector(step.open) : null, r = el.getBoundingClientRect(), c = card.current?.getBoundingClientRect();
-      const top = shown(tab) ? Math.min(tab.getBoundingClientRect().top, r.top) : r.top, end = phone && c ? c.top : innerHeight;
+      const end = phone && c ? c.top : innerHeight, bar = shown(tab) ? tab.getBoundingClientRect().top : r.top;
+      // With its tab in view too, unless the part is too far below it.
+      const top = bar < r.top && r.top - bar + Math.min(r.height, 160) < end - TOP ? bar : r.top;
       const under = !!c && !phone && r.right > c.left && r.bottom > c.top && r.top < c.bottom;
       if (top >= 0 && r.bottom <= end && !under) return;
       if (getComputedStyle(el.closest("header") ?? el).position === "fixed") return;
