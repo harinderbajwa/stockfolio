@@ -17,14 +17,9 @@
 .page .summary { position: relative; margin-top: 0; }
 .hills { position: absolute; z-index: -1; right: 0; bottom: 0; width: min(760px, 68%); height: 100%; }
 .hills { -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%), var(--hills); mask-image: linear-gradient(90deg, transparent, #000 45%), var(--hills); -webkit-mask-composite: source-in; mask-composite: intersect; -webkit-mask-size: auto, cover; mask-size: auto, cover; -webkit-mask-position: 0 0, 62% 100%; mask-position: 0 0, 62% 100%; }
-.worthline { position: relative; display: flex; align-items: center; min-height: clamp(170px, 19vw, 230px); }
 .figures { display: flex; flex-wrap: wrap; gap: 12px 56px; margin: 0 0 24px; padding: 18px 0; border-block: 1px solid var(--rule); }
-.figures p, .worthline p { margin: 0; }
-.figures span, .worthline span { display: block; font-size: 15px; color: var(--mute); }
-.hero b { font: 300 clamp(40px, 5.6vw, 76px)/1.15 var(--wide); letter-spacing: -.05em; }
-.figure b { font-size: 24px; line-height: 1.3; font-weight: 600; }
-.figure i { font-size: 16px; }
-.figure small { margin-left: 8px; font-size: 16px; }
+.figures p { margin: 0; }
+.figures span { display: block; font-size: 15px; color: var(--mute); }
 .did a { font-size: 20px; line-height: 1.5; text-underline-offset: 4px; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 8px; font-size: 14px; }
 .key span:first-child { color: var(--mute); margin-right: auto; }
@@ -42,20 +37,8 @@
 .rest b { font-size: 13px; white-space: nowrap; }
 .tip { position: absolute; z-index: 5; width: max-content; max-width: 260px; transform: translateX(-50%); padding: 8px 10px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; pointer-events: none; }
 
-.means { margin-top: 4px; opacity: .85; }
-
 /* needs a look */
-.cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
-.cards + button { margin-top: 10px; }
-.cards li, .rows li { position: relative; }
-.cards :global(.ask) { top: 50%; right: 6px; margin-top: -22px; }
-.cards a { display: flex; align-items: center; gap: 12px; min-height: 64px; height: 100%; padding: 10px 48px 10px 14px; border: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.35; }
-.cards a:hover { background: var(--panel); }
-.cards i { font-weight: 700; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--bg); background: var(--tone); }
-.cards b, .cards small { display: block; }
-.cards small { margin-top: 2px; font-size: 13px; color: var(--mute); }
-
-.help { display: block; margin-top: 3px; font-size: 14px; font-style: normal; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.rows li { position: relative; }
 
 /* how rough it could get */
 .rough { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 64px; margin-top: 20px; }
@@ -103,7 +86,6 @@
 .signal small { margin-top: 4px; white-space: nowrap; }
 .pill { display: inline-block; padding: 5px 12px; border-radius: 99px; font-size: 14px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tone, var(--mute)) 16%, var(--bg)); }
 .rows :global(.ask) { top: 50%; right: 0; margin-top: -22px; }
-.rows :global(.tipbox) { left: auto; top: calc(50% + 24px); }
 .pill i { color: var(--tone); }
 
 /* already sold */
@@ -130,10 +112,8 @@
   .signal { grid-column: 1 / 4; grid-row: 2; }
   .rows :global(.ask) { top: auto; bottom: 6px; margin: 0; }
   .rows li:has(.signal small) :global(.ask) { bottom: 29px; }
-  .rows :global(.tipbox) { top: calc(100% - 4px); }
 }
 @media (max-width: 600px) {
-  .worthline { min-height: 150px; }
   .figures { gap: 10px 28px; }
   .key span:first-child { width: 100%; }
   .name { display: none; }
@@ -143,3 +123,14 @@
   .sold li a { grid-template-columns: 56px minmax(0, 1fr) 100px; }
   .sold li small { display: none; }
 }
+
+/* typing in what they own */
+.own { margin: 0 0 20px; }
+.own form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 12px; }
+.own label { display: grid; gap: 4px; flex: 0 1 190px; font-size: 14px; }
+.own label:focus-within { outline: 0; }
+.own input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--mute); background: var(--bg); font-size: 16px; }
+.own input:disabled { color: var(--mute); background: var(--panel); }
+.own form p { flex-basis: 100%; margin: 0; }
+.empty h2 { margin: 0 0 4px; font-size: 19px; }
+@media (max-width: 560px) { .own label { flex: 1 1 100%; } }

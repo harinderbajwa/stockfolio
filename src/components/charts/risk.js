@@ -57,7 +57,7 @@ export function mountRisk(box, soon, ctx) {
     const lo = Math.min(...rows.map(([, s]) => s.low)), hi = Math.max(...rows.map(([, s]) => s.high)), at = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
     const row = ([name, s, note]) => `<tr><th scope="row">${name}${note ? `<small>${note}</small>` : ''}</th>`
       + `<td class="reach" aria-hidden="true"><span><i style="left:${at(s.low)}%;right:${(100 - at(s.high)).toFixed(1)}%"></i><b class="ball" style="left:${at(x.price)}%"></b></span></td>`
-      + `<td><b>${about(s.low)}</b> to <b>${about(s.high)}</b>${x.shares ? `<small>Yours: ${about(s.low * x.shares)} to ${about(s.high * x.shares)}</small>` : ''}</td></tr>`;
+      + `<td><b>${about(s.low)}</b> to <b>${about(s.high)}</b></td></tr>`;
     return `<div class="ranges"><h3>Likely price</h3><table class="spans"><tbody>${rows.map(row).join('')}</tbody></table>`
       + `<p class="d">The ball is today’s price, ${esc(x.money(x.price))}. Ranges like these have been right about 8 times in 10. <a href="/scorecard">See how we are doing now</a></p></div>`;
   }
@@ -69,7 +69,7 @@ export function mountRisk(box, soon, ctx) {
     const m = earningsMove(x.daily, g.past), n = g.next ? daysBetween(today(), g.next) : null;
     const when = n == null ? '<p>The date of the next report is not known yet.</p>' : `<p>Next report: <b>${esc(date(g.next))}</b>${n === 0 ? ', today' : n === 1 ? ', tomorrow' : n <= 14 ? `, in ${n} days` : ''}.</p>`;
     if (!m) return head + when + '<p class="d">Not enough past reports to say how much it usually moves.</p>';
-    return head + when + `<p>The price usually moves about <b>${pct(m.usual)}</b>, up or down${x.shares ? `. For you, that is about ${about(m.usual * x.price * x.shares)}` : ''}.</p>`
+    return head + when + `<p>The price usually moves about <b>${pct(m.usual)}</b>, up or down.</p>`
       + `<p class="d">Average of its last ${m.count} reports. The biggest was ${pct(m.biggest)}.</p>`;
   }
 
@@ -121,7 +121,7 @@ export function mountRisk(box, soon, ctx) {
   return {
     /**
      * Shows both for this stock, or hides them with null. `fund` is null until we know.
-     * @param {{ sym: string, daily: { t: string, c: number }[], price: number, shares: number | null, fund: boolean | null, money: (n: number) => string } | null} next
+     * @param {{ sym: string, daily: { t: string, c: number }[], price: number, fund: boolean | null, money: (n: number) => string } | null} next
      */
     show(next) { x = next; paint(); if (x) loadEconomic(); if (x?.fund === false) loadReports(x.sym); },
     about,

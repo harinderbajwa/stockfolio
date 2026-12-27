@@ -24,7 +24,7 @@ export default async function RulesPage() {
     <main className="wrap">
       <p style={{ margin: "24px 0 0" }}><Link href="/admin">Back to Admin</Link></p>
       <h1 className={admin.title} style={{ marginTop: 8 }}>Signal rules</h1>
-      <p className="muted">Every rule behind the signals, in the order they are used. Only you can see this page. Reviewing a rule or leaving a note does not change any signal.</p>
+      <p className="muted">Every rule behind the directions and signs members see, in the order they are used. Only you can see this page. Reviewing a rule or leaving a note does not change anything members see.</p>
       {!reviews && (
         <p className="notice error">Reviews and notes are not switched on yet. Run <code>supabase/migrations/20261222230000_rule_reviews.sql</code> in the Supabase SQL Editor. You can read the rules without it.</p>
       )}

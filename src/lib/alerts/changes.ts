@@ -2,7 +2,6 @@ import "server-only";
 
 import { readBriefing } from "@/lib/briefing";
 import { siteUrl } from "@/lib/env";
-import { getFeatures } from "@/lib/features";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasNews, renderChanges } from "./change-email";
 import { sendMail } from "./email";
@@ -21,7 +20,6 @@ const AT_ONCE = 2, LONGEST = 7 * 86_400_000;
 export async function runChanges(opts: { now?: Date; last?: boolean; seconds?: number } = {}): Promise<ChangesReport> {
   const began = Date.now(), budget = (opts.seconds ?? 240) * 1000, now = opts.now ?? new Date(), today = nyClock(now).date;
   const report: ChangesReport = { waiting: 0, sent: 0, quiet: 0, later: 0, left: 0, errors: [] };
-  if (!(await getFeatures()).member_plans) return report; // the page it repeats is part of that version
   const db = createAdminClient(), rows: Row[] = [], site = siteUrl();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from("change_emails").select("user_id, told_until, sent_at, unsubscribe_token").eq("enabled", true).order("told_until").order("user_id").range(from, from + 999);

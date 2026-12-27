@@ -5,46 +5,31 @@
 /* eslint-disable */
 import * as LC from 'lightweight-charts';
 import { LESSON_VIDEOS, ruleById, RULES } from '@/lib/chart-rules/library';
-import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, suggestRole, marketRegime } from '@/lib/chart-rules/ladder';
-import { plainHealth, plainSign, plainTrend, plainHeadline, plainMarket, momentumWord, LEVEL_CAVEAT, plainLevel, plainShape, SHAPE_CAVEAT, VIEW_NAMES, TREND_WORDS, HOLD } from '@/lib/chart-rules/plain';
+import { roleById, TIMEFRAMES, barsFor, readFrame, readHealth, readLadder, marketRegime } from '@/lib/chart-rules/ladder';
+import { plainHealth, plainSign, plainMarket, momentumWord, LEVEL_CAVEAT, plainLevel, plainShape, SHAPE_CAVEAT, VIEW_NAMES, HOLD } from '@/lib/chart-rules/plain';
 import { factVerdict } from '@/lib/chart-rules/facts';
-import { gainWords, shareWords } from '@/lib/chart-rules/position';
 import { findLevels } from '@/lib/chart-rules/levels';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop } from '@/lib/chart-rules/decide';
-import { readMeans } from '@/lib/chart-rules/means';
-// what to do, for the version with signals only: never reached when `plans` is on
-import { isFalling, thinkAgainPrice } from '@/lib/advice/decide';
-import { ladderWords } from '@/lib/advice/ladder';
-import { readAdvice } from '@/lib/advice/means';
-import { offerParts } from '@/lib/advice/parts';
-import { adviseFor, belowAdvice, budgetAdvice, weightAdvice } from '@/lib/advice/position';
-import { explainSignal, plainChecks, plainVerdict } from '@/lib/advice/words';
 import { extendedTime, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
 import { mountWatchlists } from './watchlists';
-import { mountAlerts } from './alerts';
 import { mountHoldings } from './holdings';
-import { mountDecide } from './decide';
 import { mountParts } from './parts';
 import { mountRisk } from './risk';
 import { mountCompany } from './company';
 import { mountMeans } from './means';
-import { priceChances, chanceWords, AHEAD, CHANCE_TEST, OWNER_TEST } from '@/lib/chart-rules/chance';
 import { mountTrades } from './trades';
 import { mountBadges } from './badges';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
-import { answerHtml } from './answer';
-import { earningsMove, readMix, readRisk } from '@/lib/chart-rules/risk';
+import { earningsMove, readRisk } from '@/lib/chart-rules/risk';
 import { readOutlook, SPANS } from '@/lib/chart-rules/outlook';
 
 /**
  * Starts the chart inside `root` and returns a function that tears it down.
  * @param {HTMLElement} root
- * @param {{ compare?: boolean, price_levels?: boolean, new_layout?: boolean, member_plans?: boolean }} [features] switched off by the owner when false.
- *   new_layout: the page has the answer band and tabs (chart-app.tsx has both sets of markup)
- *   member_plans: members write their own plans, so nothing here says what to do; the facts go to `onFacts` (plan-page.tsx)
+ * @param {{ compare?: boolean, price_levels?: boolean }} [features] switched off by the owner when false.
  * @param {{ plan?: string, onView?: (role: string) => void, onFacts?: (x: any) => void, onOwned?: (list: string[]) => void }} [hold] the member's "My time frame" role, who to tell when the page shows another,
  *   and who gets what is known about the stock on screen and the stocks they own
  * @returns {{ dispose: () => void, setPlan: (role: string) => void, backToPlan: () => void, open: (sym: string) => Promise<boolean>, setMarks: (marks: { price: number, title: string }[]) => void }}
@@ -54,7 +39,6 @@ export function mountChart(root, features = {}, hold = {}) {
   const cleanups = [];
   const on = (target, type, fn) => { target.addEventListener(type, fn); cleanups.push(() => target.removeEventListener(type, fn)); };
 
-  const plans = features.member_plans === true, tabbed = plans || features.new_layout === true;
   let booted = false; // the parts of the page can answer before everything below is set up
   const again = () => { if (booted && !disposed) ladderPaint(); };
   const tellOwned = () => hold.onOwned?.(holdings.owned());
@@ -101,7 +85,7 @@ export function mountChart(root, features = {}, hold = {}) {
                   set(k, v) { try { localStorage.setItem('sf.' + k, JSON.stringify(v)); } catch {} } };
   const S = Object.assign({ sym: 'AAPL', cmp: '', range: '1Y', ctype: 'candle', log: false, ind: {}, role: 'medium', view: 'setup' }, store.get('ui', {}));
   // How deep each card is opened: 0 the answer, 1 the reasons in plain words, 2 the technical detail.
-  const DEPTH_CARDS = ['signal', 'health', 'facts', 'company'];
+  const DEPTH_CARDS = ['health', 'facts', 'company'];
   S.depth = Object.fromEntries(DEPTH_CARDS.map(k => [k, [0, 1, 2].includes(S.depth?.[k]) ? S.depth[k] : 0]));
   delete S.explain;
   S.shape = S.shape !== false; // whether a shape is drawn on the chart
@@ -125,32 +109,23 @@ export function mountChart(root, features = {}, hold = {}) {
   let index = [], cache = {}, imported = {}, chart = null, main = null, drawing = false, sigCache = null;
   const icache = {}, frameCache = {};
 
-  let partsState = null; // what "Buy in parts" has to say: { label, due, plan }, or null
+  let partsState = null; // what "Buy in parts" has to say: { plan }, or null
   let stale = false; // the chart was drawn while its panel was closed, so it had no size
-  const tabs = tabbed ? mountTabs($('tabs'), root, { on, names: plans ? { means: 'Every reason' } : {}, onOpen: id => {
-    if (id === 'chart' && stale) render(false);
-    if (id === 'decide') decide.open();
-  } }) : null;
-  if (tabs) cleanups.push(() => tabs.dispose());
+  const tabs = mountTabs($('tabs'), root, { on, onOpen: id => { if (id === 'chart' && stale) render(false); } });
+  cleanups.push(() => tabs.dispose());
   let lists = null;
   const wl = mountWatchlists($('wl'), $('star'), { open: s => { lists?.close(); openSym(s); }, esc, money: (v, s) => money(v, s), name: s => meta(s).n, store, on, say: text => { if (lists && !lists.isOpen()) $('hint').textContent = text; } });
   cleanups.push(() => wl.dispose());
-  const alerts = mountAlerts($('alert'), { esc, on, plain: plans, roleName: id => roleById[id]?.name || id, onChange: again });
-  cleanups.push(() => alerts.dispose());
-  const holdings = mountHoldings($('own'), { esc, on, plain: plans, onChange: () => { tellOwned(); alerts.setPosition(holdings.get(S.sym)); lists?.refresh(); if (index.length) ladderRead(S.sym); }, onReady: () => { tellOwned(); again(); } });
+  const holdings = mountHoldings($('own'), { esc, on, onChange: () => { tellOwned(); lists?.refresh(); if (index.length) ladderRead(S.sym); }, onReady: () => { tellOwned(); again(); } });
   cleanups.push(() => holdings.dispose());
-  const decide = mountDecide($('decide'), { esc, on, tab: tabbed ? () => tabs.current() === 'decide' : null });
-  cleanups.push(() => decide.dispose());
   const parts = mountParts($('parts'), { esc, on, onState: next => { partsState = next; again(); } });
   cleanups.push(() => parts.dispose());
-  const risk = mountRisk($('risk'), $('coming'), { esc, onRead: x => { if (tabbed) { tabs.say('bumpy', x.ride); tabs.say('coming', x.soon); } again(); } });
+  const risk = mountRisk($('risk'), $('coming'), { esc, onRead: x => { tabs.say('bumpy', x.ride); tabs.say('coming', x.soon); again(); } });
   cleanups.push(() => risk.dispose());
   const trades = mountTrades($('trades'), { esc, on, onChange: () => markTrades() });
   cleanups.push(() => trades.dispose());
-  if (tabbed) {
-    lists = mountMyLists($('lists'), $('listpanel'), $('mine'), { esc, on, money: (v, s) => money(v, s), name: s => meta(s).n, owned: () => holdings.owned(), current: () => S.sym, open: s => openSym(s) });
-    cleanups.push(() => lists.dispose());
-  }
+  lists = mountMyLists($('lists'), $('listpanel'), $('mine'), { esc, on, money: (v, s) => money(v, s), name: s => meta(s).n, owned: () => holdings.owned(), current: () => S.sym, open: s => openSym(s) });
+  cleanups.push(() => lists.dispose());
   const save = () => { S.ind = Object.fromEntries(IND.map(x => [x.id, { on: x.on, p: x.p }])); store.set('ui', { ...S, role: plan }); };
 
   /* ---------- data ---------- */
@@ -224,12 +199,10 @@ export function mountChart(root, features = {}, hold = {}) {
   const when = t => typeof t === 'number' ? longDate(t) : new Date(t + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   /** How deep a card is open. A tab was opened on purpose, so there the reasons are always on show. */
-  const depthOf = card => tabbed ? Math.max(1, S.depth[card]) : S.depth[card];
+  const depthOf = card => Math.max(1, S.depth[card]);
   /** The control that opens a card one level deeper or closes it again. */
-  const depthBar = (card, more, detail) => { const d = depthOf(card);
-    return '<p class="depth">' + (d === 0 ? `<button type="button" data-depth="1" aria-expanded="false">${more}</button>`
-      : (d === 1 ? `<button type="button" data-depth="2" aria-expanded="false">${detail}</button>` : '')
-        + (tabbed && d === 1 ? '' : `<button type="button" class="quiet" data-depth="${d - 1}" aria-expanded="true">${d === 1 ? 'Show less' : 'Hide technical detail'}</button>`)) + '</p>'; };
+  const depthBar = (card, detail) => { const d = depthOf(card);
+    return '<p class="depth">' + (d === 1 ? `<button type="button" data-depth="2" aria-expanded="false">${detail}</button>` : '<button type="button" class="quiet" data-depth="1" aria-expanded="true">Hide technical detail</button>') + '</p>'; };
   const onDepth = (box, card, paint) => on(box, 'click', e => {
     const b = e.target.closest('button[data-depth]'); if (!b) return;
     S.depth[card] = +b.dataset.depth; save(); paint();
@@ -237,12 +210,12 @@ export function mountChart(root, features = {}, hold = {}) {
   });
 
   let rating = null, compared; // the company's letter and its words, once known, and all its comparisons (undefined while they load)
-  const company = mountCompany({ first: $('company-first')?.closest('.sec') ?? null, below: $('company').parentElement, line: $('company-line') }, {
-    esc, on, plain: plans, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: (more, detail) => depthBar('company', more, detail),
-    onRead: (V, r) => { rating = V; compared = r; if (!tabbed) { again(); return; } tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
+  const company = mountCompany($('company').parentElement, {
+    esc, on, depth: () => depthOf('company'), setDepth: n => { S.depth.company = n; save(); }, depthBar: detail => depthBar('company', detail),
+    onRead: (V, r) => { rating = V; compared = r; tabs.say('company', V?.letter ? `${V.letter}, ${V.title.replace(/ company$/, '').toLowerCase()}` : V?.group ? { top: 'Stronger than most', middle: 'About average', bottom: 'Weaker than most' }[V.group] : 'No letter', V?.tone); again(); },
   });
   cleanups.push(() => company.dispose());
-  const means = mountMeans($('means'), $('figures'), { esc, on, read: plans ? readMeans : readAdvice, onRead: n => { if (tabbed) tabs.say('means', plans ? `${n} points and sources` : `${n} points, and why`); } });
+  const means = mountMeans($('means'), $('figures'), { esc, on, onRead: n => tabs.say('means', `${n} points and sources`) });
   /** Its industry, news, filings, last report and figures, with the prices of the industry's fund: symbol -> { info, fund }. While loading it is {}, and info is null when that failed. */
   const about = {};
   let market = null; // daily prices of the S&P 500 fund
@@ -252,7 +225,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const [info] = await Promise.all([fetch('/api/about/' + encodeURIComponent(sym)).then(r => r.ok ? r.json() : null).catch(() => null), market ? null : load('SPY').then(d => { market = d; }, () => {})]);
     if (info?.group) a.fund = await load(info.group.fund).catch(() => null);
     a.info = info;
-    if (!disposed && sym === S.sym) { ladderPaint(); decideNow(); companyRead(); }
+    if (!disposed && sym === S.sym) { ladderPaint(); companyRead(); }
   }
   /** Its industry's fund with prices, as compareDrop wants it, or null. */
   const groupOf = sym => { const a = about[sym]; return a?.info?.group && a.fund ? { ...a.info.group, daily: a.fund } : null; };
@@ -264,13 +237,11 @@ export function mountChart(root, features = {}, hold = {}) {
     if (document.activeElement !== $('cmp')) $('cmp').value = S.cmp;
     $('cmpx').hidden = !S.cmp;
     wl.setCurrent(S.sym, !imported[S.sym]);
-    alerts.setCurrent(S.sym, S.role, !imported[S.sym]);
     holdings.setCurrent(S.sym, !imported[S.sym]);
     trades.setCurrent(S.sym, !imported[S.sym]);
     companyRead();
-    alerts.setPosition(holdings.get(S.sym));
     hold.onView?.(S.role);
-    tabs?.companyFirst(S.role === 'long');
+    tabs.companyFirst(S.role === 'long');
     lists?.refresh();
     const role = roleById[S.role];
     $('rungs').innerHTML = ['bias', 'setup', 'trigger'].map(k => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}" title="${esc(k[0].toUpperCase() + k.slice(1))} chart, ${esc(TIMEFRAMES[role[k]].label.toLowerCase())} candles"><b>${VIEW_NAMES[k]}</b><small>${esc(TIMEFRAMES[role[k]].label)}</small></button>`).join('');
@@ -439,7 +410,7 @@ export function mountChart(root, features = {}, hold = {}) {
         + `<button type="button" data-shape="show">${S.shape ? 'Hide from chart' : 'Show on chart'}</button></div>`;
       if (shapeOpen) h += `<div class="more"><p>${esc(X.means)}</p>`
         + (s.broke ? `<p>${tf === '1d' ? 'After a shape like this breaks, the price often comes back to the line. In our tests it did so within a month about 8 times in 10, so there is no need to rush.' : 'After a shape like this breaks, the price often comes back to the line, so there is no need to rush.'}</p>` : '')
-        + `<p>${esc(SHAPE_CAVEAT)}</p><p class="d">Traders call this ${esc(X.term)}. It does not change ${plans ? 'what we say about its direction' : 'the trade signal or the chart health'}.</p></div>`;
+        + `<p>${esc(SHAPE_CAVEAT)}</p><p class="d">Traders call this ${esc(X.term)}. It does not change what we say about its direction.</p></div>`;
       box.innerHTML = h + `<button type="button" class="quiet" data-shape="more" aria-expanded="${shapeOpen}">${shapeOpen ? 'Show less' : 'What does this mean?'}</button>`;
     };
     shapePaint();
@@ -556,7 +527,7 @@ export function mountChart(root, features = {}, hold = {}) {
   const quotes = {};
   const live = watchQuotes(() => index.length && !imported[S.sym] ? [S.sym] : [], got => {
     const q = got[S.sym]; if (!q) return;
-    quotes[S.sym] = q; paintLive(); ladderPaint(); decideNow(); keepCandles(q); riskRead(S.sym); companyRead();
+    quotes[S.sym] = q; paintLive(); ladderPaint(); keepCandles(q); riskRead(S.sym); companyRead();
   });
   cleanups.push(() => live.stop());
   let lastClose = null, liveLine = null;
@@ -580,7 +551,7 @@ export function mountChart(root, features = {}, hold = {}) {
   }
   function paintLive() { paintNow(); paintLine(); paintExtended(); }
 
-  // A 5 minute candle closes every 5 minutes. Once one has, get the new candles and read the signal again.
+  // A 5 minute candle closes every 5 minutes. Once one has, get the new candles and read them again.
   const slot = () => Math.floor((Date.now() / 1000 - 15) / 300); // 15 seconds for Yahoo to have it
   const candleSlot = {}; let openSeen = 0, gettingCandles = false;
   async function keepCandles(q) {
@@ -604,35 +575,25 @@ export function mountChart(root, features = {}, hold = {}) {
     if (disposed || !changed) return;
     delete frameCache[s];
     if (s !== S.sym) return;
-    await frames(s); // so the signal card does not go blank while it is read again
+    await frames(s); // so the page does not go blank while it is read again
     if (disposed || s !== S.sym) return;
     if (viewChanged) render(true); else ladderRead(s);
   }
 
-  /** The latest pre-market or after-hours price, under the regular one. Signals never use it. */
+  /** The latest pre-market or after-hours price, under the regular one. Our research never uses it. */
   function paintExtended() {
     const s = S.sym, el = $('ext'), q = imported[s] ? null : quotes[s];
     el.hidden = !q?.ext;
     if (!q?.ext) return;
     const { price, at, session } = q.ext, ch = price / q.price - 1;
     el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${change(ch)}</span>`;
-    el.title = `${extendedTime(at)}, against the ${money(q.price, s)} close. Not used in ${plans ? 'our research' : 'signals'}.`;
+    el.title = `${extendedTime(at)}, against the ${money(q.price, s)} close. Not used in our research.`;
   }
 
   let factsPaint = () => {};
   onDepth($('facts'), 'facts', () => factsPaint());
-  let trend = null; // the figures the headline needs, for the stock on screen
-  /** The headline follows the signal, so it waits for it. Without a signal card it goes by the daily averages. */
-  function paintHeadline(L) {
-    if (!trend || !$('headline')) return;
-    const H = L ? plainHeadline(L, trend.c, trend.s50, trend.s200) : { text: $('ladder') ? '' : plainTrend(trend.c, trend.s50, trend.s200), more: '' };
-    $('headline').textContent = `${S.sym} ${H.text}`.trim();
-    $('longer').textContent = H.more; $('longer').hidden = !H.more;
-  }
   function summary(d, g) {
     const s = S.sym, last = d[d.length - 1], name = meta(s).n;
-    trend = { c: g.c, s50: g.s50, s200: g.s200 };
-    if (!$('ladder') || !frameCache[s]) paintHeadline(null); // otherwise ladderRead repaints it right away, without a blank in between
     $('subline').textContent = name === s ? s : `${name} · ${s}`;
     lastClose = { price: g.c, prev: g.prev, day: last.t };
 
@@ -659,8 +620,8 @@ export function mountChart(root, features = {}, hold = {}) {
     factsPaint = () => {
       const dp = depthOf('facts');
       $('facts').innerHTML = `<div class="figs">${figs.map(([v, lab, note, tech]) => `<div class="fig"><span>${lab}</span><b>${v}</b><small>${note}${dp === 2 ? `<br>${tech}` : ''}</small></div>`).join('')}</div>`
-        + (dp ? `<ul class="sig">${L.map(([p, t, x]) => `<li>${esc(p)}${dp === 2 ? `<br><span class="d"><b>${esc(t)}.</b> ${esc(x)}</span>` : ''}</li>`).join('')}</ul>` : '')
-        + depthBar('facts', 'What stands out?', 'Show technical detail');
+        + `<ul class="sig">${L.map(([p, t, x]) => `<li>${esc(p)}${dp === 2 ? `<br><span class="d"><b>${esc(t)}.</b> ${esc(x)}</span>` : ''}</li>`).join('')}</ul>`
+        + depthBar('facts', 'Show technical detail');
     };
     factsPaint();
 
@@ -669,19 +630,19 @@ export function mountChart(root, features = {}, hold = {}) {
     const y0 = d.findLast(b => b.t < last.t.slice(0, 4) + '-01-01');
     const R = [['1 week', back(5)], ['1 month', back(21)], ['3 months', back(63)], ['This year', y0 ? g.c / y0.c - 1 : null], ['1 year', back(252)], ['3 years', back(756)]].filter(r => r[1] != null);
     const [, days, word] = period(viewTf()), own = days && d.length > days * 0.98 ? back(Math.min(days, d.length - 1)) : null, move = own ?? g.c / d[0].c - 1; // for the period on the chart, or all there is; five years of prices can be a few days short
-    tabs?.say('chart', `${pct(move)} ${own == null ? `since ${d[0].t.slice(0, 4)}` : word}`, move >= 0 ? 'up' : 'down');
-    tabs?.say('numbers', `${pct(g.c / g.hi - 1)} from its high`);
+    tabs.say('chart', `${pct(move)} ${own == null ? `since ${d[0].t.slice(0, 4)}` : word}`, move >= 0 ? 'up' : 'down');
+    tabs.say('numbers', `${pct(g.c / g.hi - 1)} from its high`);
     const mxv = Math.max(...R.map(r => Math.abs(r[1])), 0.01);
     $('rets').innerHTML = R.map(([k, v]) => { const w = Math.abs(v) / mxv * 50; return `<div class="r"><span>${k}</span><span class="track"><span class="fill" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--up' : '--down'})"></span></span><span class="v ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</span></div>`; }).join('');
 
     // levels
     const lv = levels[s] || [];
     $('levels').innerHTML = lv.length ? lv.map((p, i) => `<li><span>${esc(money(p, s))} <span class="d" style="color:var(--mute);font-size:13px">${pct(p / g.c - 1)} from now</span></span><button type="button" data-rm="${i}" aria-label="Remove the line at ${esc(money(p, s))}">Remove</button></li>`).join('')
-      : '<li><p class="empty">Mark a price you care about, such as what you paid or where you would sell.</p></li>';
+      : '<li><p class="empty">Mark a price you care about.</p></li>';
   }
 
   /* ---------- chart read (rules library) ---------- */
-  let readFor = '', side = 0; // side: which way the signal says the price has been going
+  let readFor = '', side = 0; // side: which way the price has been going
   async function chartRead(s) {
     const MKT = 'SPY', role = roleById[S.role], key = s + ':' + role.id;
     if (readFor !== key) { readFor = key; readPaint = () => {}; $('read').innerHTML = '<p class="empty">Reading the chart…</p>'; }
@@ -707,26 +668,22 @@ export function mountChart(root, features = {}, hold = {}) {
     return [...by.values()];
   }
   onDepth($('read'), 'health', () => readPaint());
-  on($('read'), 'click', e => { if (!e.target.closest('[data-see]')) return; S.signs = true; S.view = 'setup'; tabs?.open('chart'); go(true); });
+  on($('read'), 'click', e => { if (!e.target.closest('[data-see]')) return; S.signs = true; S.view = 'setup'; tabs.open('chart'); go(true); });
   function paintRead(r, role) {
     const box = $('read'), dp = depthOf('health');
-    if (!r?.findings.length) { tabs?.say('health', 'Not enough history'); box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
+    if (!r?.findings.length) { tabs.say('health', 'Not enough history'); box.innerHTML = '<p class="empty">There are not enough past prices to judge this stock for the holding time you picked. Try another one.</p>'; return; }
     const w = f => (ruleById[f.rule]?.weight || 1) * Math.abs(f.dir);
     const ev = r.findings.filter(f => f.dir).sort((a, b) => w(b) - w(a));
     const ctx = r.findings.filter(f => !f.dir);
     const signs = d => signsOf(r, role).filter(s => s.dir === d).map(s => s.text);
     const good = signs(1), bad = signs(-1), V = plainHealth(r, side);
-    tabs?.say('health', V.short ?? V.title, V.tone);
-    const lead = r.bias > 0 ? good[0] : r.bias < 0 ? bad[0] : null;
+    tabs.say('health', V.short ?? V.title, V.tone);
     let h = `<p class="stance ${V.tone}"><b>${V.title}</b></p><p class="d">Your time frame: ${esc(HOLD[role.id].toLowerCase())}</p>`;
     if (good.length + bad.length) h += `<div class="tally" aria-hidden="true">${good.length ? `<span class="g" style="flex:${good.length}"></span>` : ''}${bad.length ? `<span class="b" style="flex:${bad.length}"></span>` : ''}</div>`
       + `<p class="counts"><span class="pos">${good.length} good sign${good.length === 1 ? '' : 's'}</span><span class="neg">${bad.length} warning sign${bad.length === 1 ? '' : 's'}</span></p>`;
-    if (lead && dp === 0) h += `<p class="lead1">${esc(lead)}</p>`;
-    if (dp) {
-      const group = (title, list, cls, mark) => list.length ? `<h3>${title}</h3><ul class="signs ${cls}">${list.slice(0, 4).map(t => `<li><span class="mk" aria-hidden="true">${mark}</span><span>${esc(t)}</span></li>`).join('')}</ul>${list.length > 4 && dp < 2 ? `<p class="d">and ${list.length - 4} smaller one${list.length > 5 ? 's' : ''} in the technical detail</p>` : ''}` : '';
-      const parts = [group('Good signs', good, 'bull', '▲'), group('Warning signs', bad, 'bear', '▼')];
-      h += (r.bias < 0 ? parts.reverse() : parts).join('');
-    }
+    const group = (title, list, cls, mark) => list.length ? `<h3>${title}</h3><ul class="signs ${cls}">${list.slice(0, 4).map(t => `<li><span class="mk" aria-hidden="true">${mark}</span><span>${esc(t)}</span></li>`).join('')}</ul>${list.length > 4 && dp < 2 ? `<p class="d">and ${list.length - 4} smaller one${list.length > 5 ? 's' : ''} in the technical detail</p>` : ''}` : '';
+    const parts = [group('Good signs', good, 'bull', '▲'), group('Warning signs', bad, 'bear', '▼')];
+    h += (r.bias < 0 ? parts.reverse() : parts).join('');
     if (dp === 2) {
       const item = f => `<li class="${f.dir > 0 ? 'bull' : f.dir < 0 ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${f.dir > 0 ? '▲' : f.dir < 0 ? '▼' : '•'}</span><span><span class="t">${esc(f.title)}</span><br><span class="d">${esc(f.detail)}</span><br><span class="rn">${esc(ruleById[f.rule]?.name || f.rule)}</span></span></li>`;
       const bulls = ev.filter(f => f.dir > 0).length;
@@ -735,183 +692,20 @@ export function mountChart(root, features = {}, hold = {}) {
         + (ctx.length ? `<details><summary>Levels (${ctx.length})</summary><ul class="sig rd">${ctx.map(item).join('')}</ul></details>` : '')
         + `<p class="d">From ${RULES.length} rules learned from ${LESSON_VIDEOS} charting lessons, on ${esc(TIMEFRAMES[role.setup].label.toLowerCase())} candles, with the ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} chart above them. News, earnings and analyst views are not in it yet.</p>`;
     }
-    box.innerHTML = h + (dp && tabbed && signsOf(r, role).some(s => s.marks.length) ? '<p><button type="button" class="quiet" data-see>See them on the chart</button></p>' : '') + depthBar('health', 'See the signs', 'Show technical detail');
+    box.innerHTML = h + (signsOf(r, role).some(s => s.marks.length) ? '<p><button type="button" class="quiet" data-see>See them on the chart</button></p>' : '') + depthBar('health', 'Show technical detail');
   }
 
-  /* ---------- time frame ladder: trade signal, explanation, suggested role ---------- */
+  /* ---------- time frame ladder: which way the price is going ---------- */
   let planLines = [];
-  const RULE_SRC = id => (ruleById[id]?.sources || []).filter(x => x[0] === 'b').slice(0, 3).join(', ');
   async function frames(sym) {
     if (frameCache[sym]) return frameCache[sym];
     const src = {};
     await Promise.all(['1d', '1h', '15m', '5m'].map(async k => { try { src[k] = await loadSrc(sym, k); } catch {} }));
     const fr = {};
     for (const tf of Object.keys(TIMEFRAMES)) fr[tf] = readFrame(barsFor(tf, src), tf);
-    return frameCache[sym] = { fr, sg: src['1d'] ? suggestRole(fr, src['1d']) : null, daily: src['1d'] };
+    return frameCache[sym] = { fr, daily: src['1d'] };
   }
-  let ladderPaint = () => {}, decideNow = () => {};
-  onDepth($('ladder'), 'signal', () => ladderPaint());
-  /** An owner's own numbers: gain or loss so far, the price to watch, and the next price it may reach. */
-  function ownerPrices(A, pos, price, row, f, odds, chance) {
-    const cls = v => v >= 0 ? 'aim' : 'stop', per = v => `${f(Math.abs(v))} a share`;
-    let h = '';
-    if (A.gain != null) h += row(`You paid ${esc(f(pos.paid))}`, A.gain >= 0 ? `Up ${pct(A.gain).slice(1)}` : `Down ${pct(-A.gain).slice(1)}`, per(price - pos.paid), cls(A.gain));
-    if (pos.shares) h += row(`Your ${esc(shareWords(pos.shares))}`, f(pos.shares * price), pos.paid ? `${price >= pos.paid ? 'gain' : 'loss'} of ${f(Math.abs(price - pos.paid) * pos.shares)}` : '');
-    if (A.exit != null) h += row('Price to watch', f(A.exit), pct(A.exit / price - 1), 'stop', chance(odds, odds?.stop));
-    if (A.aim != null) h += row(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', f(A.aim), pct(A.aim / price - 1), 'aim', chance(odds, odds?.aim));
-    return h && `<dl class="prices">${h}</dl>`;
-  }
-  /** Puts new HTML in a box. When only words and numbers changed, it swaps just those, so focus, selected text and open tips stay. */
-  function refill(box, html) {
-    const t = document.createElement('template'); t.innerHTML = html;
-    const swaps = [], same = (a, b) => {
-      if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) return false;
-      if (a.nodeType === 3) { if (a.data !== b.data) swaps.push(() => { a.data = b.data; }); return true; }
-      if (['depth', 'role', 'do'].some(k => a.dataset?.[k] !== b.dataset?.[k]) || a.disabled !== b.disabled) return false;
-      for (const k of ['class', 'style']) if (a.getAttribute(k) !== b.getAttribute(k)) swaps.push(() => { a.setAttribute(k, b.getAttribute(k) ?? ''); });
-      return [...a.childNodes].every((x, i) => same(x, b.childNodes[i]));
-    };
-    const now = [...box.childNodes], next = [...t.content.childNodes];
-    if (now.length && now.length === next.length && now.every((x, i) => same(x, next[i]))) swaps.forEach(x => x()); else box.innerHTML = html;
-  }
-  /** The price shown at the top of the page, or the last closed candle's when there is no newer one. */
-  const priceNow = (sym, fallback) => (imported[sym] ? null : quotes[sym]?.price) ?? fallback;
-  /** An owner's advice with their gain at the latest price. The advice itself still goes by closed candles. */
-  const atNow = (A, pos, now) => A && pos?.owns && pos.paid && now ? { ...A, gain: now / pos.paid - 1 } : A;
-  function paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily) {
-    const now = priceNow(S.sym, fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close);
-    if (plans) { paintFacts(L, role, fr, f, pos, daily, now); return; }
-    A = atNow(A, pos, now);
-    const dp = depthOf('signal'), owns = !!pos?.owns, checks = plainChecks(L), buy = L.side > 0, p = L.plan;
-    const mark = ok => ok === true ? '✓' : ok === false ? '✕' : '·', state = ok => ok === true ? 'yes' : ok === false ? 'no' : 'na';
-    const passed = checks.filter(c => c.ok).length;
-    const row = (label, value, note = '', cls = '', odds = '') => `<div class="${cls}"><dt>${label}</dt><dd>${esc(value)}${note ? ` <small>${esc(note)}</small>` : ''}</dd>${odds && `<dd class="odds">${esc(odds)}</dd>`}</div>`;
-    const atEntry = L.state === 'signal' && buy, away = v => pct(v / (atEntry ? p.entry : now) - 1);
-    // tested on US stocks and funds only, so not for imported prices or crypto
-    const tested = !imported[S.sym] && !S.sym.endsWith('-USD'), within = AHEAD[L.role]?.words;
-    const odds = showPlan && tested ? priceChances({ price: now, aim: p.targets[0], stop: p.invalidation, side: L.side, daily, role: L.role }) : null;
-    const ownOdds = owns && tested && A?.exit != null ? priceChances({ price: now, aim: A.aim, stop: A.exit, side: 1, daily, role: L.role, owner: true }) : null;
-    const chance = (o, v) => o ? `${chanceWords(v)} chance ${o.aim != null ? 'it gets here first' : `within ${within}`}` : '';
-    /** How far ahead the chances look, and with `full` what they are based on. */
-    const chanceNote = (o, test, full) => {
-      const both = o?.aim != null, ahead = both ? `These chances look ahead ${within}.${o.neither >= 0.025 ? ` ${chanceWords(o.neither)} chance it reaches neither price by then.` : ''}` : '';
-      const basis = `${both ? 'They go by how far away each price is' : 'This chance goes by how far away the price is'} and how much ${esc(S.sym)} usually moves, not by the signal. In ${test.cases.toLocaleString('en-US')} past cases, chances like ${both ? 'these' : 'this'} were usually right to within ${test.within} points.`;
-      const text = o ? [ahead, full ? basis : ''].filter(Boolean).join(' ') : '';
-      return text && `<p class="d">${text}</p>`;
-    };
-    const prices = () => '<dl class="prices">' + row(atEntry ? 'Buy around' : 'Price now', f(atEntry ? p.entry : now))
-      + (p.targets.length ? row(buy ? 'Aim for' : 'Could fall to', f(p.targets[0]), away(p.targets[0]), 'aim', chance(odds, odds?.aim)) : '')
-      + row(buy ? owns ? 'Sell the new shares below' : 'Get out if it drops below' : 'Wrong if it rises above', f(p.invalidation), away(p.invalidation), 'stop', chance(odds, odds?.stop)) + '</dl>'
-      // an owner has just read what the chances are based on, next to their own prices
-      + chanceNote(odds, CHANCE_TEST, !ownOdds);
-
-    const W = owns ? weightAdvice(S.sym, holdings.weight(S.sym)) : null;
-    const fall = belowAdvice(L, A, pos, { plan: !!showPlan, help: !imported[S.sym], heavy: !!W?.heavy }), under = fall.steps.filter(s => now < s.price).pop();
-    // the price can fall through the get-out price before the candle closes: stop saying "buy" right away
-    const off = !!under && buy && L.state === 'signal';
-
-    // level 0: the answer
-    const V = off ? { tone: 'wait', icon: '◷', title: owns ? 'Hold, do not add' : 'Wait, do not buy yet', text: 'The price just fell too far for the buy signal. We read the chart again every five minutes.' } : A || plainVerdict(L);
-    const X = off ? null : explainSignal(V.title);
-    const verdict = `<div class="verdict ${V.tone}"><span class="ic" aria-hidden="true">${V.icon}</span><b>${esc(V.title)}${X?.short ? `<small>${esc(X.short)}</small>` : ''}</b>`
-      + (X ? `<button type="button" class="ask" data-ask aria-expanded="false" aria-label="What does this mean?"><span aria-hidden="true">?</span></button><div class="tipbox" role="status"><p><b>What it means</b>${esc(X.means)}</p><p><b>What you can do</b>${esc(X.todo)}</p></div>` : '') + '</div>'
-      + `<p class="sum">${esc(V.text)}</p>`;
-    let act = ''; // the prices to act on
-    if (owns) act += ownerPrices(A, pos, now, row, f, ownOdds, chance) + chanceNote(ownOdds, OWNER_TEST, dp > 0);
-    const lower = buy && L.poi && ['wait-pullback', 'wait-trigger'].includes(L.state) ? L.state === 'wait-pullback' ? 'Lower price, if it dips' : `Better price to ${owns ? 'buy more' : 'buy'}` : '';
-    // Nothing to buy means no prices to act on, and an owner who is not waiting to buy more has their own prices, which say it all.
-    const general = A && !owns && !buy ? '' : owns && L.state !== 'wait-pullback' && L.state !== 'wait-trigger' ? '' : L.state === 'signal' && p ? off ? '' : 'plan' : lower && 'lower';
-    if (general === 'plan') act += prices();
-    if (general === 'lower') act += '<dl class="prices">' + row(lower, `${f(L.poi.lo)} to ${f(L.poi.hi)}`) + '</dl>';
-    const underText = under ? `<b>It is now below ${esc(f(under.price))}: ${esc(under.title.charAt(0).toLowerCase() + under.title.slice(1))}.</b> ${esc(under.text)}` : '';
-    const buyLine = under ? '' : budgetAdvice(p ? { ...L, plan: { ...p, entry: now } } : L, A, pos, f);
-    let notes = '';
-    if (buyLine) notes += `<p class="say">${esc(buyLine)}</p>`;
-    if (W) notes += W.heavy ? `<p class="say warn"><b>Check your mix.</b> ${esc(W.text)}</p>` : `<p class="d">${esc(W.text)}</p>`;
-    const pips = checks.length && (!A || L.side) ? `<p class="pips"><span class="row" aria-hidden="true">${checks.map(c => `<i class="${state(c.ok)}"></i>`).join('')}</span>${passed} of ${checks.length} ${A && L.side ? (buy ? 'buy ' : 'warning ') : ''}checks passed</p>` : '';
-
-    // level 1: the reasons, in everyday words
-    let own = '', why = '', falls = '', views = '';
-    if (dp) {
-      if (A?.note) own += `<p class="d">${esc(A.note)}</p>`;
-      if (owns && A.gain != null && A.exit != null) own += `<p class="d">If you sold at ${esc(f(A.exit))}, you would be ${gainWords(A.exit / pos.paid - 1)}${Math.abs(A.exit / pos.paid - 1) < 0.0005 ? '' : ' on what you paid'}${pos.shares ? `, a ${A.exit >= pos.paid ? 'gain' : 'loss'} of ${esc(f(Math.abs(A.exit - pos.paid) * pos.shares))}` : ''}.</p>`;
-      if (owns && A.gain != null && A.gain < -0.6) own += '<p class="d">Does that loss look wrong? If the stock split after you bought it, divide the price you paid by the split.</p>';
-      if (checks.length) why = `<ul class="checks">${checks.map(c => `<li class="${state(c.ok)}"><span class="mk" aria-hidden="true">${mark(c.ok)}</span><span><b>${c.name}</b><span class="sr-only"> (${c.ok ? 'passed' : c.ok === false ? 'not passed' : 'not checked yet'})</span><br>${esc(c.text)}</span></li>`).join('')}</ul>`;
-      if (showPlan && !off && (owns || L.state !== 'signal')) falls += `<h3>${owns && buy ? 'If you buy more' : L.state === 'poor-rr' || L.state === 'signal' ? 'The prices behind this' : 'If it goes ahead'}</h3>` + prices();
-      if (showPlan && !off && p.rr != null) falls += `<p class="d">For every $1 at risk, the possible gain is about $${p.rr.toFixed(2)}.</p>`;
-      if (fall.steps.length) falls += `<h3>If the price falls</h3><ul class="falls">${fall.steps.map(s => `<li><span>Below <b>${esc(f(s.price))}</b></span><strong>${esc(s.title)}</strong><p>${esc(s.text)}</p></li>`).join('')}</ul><p class="d">${esc(fall.test)} A sudden drop can go straight past these prices.</p>`;
-      views += `<h3>Three views of the price</h3><ul class="views">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]];
-        return `<li><span>${VIEW_NAMES[k]} <small>${esc(TIMEFRAMES[role[k]].label.toLowerCase())}</small></span><span class="${x?.ok ? { up: 'pos', down: 'neg', range: 'd' }[x.trend] : 'd'}">${x?.ok ? { up: '▲ ', down: '▼ ', range: '' }[x.trend] + TREND_WORDS[x.trend] : 'not enough data'}</span></li>`; }).join('')}</ul>`;
-      if (sg?.best) { const b = sg.best.role;
-        views += b.id === S.role ? '<p class="d">This time frame has suited this stock best.</p>'
-          : `<p class="d">This stock has been easier to read over <b>${esc(HOLD[b.id].toLowerCase())}</b>. <button type="button" class="quiet" data-role="${b.id}">Try it</button></p>`; }
-    }
-    let h = tabbed
-      ? `<div class="whycols"><div>${X ? `<h3>What it means</h3><p>${esc(X.means)}</p><h3>What you can do</h3><p>${esc(X.todo)}</p>` : `<p>${esc(V.text)}</p>`}${notes}${own}</div>`
-        + `<div>${act && '<h3>The prices to know</h3>' + act}${falls}</div><div>${checks.length ? '<h3>What we checked</h3>' : ''}${pips}${why}${views}</div></div>`
-      : verdict + act + (underText && `<p class="say warn">${underText}</p>`) + notes + pips + own + why + falls + views;
-
-    // level 2: the technical read
-    if (dp === 2) {
-      const T = ladderWords(L, f);
-      h += `<h3>Technical detail</h3><p class="d"><b>${esc(T.title)}.</b> ${esc(T.summary)}</p>`;
-      if (showPlan) h += `<dl class="plan"><div><dt>${L.state === 'signal' ? 'Entry' : 'Price now'}</dt><dd>${esc(f(L.state === 'signal' ? p.entry : now))}</dd></div>`
-        + `<div><dt>Invalidation</dt><dd>${esc(f(p.invalidation))} <span class="d">${(p.riskPct * 100).toFixed(1)}%</span></dd></div>`
-        + `<div><dt>Target${p.targets.length > 1 ? 's' : ''}</dt><dd>${p.targets.length ? p.targets.map(x => esc(f(x))).join(', ') : '–'}</dd></div>`
-        + `<div><dt>Reward to risk</dt><dd>${p.rr != null ? p.rr.toFixed(1) + ' to 1' : '–'}</dd></div></dl>`;
-      h += `<ul class="rungs">${['bias', 'setup', 'trigger'].map(k => { const x = fr[role[k]], name = k[0].toUpperCase() + k.slice(1);
-        const read = !x?.ok ? x?.reason || 'no data' : { up: 'uptrend', down: 'downtrend', range: 'range' }[x.trend] + (x.clarity != null ? `, ${Math.round(x.clarity * 100)}% of breaks held` : '');
-        return `<li><span class="k">${name}</span><span>${esc(TIMEFRAMES[role[k]].label)}</span><span class="d">${esc(read)}</span></li>`; }).join('')}</ul>`;
-      h += `<ul class="sig rd why">${L.why.map(w => `<li class="${w.ok === true ? 'bull' : w.ok === false ? 'bear' : 'ctx'}"><span class="mk" aria-hidden="true">${w.ok === true ? '✓' : w.ok === false ? '✗' : '•'}</span><span><span class="d">${esc(w.text)}</span><br><span class="rn">${esc(ruleById[w.rule]?.name || w.rule)}${RULE_SRC(w.rule) ? ' · ' + esc(RULE_SRC(w.rule)) : ''}</span></span></li>`).join('')}</ul>`;
-      const lv = fr[role.bias]?.ok ? fr[role.bias].levels.slice(0, 4) : [];
-      if (lv.length) h += `<p class="d"><b>Strongest ${esc(TIMEFRAMES[role.bias].label.toLowerCase())} levels</b> (of 5: turning point, rejections, both roles, sharp move, recent): ${lv.map(l => `${esc(f(l.price))} (${l.score})`).join(', ')}.</p>`;
-      if (sg?.best) h += `<p class="d">Suits <b>${esc(sg.best.role.name.toLowerCase())}</b> best: ${esc(sg.best.reasons.join(', '))}; moves ${(sg.atrPct * 100).toFixed(1)}% a day.</p>`;
-      h += '<p class="d">Signals use closed candles only. Earnings, news and analyst views are not in them yet.</p>';
-    }
-    if (tabbed) paintAnswer();
-    paintMeans();
-    refill($('ladder'), h + depthBar('signal', 'Why?', 'Show technical detail') + '<p class="fine">Based on price patterns only. Not financial advice.</p>');
-
-    /** "What this means for you": all of it line by line, each with its reasons. */
-    function paintMeans() {
-      if (!tested || !daily?.length) { means.show(null); return; }
-      means.show({ ...known(L, role, fr, f, daily, now), A, pos, title: X?.short || V.title, tone: V.tone, weight: owns ? holdings.weight(S.sym) : null, heavy: !!W?.heavy,
-        fall: owns && market ? readMix([{ s: S.sym, part: 1, daily }], market)?.fall ?? null : null });
-    }
-
-    /** The band on top of the page: what to do, why in a sentence, and the prices to act on. */
-    function paintAnswer() {
-      const marks = [], add = (label, at, cls, o, v, note = away(at)) => marks.push({ label, at, cls, value: esc(f(at)), note: esc(note), odds: esc(chance(o, v)) });
-      if (owns && A.exit != null) add('Price to watch', A.exit, 'stop', ownOdds, ownOdds?.stop, pct(A.exit / now - 1));
-      if (owns && A.aim != null) add(A.key === 'trim' ? 'It has turned back near' : 'Could rise to', A.aim, 'aim', ownOdds, ownOdds?.aim, pct(A.aim / now - 1));
-      // a falling stock has no price to buy or sell at, but the two prices behind its warning show how far it could go each way
-      if (general === 'plan' && !owns || showPlan && !off && !buy && !marks.length) {
-        if (p.targets.length) add(buy ? 'Aim for' : 'Could fall to', p.targets[0], 'aim', odds, odds?.aim);
-        add(buy ? 'Get out if it drops below' : 'Wrong if it rises above', p.invalidation, 'stop', odds, odds?.stop);
-      }
-      if (general === 'lower') marks.push({ label: lower, at: (L.poi.lo + L.poi.hi) / 2, cls: '', value: `${esc(f(L.poi.lo))} to ${esc(f(L.poi.hi))}`, note: '', odds: '' });
-      marks.sort((a, b) => a.at - b.at);
-      // The shorter holding times look a week ahead, once we know whether a report comes in it.
-      const days = L.role === 'day' || L.role === 'short', week = days ? risk.week(S.sym) : null, three = tested && daily?.length ? readRisk(daily, now) : null;
-      const range = week ? { ...week, name: 'a week' } : three ? { low: three.low, high: three.high, name: 'three months' } : null;
-      const H = trend ? plainHeadline(L, trend.c, trend.s50, trend.s200) : { text: '', more: '' }, period = L.state !== 'no-data' && `${V.title} ${V.text}`.includes('over the last');
-      const help = !!pos?.owns && isFalling(A) && !imported[S.sym], mail = alerts.state();
-      $('answer').className = 'answer ' + V.tone;
-      refill($('answer'), answerHtml({
-        sym: esc(S.sym), icon: A?.key === 'trim' ? '$' : V.icon, hold: esc(HOLD[role.id].toLowerCase()), title: esc(X?.short || V.title), tip: X && { means: esc(X.means), todo: esc(X.todo) },
-        lines: [X?.short ? `<b>${esc(V.title)}.</b>` : '', H.text && !period ? `${esc(S.sym)} ${esc(H.text)}.` : '', esc(V.text), esc(H.more)],
-        warn: underText || (W?.heavy ? `<b>Check your mix.</b> ${esc(W.text)}` : ''),
-        acts: [help && { do: 'decide', label: 'Help me decide' }, partsState && { do: 'parts', label: partsState.label }, { do: 'why', label: 'Why?' },
-          S.role === 'long' && rating?.letter && { do: 'company', label: `Company rating: ${rating.letter}` },
-          mail.can && { do: 'email', label: mail.on ? '<span aria-hidden="true">🔔</span> Emails are on' : 'Email me when it is time to act', busy: mail.busy }].filter(Boolean)
-          .sort((a, b) => (partsState?.due && b.do === 'parts') - (partsState?.due && a.do === 'parts')),
-        own: !pos && holdings.ready(), now, nowText: esc(f(now)), marks, range, ahead: marks.some(m => m.odds) ? within : '', money: v => esc(risk.about(v)),
-      }));
-      tabs.say('why', checks.length ? `${passed} of ${checks.length} checks passed` : 'Not enough history');
-      tabs.say('decide', '4 questions');
-      tabs.say('yours', !pos ? 'Do you own it?' : !owns ? 'Not owned' : A?.gain != null ? `${A.gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(A.gain)).slice(1)}` : 'You own it', A?.gain != null ? A.gain >= 0 ? 'up' : 'down' : '');
-    }
-  }
+  let ladderPaint = () => {};
   /** Everything known about the stock on screen that is the same for every member, as readMeans in means.js takes it. */
   function known(L, role, fr, f, daily, now) {
     const sym = S.sym, q = quotes[sym], a = about[sym] ?? {}, info = a.info, reports = risk.reports(sym);
@@ -932,87 +726,57 @@ export function mountChart(root, features = {}, hold = {}) {
     const day = b => Math.floor(b.t / 86400), first = [...new Set(bars.map(day))].slice(-S.back)[0];
     return bars.filter(b => day(b) >= first).map(b => ({ t: new Date(b.t * 1000).toISOString().slice(0, 10), c: b.c }));
   }
-  /** Where members write their own plans: the facts for the page around the chart (plan-page.tsx), and every reason in its tab. */
-  function paintFacts(L, role, fr, f, pos, daily, now) {
+  /** The facts for the page around the chart (plan-page.tsx), and every reason in its tab. */
+  function paintFacts(L, role, fr, f, pos, daily) {
     const sym = S.sym, V = factVerdict(L), basic = !!imported[sym] || sym.endsWith('-USD'); // no company, and our tests do not cover it
-    const gain = pos?.owns && pos.paid && now ? now / pos.paid - 1 : null;
-    // a "Buy in parts" plan started in the version with signals goes on here, and nothing else on the page shows it
-    tabs.say('yours', partsState?.plan || (!pos ? 'Do you own it?' : !pos.owns ? 'Not owned' : gain != null ? `${gain >= 0 ? 'Up' : 'Down'} ${pct(Math.abs(gain)).slice(1)}` : 'You own it'), !partsState?.plan && gain != null ? gain >= 0 ? 'up' : 'down' : '');
+    // the latest price, or the last closed candle's when there is no newer one
+    const now = (imported[sym] ? null : quotes[sym]?.price) ?? fr[role.trigger]?.close ?? fr[role.setup]?.close ?? fr[role.bias]?.close;
+    // a "Buy in parts" plan started earlier goes on here, and nothing else on the page shows it
+    tabs.say('yours', partsState?.plan || (!pos ? 'Do you own it?' : pos.owns ? 'You own it' : 'Not owned'));
     if (!daily?.length) { means.show(null); return; }
     const x = known(L, role, fr, f, daily, now);
-    means.show(basic ? null : { ...x, pos: null, weight: null, heavy: false, fall: null, title: V.title, tone: V.tone });
+    means.show(basic ? null : { ...x, title: V.title, tone: V.tone });
     hold.onFacts?.({ ...x, past: pastOf(sym, role.id, daily), outlook: basic ? null : readOutlook(role.id, daily, now, risk.calendar(sym)), name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
   }
   async function ladderRead(sym) {
-    const box = $('ladder'); if (!box) return;
-    if (!frameCache[sym]) {
-      ladderPaint = decideNow = () => {}; box.innerHTML = '<p class="empty">Checking this stock…</p>';
-      if (plans) hold.onFacts?.(null);
-      if (tabbed) { $('answer').className = 'answer'; $('answer').innerHTML = `<div class="what"><h1>Checking ${esc(sym)}…</h1></div>`; tabs.say('why', 'Checking…'); }
-    }
-    const { fr, sg, daily } = await frames(sym);
+    if (!frameCache[sym]) { ladderPaint = () => {}; hold.onFacts?.(null); }
+    const { fr, daily } = await frames(sym);
     if (disposed || sym !== S.sym) return;
     const role = roleById[S.role], f = v => money(v, sym);
     const L = readLadder({ bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, role, { fmt: f });
     // two charts can give the same target to the cent; show it once
     if (L.plan) L.plan.targets = L.plan.targets.filter((x, i, a) => a.findIndex(y => f(y) === f(x)) === i);
     if (side !== L.side) { side = L.side; readPaint(); }
-    paintHeadline(L);
-    const showPlan = L.plan && ['signal', 'poor-rr', 'wait-trigger'].includes(L.state);
-    const pos = holdings.get(sym), A = plans ? null : adviseFor(L, { bias: fr[role.bias], setup: fr[role.setup], trigger: fr[role.trigger] }, pos, f);
-    ladderPaint = () => sym === S.sym && paintLadder(L, role, fr, sg, showPlan, f, A, pos, daily);
+    const pos = holdings.get(sym);
+    ladderPaint = () => sym === S.sym && paintFacts(L, role, fr, f, pos, daily);
     ladderPaint();
-    decideNow = () => { if (sym === S.sym) decideRead(sym, A, pos, fr, role); };
-    decideNow();
     const price = quotes[sym]?.price ?? fr[role.trigger]?.close;
-    parts.show(imported[sym] || !price ? null : { sym, now: price, amount: pos?.budget ?? null, rising: L.side > 0, offer: !plans && offerParts(L, A, role.id) });
+    parts.show(imported[sym] || !price ? null : { sym, now: price, rising: L.side > 0 });
     riskRead(sym);
     aboutRead(sym);
     // draw the plan on the chart
     planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
     planLines = [];
-    if (plans) { drawMarks(pos); return; }
-    if (A && main && !S.cmp) {
-      // lines that fit the reader: an owner's exit and price paid, or the plan for a first buy
-      const T = themeOpts(), p = showPlan ? L.plan : null;
-      const mark = (price, color, title) => planLines.push(main.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
-      const exit = pos.owns ? A.exit : L.side > 0 && p ? p.invalidation : null, aim = pos.owns ? A.aim : L.side > 0 && p ? p.targets[0] : null;
-      if (exit != null) mark(exit, T.down, pos.owns ? 'price to watch' : 'exit if wrong');
-      if (aim != null) mark(aim, T.up, 'could rise to');
-      if (pos.owns && pos.paid) mark(pos.paid, T.accent, 'you paid');
-    } else if (showPlan && main && !S.cmp) {
-      const T = themeOpts(), p = L.plan;
-      planLines.push(main.createPriceLine({ price: p.invalidation, color: T.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'exit if wrong' }));
-      p.targets.slice(0, 2).forEach((x, i) => planLines.push(main.createPriceLine({ price: x, color: T.up, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'target ' + (i + 1) })));
-    }
+    drawMarks();
   }
-  /** The member's own prices on the chart: what they paid and what they asked us to watch. */
+  /** The prices they asked us to watch. What they paid is on the Portfolio page only: a chart that shows it invites to judge the company by it. */
   let marks = [];
-  function drawMarks(pos) {
+  function drawMarks() {
     if (!main || S.cmp) return;
     const T = themeOpts(), mark = (price, title) => planLines.push(main.createPriceLine({ price, color: T.accent, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
-    if (pos?.owns && pos.paid) mark(pos.paid, 'you paid');
     marks.forEach(m => mark(m.price, m.title));
   }
   /** The company rating. Imported prices and crypto have no company behind them. */
   function companyRead() {
     const s = S.sym, q = quotes[s];
-    company.show(imported[s] || s.endsWith('-USD') ? null : { sym: s, role: S.role, fund: q ? q.fund : null, newer: about[s]?.info?.newer });
+    company.show(imported[s] || s.endsWith('-USD') ? null : { sym: s, fund: q ? q.fund : null, newer: about[s]?.info?.newer });
   }
   /** The "How bumpy is it?" and "Coming up" cards. They were tested on US stocks only, so not for imported prices or crypto. */
   async function riskRead(sym) {
     const daily = imported[sym] || sym.endsWith('-USD') ? null : await load(sym).catch(() => null);
     if (disposed || sym !== S.sym) return;
-    const q = quotes[sym], pos = holdings.get(sym);
-    risk.show(!daily?.length ? null : { sym, daily, price: q?.price ?? daily[daily.length - 1].c, shares: pos?.owns && pos.shares || null, fund: q ? q.fund : null, money: v => money(v, sym) });
-  }
-  /** Offers "Help me decide" when a stock they own is falling, and keeps its figures up to date. */
-  async function decideRead(sym, A, pos, fr, role) {
-    if (plans || !pos?.owns || !isFalling(A) || imported[sym]) { decide.show(null); return; }
-    const [daily, market] = await Promise.all([load(sym), load('SPY')].map(p => p.catch(() => null)));
-    if (disposed || sym !== S.sym || role.id !== S.role) return;
-    const now = priceNow(sym, fr[role.trigger].close);
-    decide.show({ sym, pos, price: now, now, gain: atNow(A, pos, now).gain, drop: compareDrop(daily, market, role.id, groupOf(sym)), weight: holdings.weight(sym), idea: thinkAgainPrice({ bias: fr[role.bias], setup: fr[role.setup] }, Math.min(fr[role.trigger].close, now)) });
+    const q = quotes[sym];
+    risk.show(!daily?.length ? null : { sym, daily, price: q?.price ?? daily[daily.length - 1].c, fund: q ? q.fund : null, money: v => money(v, sym) });
   }
   async function regimeRead() {
     const el = $('regime'); if (!el) return;
@@ -1040,7 +804,6 @@ export function mountChart(root, features = {}, hold = {}) {
     try { await load(sym); } catch (e) { if (!disposed) { $('hint').textContent = e.message; buildControls(); } return false; }
     if (disposed) return false;
     $('hint').textContent = '';
-    if (tabs?.current() === 'decide') tabs.open('chart'); // it was about the other stock
     S.sym = sym; showRole(plan); if (S.cmp === S.sym) S.cmp = '';
     if (location.hash.slice(1) !== sym) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(sym));
     go(); return true;
@@ -1110,25 +873,10 @@ export function mountChart(root, features = {}, hold = {}) {
     if (index.length) setRole(plan); else showRole(plan);
   };
   on($('rungs'), 'click', e => { const v = e.target.closest('button')?.dataset.view; if (!v || v === S.view) return; S.view = v; go(); });
-  const signalClick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.role) setRole(b.dataset.role);
-    if ('ask' in b.dataset) b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
-    const act = b.dataset.do;
-    if (act === 'own-yes' || act === 'own-no') holdings.answer(act === 'own-yes');
-    else if (act === 'email') { if (alerts.state().on) tabs.open('yours'); else alerts.turnOn().then(ok => { if (!ok && !disposed) tabs.open('yours'); }); }
-    else if (act === 'parts') { tabs.open('yours'); parts.open(); }
-    else if (act) tabs.open(act);
-  };
-  on($('ladder'), 'click', signalClick);
-  if (tabbed) on($('answer'), 'click', signalClick);
-  const closeAsk = () => (tabbed ? $('answer') : $('ladder')).querySelector('[data-ask]')?.setAttribute('aria-expanded', 'false');
-  on(document, 'pointerdown', e => { if (!e.target.closest('.verdict, .title')) closeAsk(); });
-  on(document, 'keydown', e => { if (e.key === 'Escape') closeAsk(); });
   on($('ranges'), 'click', async e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; S.range = r; save(); buildControls(); render(false); });
   on($('ctype'), 'change', e => { S.ctype = e.target.value; go(true); });
   on($('log'), 'click', () => { S.log = !S.log; go(true); });
-  on($('draw'), 'click', () => { tabs?.open('chart'); setDrawing(!drawing); if (drawing) $('box').scrollIntoView({ block: 'nearest' }); });
+  on($('draw'), 'click', () => { tabs.open('chart'); setDrawing(!drawing); if (drawing) $('box').scrollIntoView({ block: 'nearest' }); });
   on($('tools'), 'click', () => { const open = $('toolbox').hidden; $('toolbox').hidden = !open; $('tools').setAttribute('aria-expanded', String(open)); });
   on($('presets'), 'click', e => { const p = PRESETS[e.target.closest('button')?.dataset.preset]; if (!p) return; IND.forEach(x => { x.on = p[1].includes(x.id); }); go(true); });
   on(window, 'keydown', e => { if (e.key === 'Escape' && drawing) setDrawing(false); });
@@ -1149,7 +897,7 @@ export function mountChart(root, features = {}, hold = {}) {
 
   /* ---------- boot ---------- */
   booted = true;
-  tabs?.start();
+  tabs.start();
   (async () => {
     if (disposed) return;
     try { const r = await fetch('/api/prices/index'); if (!r.ok) throw new Error(); index = await r.json(); } catch { $('status').textContent = 'Could not load the ticker list.'; return; }
@@ -1157,8 +905,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (h && TICKER.test(h)) S.sym = h;
     const qr = new URLSearchParams(location.search).get('role'); // links in alert emails
     if (qr && roleById[qr]) showRole(qr);
-    if (new URLSearchParams(location.search).has('help') && !plans) { decide.openFor(S.sym); tabs?.open('decide'); } // links from the portfolio and price emails
-    if (new URLSearchParams(location.search).has('parts')) { parts.openFor(S.sym); tabs?.open('yours'); } // links in part reminders
+    if (new URLSearchParams(location.search).has('parts')) { parts.openFor(S.sym); tabs.open('yours'); } // links in part reminders
     if (!TICKER.test(S.sym)) S.sym = index[0].s;
     try { await load(S.sym); } catch { if (h === S.sym) $('hint').textContent = `No US stock or ETF found for ${h}.`; S.sym = index[0].s; }
     if (S.cmp && (S.cmp === S.sym || !TICKER.test(S.cmp))) S.cmp = '';
@@ -1180,7 +927,7 @@ export function mountChart(root, features = {}, hold = {}) {
       marks = next;
       planLines.forEach(l => { try { main && main.removePriceLine(l); } catch {} });
       planLines = [];
-      drawMarks(holdings.get(S.sym));
+      drawMarks();
     },
   };
 }

@@ -9,8 +9,8 @@ import { activeEmail, loadQuotes, lowestSince, type PriceReport } from "./prices
 import { marketWindow, nyClock } from "./rules";
 
 // The reminders for "Buy in parts": one email when the next part is due, because its day came or
-// the price fell far enough. Called by /api/cron/alerts. These go out in both versions: where members
-// write their own plans no new one can be started, but one already running is theirs and keeps its reminders.
+// the price fell far enough. Called by /api/cron/alerts. No new plan can be
+// started since December 2026, but one already running is the member's own and keeps its reminders.
 
 type Row = { id: string; user_id: string; symbol: string; amount: number | string | null; parts_done: number; next_on: string; dip_price: number | string; set_at: string; unsubscribe_token: string };
 

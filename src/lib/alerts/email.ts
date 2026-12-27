@@ -43,10 +43,9 @@ export type AlertMailInput = {
   name: string;
   roleName: string;
   roleHolds: string;
-  /** The caller words it: facts (chart-rules/facts.js), or advice in the version with signals (src/lib/advice). */
+  /** what the price did, from chart-rules/facts.js */
   title: string;
   text: string;
-  note: string;
   rows: [string, string][];
   chartUrl: string;
   manageUrl: string;
@@ -55,19 +54,18 @@ export type AlertMailInput = {
 
 /** Subject, HTML and plain text for one alert. The explanation stays on the chart, shown on request. */
 export function renderAlert(a: AlertMailInput): { subject: string; html: string; text: string } {
-  const { text: lead, note: summary, rows } = a;
+  const { text: lead, rows } = a;
   const subject = `${a.title}: ${a.symbol} (${a.roleName.toLowerCase()})`;
 
   const text = [
     lead,
     "",
-    ...(summary ? [summary] : []),
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
-    `Trading role: ${a.roleName}, holding ${a.roleHolds.charAt(0).toLowerCase()}${a.roleHolds.slice(1)}`,
+    `Time frame: ${a.roleName}, holding ${a.roleHolds.charAt(0).toLowerCase()}${a.roleHolds.slice(1)}`,
     `Open the chart and see why: ${a.chartUrl}`,
     "",
-    "Technical signal only, from prices that may be delayed. Not investment advice.",
+    "This comes from prices only, which may be delayed. It is general information, not advice for you personally.",
     `Manage alerts: ${a.manageUrl}`,
     `Stop alerts for ${a.symbol}: ${a.unsubscribeUrl}`,
   ].join("\n");
@@ -77,11 +75,10 @@ export function renderAlert(a: AlertMailInput): { subject: string; html: string;
 <p style="margin:0 0 4px;color:#5b6770;font-size:13px">Stockfolio alert · ${esc(a.roleName)}</p>
 <h1 style="margin:0 0 12px;font-size:20px">${esc(a.title)}: ${esc(a.symbol)} <span style="font-weight:400;color:#5b6770">${esc(a.name)}</span></h1>
 <p style="margin:0 0 12px">${esc(lead)}</p>
-${summary ? `<p style="margin:0 0 16px">${esc(summary)}</p>` : ""}
 ${rows.length ? `<table style="border-collapse:collapse;margin:0 0 16px">${rows.map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#5b6770">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>` : ""}
 <p style="margin:0 0 20px"><a href="${esc(a.chartUrl)}" style="display:inline-block;background:#121212;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px">Open the chart and see why</a></p>
-<p style="margin:0;color:#5b6770;font-size:12px">Technical signal only, from prices that may be delayed. Not investment advice.<br>
-You get this because you turned on alerts for ${esc(a.symbol)} with the ${esc(a.roleName)} role.
+<p style="margin:0;color:#5b6770;font-size:12px">This comes from prices only, which may be delayed. It is general information, not advice for you personally.<br>
+You get this because you turned on alerts for ${esc(a.symbol)} with the ${esc(a.roleName)} time frame.
 <a href="${esc(a.manageUrl)}" style="color:#5b6770">Manage alerts</a> · <a href="${esc(a.unsubscribeUrl)}" style="color:#5b6770">Stop alerts for ${esc(a.symbol)}</a></p>
 </div></body></html>`;
   return { subject, html, text };
@@ -90,11 +87,10 @@ You get this because you turned on alerts for ${esc(a.symbol)} with the ${esc(a.
 const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v);
 
 /** The one email about a price the member picked. It asks them to look again; it does not say to sell. */
-export function renderPriceAlert(a: { /** members write their own plan, so there are no four questions. Not optional, so nobody gets the other wording by leaving it out */ plans: boolean; symbol: string; picked: number; price: number; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
+export function renderPriceAlert(a: { symbol: string; picked: number; price: number; chartUrl: string; manageUrl: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
   const subject = `${a.symbol} fell to your price of ${usd(a.picked)}`;
   const lead = `This is the price where you wanted to think again. ${a.symbol} is now at ${usd(a.price)}.`;
-  const todo = a.plans ? "Is your reason for owning it still true?" : "It is not a reason to sell by itself. Check whether your reasons for owning it still hold, and how much more you could accept losing.";
-  const open = a.plans ? "Open the stock and your plan" : "Go through the four questions again";
+  const todo = "Is your reason for owning it still true?", open = "Open the stock and your plan";
   const fine = "Prices may be delayed. Not investment advice.", once = "We email you once for each price you pick.";
   const text = [lead, "", todo, "", `${open}: ${a.chartUrl}`, "", `${fine} ${once}`, `Manage alerts: ${a.manageUrl}`, `Delete this price: ${a.unsubscribeUrl}`].join("\n");
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f5f6;font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#121212">

@@ -3,13 +3,12 @@
 // The engine and the ladder speak in trading terms. This file turns their results into
 // words a first-time investor can follow. The chart page shows three levels of detail:
 //   0  the answer: one verdict, one sentence, the prices that matter
-//   1  the reasons, in everyday words (this file and src/lib/advice/words.js)
+//   1  the reasons, in everyday words (this file)
 //   2  the full technical read, exactly as the engine words it
-// It only rewords results. It never changes a signal, and it never says what to do: wording that does
-// belongs in src/lib/advice, which only the version with signals may use.
+// It only rewords results. It never changes one, and it never says what to do.
 
 /**
- * How far back the signal's direction looks, by role id. It comes from the last two highs and lows on
+ * How far back a direction looks, by role id. It comes from the last two highs and lows on
  * the big picture chart; on 12 large US stocks (Dec 2026) those went back 2 to 6 days, 3 to 6 weeks,
  * 2 to 9 months and 1 to 2.5 years. Say the period wherever a direction is given: a stock can fall for
  * days while it rises for months.
@@ -18,13 +17,12 @@ export const PERIOD = { day: 'the last few days', short: 'the last few weeks', m
 
 /** Everyday names for the three charts of a holding time. */
 export const VIEW_NAMES = { bias: 'Big picture', setup: 'Main view', trigger: 'Close-up' };
-export const TREND_WORDS = { up: 'going up', down: 'going down', range: 'sideways' };
 
 /**
- * Plain names for the health verdict of readChart in engine.js. The signal goes by the direction and this
- * by many smaller signs, so the two can differ. Then the title says so, and never sounds like the opposite advice.
+ * Plain names for the health verdict of readChart in engine.js. The direction goes by the last highs and lows, and this
+ * by many smaller signs, so the two can differ. Then the title says so.
  * @param {any} r
- * @param {number} [side] which way the signal says the price has been going: 1, -1 or 0
+ * @param {number} [side] which way the price has been going: 1, -1 or 0
  */
 export function plainHealth(r, side = 0) {
   if (r.bias > 0 && side < 0) return { tone: 'wait', title: 'Falling, with some good signs', short: 'Some good signs' };
@@ -77,36 +75,6 @@ export function plainSign(f, role = 'medium') {
   }
   const w = SIGNS[f.rule];
   return w ? w[f.dir > 0 ? 0 : 1] : f.title + '.';
-}
-
-/** How a stock's price is moving against its 50 and 200-day averages. The page headline when there is no signal to go by. */
-export function plainTrend(c, s50, s200) {
-  const a50 = s50 != null && c > s50, a200 = s200 != null && c > s200;
-  if (s50 == null) return 'has only a short price history';
-  if (s200 == null) return a50 ? 'has been rising lately' : 'has been falling lately';
-  if (a50 && a200) return 'is going up';
-  if (!a50 && !a200) return 'is going down';
-  return a200 ? 'is dipping, but still up overall' : 'is bouncing, but still down overall';
-}
-
-/**
- * The page headline. It gives the same direction as the signal, so the two never contradict each other.
- * `more` explains a stock that went the other way in recent months. It stays empty for the medium role,
- * whose signal already looks at those months.
- * @param {any} L readLadder result
- * @param {number} c last daily close
- * @param {number | null} s50 50-day average
- * @param {number | null} s200 200-day average
- * @returns {{ text: string, more: string }}
- */
-export function plainHeadline(L, c, s50, s200) {
-  if (L.state === 'no-data') return { text: plainTrend(c, s50, s200), more: '' };
-  const period = PERIOD[L.role], months = s50 == null || s200 == null ? 0 : c > s50 && c > s200 ? 1 : c <= s50 && c <= s200 ? -1 : 0;
-  return {
-    text: L.side ? `has been ${L.side > 0 ? 'rising' : 'falling'} over ${period}` : `has had no clear direction over ${period}`,
-    more: L.role !== 'medium' && L.side && months === -L.side
-      ? `In recent months it has been ${months > 0 ? 'rising' : 'falling'}. The signal goes by ${period} because you picked “${HOLD[L.role]}”.` : '',
-  };
 }
 
 export const momentumWord = r => r >= 70 ? 'has risen fast, may cool off' : r <= 30 ? 'has fallen fast, may bounce' : 'neither rushed up nor down';

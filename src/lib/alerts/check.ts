@@ -68,7 +68,7 @@ async function asked(db: Db, userId: string): Promise<Step> {
     db.from("member_plans").select("symbol").eq("user_id", userId).eq("emails", true), db.from("plan_watches").select("symbol").eq("user_id", userId).is("hit_at", null),
   ]);
   const mailed = new Set(plans.data?.map((p) => p.symbol)), watched = watches.data?.filter((w) => mailed.has(w.symbol)).length ?? 0;
-  const list = [watched && `${many(watched, "thing")} to watch in your plans`, alerts && many(alerts, "stock alert"), prices && many(prices, "price"), parts && many(parts, "reminder") + " to buy a part", weekly && "the Saturday email", changes && "the morning email when something changed"].filter((x): x is string => !!x);
+  const list = [watched && `${many(watched, "thing")} to watch in your plans`, alerts && many(alerts, "stock alert"), prices && many(prices, "price"), parts && many(parts, "reminder") + " from Buy in parts", weekly && "the Saturday email", changes && "the morning email when something changed"].filter((x): x is string => !!x);
   return { ok: list.length > 0, name: "What you asked for", text: list.length ? `Waiting for you: ${and(list)}. An email comes only when one of them happens.` : "Nothing, so no email is due. Turn on the weekly email on Account, or add something to watch to a plan on Charts." };
 }
 

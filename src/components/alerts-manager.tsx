@@ -12,7 +12,7 @@ const COLS = "id, symbol, role, notify_forming, enabled, last_sent_at";
 
 type Picked = { id: string; symbol: string; price: number; sent_at: string | null };
 
-/** Prices picked in "Help me decide" on Charts, each good for one email. Nothing is shown without any. */
+/** Prices picked on Charts before there were plans, each good for one email. Nothing is shown without any. */
 function PickedPrices() {
   const [rows, setRows] = useState<Picked[]>([]);
   const [failed, setFailed] = useState(false);
@@ -83,7 +83,7 @@ function BuyPlans() {
 }
 
 /** The member's email alerts, on the account page. */
-export function AlertsManager({ plain }: { /** members write their own plans, so alerts say what a price did */ plain: boolean }) {
+export function AlertsManager() {
   const [rows, setRows] = useState<Alert[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,9 +122,7 @@ export function AlertsManager({ plain }: { /** members write their own plans, so
     <section id="alerts" data-part="Email alerts">
       <h2>Email alerts</h2>
       <p className="muted">
-        {plain ? <>To hear when something you care about happens, write it in your plan for that stock on <Link href="/charts">Charts</Link>. Alerts you turned on earlier are listed here. They now say what the price did, not what to do.</>
-          : <>You get an email when a stock you chose turns into a buy signal or a warning for your trading role. Turn alerts on from the
-            Trade signal card on <Link href="/charts">Charts</Link>.</>}
+        To hear when something you care about happens, write it in your plan for that stock on <Link href="/charts">Charts</Link>. Alerts you turned on earlier are listed here. They say what the price did, not what to do.
       </p>
       {rows === null ? (
         <p className="muted">Loading…</p>

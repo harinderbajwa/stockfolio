@@ -1,17 +1,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { BY_HOLDING, HEALTH } from "@/lib/chart-rules/impact";
-import { SECTIONS } from "@/lib/advice/catalog";
-import { LESSONS, SOURCES } from "@/lib/advice/lessons";
+import { SECTIONS } from "@/app/admin/rules/catalog";
+import { LESSONS, SOURCES } from "@/app/admin/rules/lessons";
 import { ruleById, RULES } from "@/lib/chart-rules/library";
 import { SETTINGS } from "@/lib/chart-rules/settings";
 import type { RoleId } from "@/lib/hold";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Everything the owner's rules page shows about each rule, put together from the files the
-// signals are made from, plus the owner's own reviews and notes from the database.
+// directions and signs are made from, plus the owner's own reviews and notes from the database.
 
-export type Job = "stops" | "feeds" | "advice" | "points" | "info" | "off";
+export type Job = "stops" | "feeds" | "points" | "info" | "off";
 
 export type RuleView = {
   id: string;

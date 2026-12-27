@@ -2,13 +2,13 @@
 //
 // Learned from two batches of short charting videos (Dec 2026): 43 in Charting.zip (v01..v43)
 // and 53 in Archive.zip (b01..b53). Version 2 adds the time frame ladder rules used by ladder.js. The source videos
-// are listed in SOURCES in src/lib/advice/lessons.js, and every rule names the videos it came from.
+// are listed in SOURCES in src/app/admin/rules/lessons.js, and every rule names the videos it came from.
 // The library is plain data so it can be read by the chart engine (engine.js), shown in
 // the app, and later handed to a model as context when news, earnings and analyst
 // ratings are added to the analysis.
 //
 // This is what the engine needs: which rules there are and how much each one counts. The lessons
-// themselves say what traders do, so they are apart, in src/lib/advice/lessons.js, for the owner's rules page.
+// themselves say what traders do, so they are apart, in src/app/admin/rules/lessons.js, for the owner's rules page.
 //
 // Fields
 //   id          stable key, used by engine.js findings
@@ -217,7 +217,7 @@ export const RULES = [
   },
 ];
 
-/** How many videos the rules were learned from, duplicates left out. Their titles are in SOURCES in src/lib/advice/lessons.js. */
+/** How many videos the rules were learned from, duplicates left out. Their titles are in SOURCES in src/app/admin/rules/lessons.js. */
 export const LESSON_VIDEOS = 94;
 
 export const ruleById = Object.fromEntries(RULES.map(r => [r.id, r]));

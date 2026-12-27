@@ -111,7 +111,7 @@ function Why({ item, all, onClose }: { item: Item; all: Markets; onClose: () => 
   );
 }
 
-export function MarketsToday({ wide }: { wide: boolean }) {
+export function MarketsToday() {
   const { data, failed } = useMarkets();
   const [picked, setPicked] = useState<string | null>(null);
   const [groups, setGroups] = useState(false);
@@ -124,7 +124,7 @@ export function MarketsToday({ wide }: { wide: boolean }) {
   const cells = (list: Item[]) => list.map((i) => <Cell key={i.id} item={i} day={data!.day} open={i.id === picked} onOpen={() => toggle(i.id)} />);
 
   return (
-    <section ref={box} className={`wrap ${wide ? "sf-new" : ""} ${s.box}`} aria-label="Markets today" data-part="Markets today" onKeyDown={(e) => { if (e.key === "Escape" && item) close(); }}>
+    <section ref={box} className={`wrap sf-new ${s.box}`} aria-label="Markets today" data-part="Markets today" onKeyDown={(e) => { if (e.key === "Escape" && item) close(); }}>
       {!data ? (
         <p className={s.wait}>{failed ? "Markets today could not be loaded. It will try again in a few minutes." : "Loading the markets…"}</p>
       ) : (

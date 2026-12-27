@@ -1,4 +1,4 @@
-/* "Markets today", on top of both layouts of /charts */
+/* "Markets today", on top of /charts */
 .box { padding-top: 12px; }
 .wait { display: flex; align-items: center; min-height: 97px; margin: 0; padding: 0 14px; background: var(--panel); color: var(--mute); font-size: 15px; }
 .strip { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 97px; background: var(--panel); }

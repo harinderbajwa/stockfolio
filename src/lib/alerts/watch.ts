@@ -3,7 +3,6 @@ import "server-only";
 import { groupFor } from "@/lib/chart-rules/group";
 import { getCompanyRating } from "@/lib/company-rating";
 import { siteUrl } from "@/lib/env";
-import { getFeatures } from "@/lib/features";
 import { getFilings } from "@/lib/filings";
 import { newestFigures } from "@/lib/newest-figures";
 import { neat, usd, type WatchKind } from "@/lib/plans";
@@ -115,7 +114,6 @@ async function sinceThen(sym: string, daily: Bars, day: string): Promise<string>
 export async function runPlans(opts: { now?: Date; seconds?: number } = {}): Promise<WatchReport> {
   const began = Date.now(), budget = (opts.seconds ?? 240) * 1000, now = opts.now ?? new Date(), today = nyClock(now).date;
   const report: WatchReport = { plans: 0, stocks: 0, happened: 0, sent: 0, left: 0, errors: [] };
-  if (!(await getFeatures()).member_plans) return report;
   const db = createAdminClient();
   const [plans, watches] = await Promise.all([
     readAll<PlanRow>(db, "member_plans", "user_id, symbol, why, then_do, why_at, emails, unsubscribe_token", ["user_id", "symbol"]),

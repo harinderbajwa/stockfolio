@@ -1,35 +1,21 @@
-// Stops the build when shared research says what to do. Runs before every `next build` (see package.json).
+// Stops the build when the site says what to do. Runs before every `next build` (see package.json).
 //
-//  1. Everything that tells people what they could do lives in src/lib/advice. Only the files below may
-//     import it, and each of them uses it for the version with signals alone.
-//  2. The wording in shared research, and in the version where members write their own plans, must not
-//     contain the phrases below. Wording for the version with signals belongs in src/lib/advice.
+//  1. The buy, hold and sell wording of the earlier version of the site (src/lib/advice) stays gone.
+//  2. The charting lessons say what traders do, so only the owner's rules page may use them.
+//  3. No page, email or shared research may contain the phrases below.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), ".."), ADVICE = join(ROOT, "src/lib/advice");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Before adding a file, make sure it asks for the `member_plans` switch first, or is for the owner only. */
-const MAY_ADVISE = [
-  "src/app/page.tsx",
-  "src/app/admin/rules/rules-browser.tsx",
-  "src/app/api/events/effect/route.ts",
-  "src/app/api/portfolio/signals/route.ts",
-  "src/components/charts/chart-engine.js",
-  "src/components/charts/decide.js",
-  "src/components/portfolio/answer.tsx",
-  "src/components/portfolio/portfolio.tsx",
-  "src/lib/alerts/run.ts",
-  "src/lib/alerts/week-email.ts",
-  "src/lib/alerts/week.ts",
-  "src/lib/record.ts",
-  "src/lib/rule-reviews.ts",
-];
+/** The lessons and the list of rules, for the owner only, and the files that may use them. */
+const LESSONS = ["src/app/admin/rules/lessons", "src/app/admin/rules/catalog"];
+const MAY_TEACH = ["src/app/admin/rules/rules-browser.tsx", "src/lib/rule-reviews.ts"];
 
-/** Files and folders whose wording says what happened, never what to do. */
-const FACTS_ONLY = ["src/lib/chart-rules", "src/lib/market.ts", "src/lib/plans.ts", "src/lib/look-back.ts", "src/lib/known.ts", "src/lib/replay.ts", "src/lib/moments.ts", "src/lib/since.ts", "src/lib/briefing.ts", "src/lib/rebuild.ts", "src/lib/patterns.ts", "src/lib/shared-reasons.ts", "src/lib/odds.ts", "src/lib/conflict-results.ts", "src/lib/similar.ts", "src/app/scorecard/evidence", "src/lib/alerts/watch.ts", "src/lib/alerts/plan-email.ts", "src/lib/alerts/change-email.ts", "src/lib/alerts/changes.ts", "src/components/plans", "src/components/portfolio/plans.tsx", "src/components/portfolio/decisions.tsx", "src/components/portfolio/shared.tsx", "src/components/portfolio/known.tsx", "src/components/portfolio/older.tsx", "src/components/portfolio/moments.tsx", "src/components/portfolio/since.tsx", "src/components/portfolio/together.tsx", "src/lib/inside.ts", "src/components/portfolio/inside.tsx", "src/components/portfolio/ask.tsx", "src/lib/assistant", "src/app/api/portfolio/ask"];
+/** Not checked for wording: the lessons themselves, and what only the owner sees. */
+const NOT_CHECKED = ["src/app/admin", "src/lib/rule-reviews.ts"];
 
 const PHRASES = [
   /\b(buy|sell) (signals?|now|more|again|it|them|some|a part|at|near|around|below|above|the|only|if|when|everything)\b/i,
@@ -41,6 +27,8 @@ const FINE = [
   "Nothing to do today", // no plan asks for an answer
   "Buy more", "Sell some", "Buy it", "Don’t buy", // what a member can say they decided (DECISIONS in src/lib/plans.ts)
 ];
+/** Parts of a sentence about something else, left out before it is checked. */
+const ASIDE = /We don’t sell them|[Ww]e never sell it|We do not sell it|do not add up/g;
 
 const files = (p) => (statSync(p).isDirectory() ? readdirSync(p).flatMap((f) => files(join(p, f))) : /\.(js|jsx|mjs|ts|tsx)$/.test(p) ? [p] : []);
 const name = (p) => relative(ROOT, p).replaceAll("\\", "/");
@@ -50,29 +38,31 @@ const problems = [];
 for (const p of files(join(ROOT, "src"))) {
   const file = name(p), src = ts.createSourceFile(p, readFileSync(p, "utf8"), ts.ScriptTarget.Latest, true, /x$/.test(p) ? ts.ScriptKind.TSX : undefined);
   const at = (node) => `${file}:${src.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
-  const facts = inside(file, FACTS_ONLY), advice = inside(file, ["src/lib/advice"]), specifiers = new Set();
+  const checked = !inside(file, NOT_CHECKED), specifiers = new Set();
   const visit = (node) => {
     const from = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ? node.moduleSpecifier
       : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText() === "require") ? node.arguments[0] : null;
     if (from && ts.isStringLiteralLike(from)) {
       specifiers.add(from);
       const target = from.text.startsWith("@/") ? join(ROOT, "src", from.text.slice(2)) : from.text.startsWith(".") ? resolve(dirname(p), from.text) : "";
-      if (!advice && (target === ADVICE || target.startsWith(join(ADVICE, "/"))) && !MAY_ADVISE.includes(file)) problems.push(`${at(node)} imports advice (${from.text}). Use src/lib/chart-rules instead.`);
+const to = name(target).replace(/\.(js|ts|tsx)$/, "");
+      if (LESSONS.includes(to) && !MAY_TEACH.includes(file)) problems.push(`${at(node)} imports the charting lessons (${from.text}), which are for the owner only.`);
     }
     // the parts of a sentence with a value in it are read together, with the value left out
     const text = ts.isTemplateExpression(node) ? [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join("…") : ts.isStringLiteralLike(node) || ts.isJsxText(node) ? node.text : null;
-    if (facts && text && !specifiers.has(node) && !FINE.includes(text)) {
-      const hit = PHRASES.map((r) => text.match(r)?.[0]).find(Boolean);
+    if (checked && text && !specifiers.has(node) && !FINE.includes(text)) {
+      const hit = PHRASES.map((r) => text.replace(ASIDE, "").match(r)?.[0]).find(Boolean);
       if (hit) problems.push(`${at(node)} says "${hit}": ${text.trim().slice(0, 140)}`);
     }
     ts.forEachChild(node, visit);
   };
   visit(src);
 }
-for (const p of [...MAY_ADVISE, ...FACTS_ONLY]) if (!existsSync(join(ROOT, p))) problems.push(`${p} is listed in scripts/check-wording.mjs but does not exist.`);
+for (const p of [...MAY_TEACH, ...NOT_CHECKED]) if (!existsSync(join(ROOT, p))) problems.push(`${p} is listed in scripts/check-wording.mjs but does not exist.`);
+if (existsSync(join(ROOT, "src/lib/advice"))) problems.push("src/lib/advice is back. No page may say what to do.");
 
 if (problems.length) {
-  console.error(`Shared research must say what happened, not what to do:\n\n${problems.map((x) => `  ${x}`).join("\n")}\n\nWording for the version with signals belongs in src/lib/advice. See scripts/check-wording.mjs.`);
+  console.error(`The site must say what happened, not what to do:\n\n${problems.map((x) => `  ${x}`).join("\n")}\n\nSee scripts/check-wording.mjs.`);
   process.exit(1);
 }
-console.log("Wording check passed: shared research says what happened, not what to do.");
+console.log("Wording check passed: the site says what happened, not what to do.");

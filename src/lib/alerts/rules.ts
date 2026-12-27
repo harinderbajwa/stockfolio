@@ -82,14 +82,6 @@ export function isDue(role: RoleId, lastChecked: Date | null, now: Date, force =
   return slot(now) > slot(lastChecked);
 }
 
-/** Owner advice (src/lib/advice/position.js) worth acting on. */
-const OWNER_ACT = ["own-warn", "own-trim", "own-add"];
-/** Owner heads-ups, sent only when the member asked to hear when it gets close. */
-const OWNER_CLOSE = ["own-lean", "own-lean-close", "own-hold-close"];
-
-/** Whether two remembered states come from the same kind of advice (owner or not). */
-const sameKind = (a: string, b: string) => a.startsWith("own-") === b.startsWith("own-");
-
 export type AlertMemory = {
   last_state: string | null;
   last_side: number | null;
@@ -101,23 +93,20 @@ export type AlertMemory = {
 /**
  * Decide whether a new read deserves an email.
  * - The first read of a new or re-enabled alert only records the state (no email).
- * - "signal": the ladder just turned into a buy signal (time to act) or a downward one (a warning).
+ * - "signal": the price started moving again in its direction, up or down.
  * - "forming": only when the member asked for it, the setup just started forming
  *   (price at the point of interest, waiting for the trigger).
- * Members who said they do not own the stock hear about buying only; owners get
- * decideOwner below.
+ * It is the same for everyone who follows the stock.
  */
 export function decide(
   prev: AlertMemory,
   next: { state: string; side: number },
-  opts: { role: RoleId; notifyForming: boolean; now: Date; owns?: boolean | null },
+  opts: { role: RoleId; notifyForming: boolean; now: Date },
 ): AlertKind | null {
-  // The first read after someone says they bought or sold is a fresh start, not news.
-  if (prev.last_state == null || !sameKind(prev.last_state, next.state)) return null;
-  if (opts.owns) return decideOwner(prev, next.state, opts);
+  // States that start with "own-" are from before December 2026, when owners got other emails: a fresh start, not news.
+  if (prev.last_state == null || prev.last_state.startsWith("own-")) return null;
   if (prev.last_state === next.state && (prev.last_side ?? 0) === next.side) return null;
   if (!next.side) return null;
-  if (opts.owns === false && next.side < 0) return null; // nothing to sell
 
   let kind: AlertKind | null = null;
   if (next.state === "signal") kind = "signal";
@@ -137,17 +126,4 @@ export function decide(
   )
     return null;
   return kind;
-}
-
-/** For owners: email when the advice becomes a warning, take some profit or add more. */
-function decideOwner(prev: AlertMemory, state: string, opts: { role: RoleId; notifyForming: boolean; now: Date }): AlertKind | null {
-  if (prev.last_state === state) return null;
-  const act = OWNER_ACT.includes(state);
-  if (!act && !(opts.notifyForming && OWNER_CLOSE.includes(state))) return null;
-  // After a warning, softer versions of the same message are not news.
-  if (state.startsWith("own-lean") && prev.last_state === "own-warn") return null;
-  // A price hovering near a ceiling can flip "take some profit" on and off, so it rests longer.
-  const rest = COOLDOWN[opts.role] * (state === "own-trim" ? 5 : 1);
-  if (prev.last_sent_state === state && prev.last_sent_at && opts.now.getTime() - Date.parse(prev.last_sent_at) < rest) return null;
-  return act ? "signal" : "forming";
 }

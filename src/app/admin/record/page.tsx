@@ -25,11 +25,8 @@ const CASES = 200;
 /** How far off a range or a chance may be before we suggest a change. */
 const OFF = 0.05;
 
-const SAYS: Record<string, [string, string][]> = {
-  new: [["buy", "The chart looks good"], ["wait", "Wait"], ["avoid", "Avoid for now"]],
-  ahead: [["add", "Hold, or add more"], ["hold", "Hold"], ["trim", "Consider taking some profit"], ["lean", "Falling"], ["warn", "Warning"]],
-};
-const CHANCES = [["aim", "Price to aim for"], ["stop", "Price that proves it wrong"], ["own-aim", "Owner: could rise to"], ["own-stop", "Owner: price to watch"]] as const;
+const SAYS = [["up", "Rising"], ["flat", "No clear direction"], ["down", "Falling"]] as const;
+const CHANCES = [["aim", "Next price in its direction"], ["stop", "Price where the direction ends"]] as const;
 
 const count = (n: number) => n.toLocaleString("en-US");
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -111,7 +108,7 @@ export default async function RecordPage() {
           : <>Nothing is saved yet. The first readings come after the next close.</>}
       </p>
       <p className={styles.note}>
-        Only you can see this page. For each stock we save four holding times, each for someone who doesn&apos;t own it, owns it with a gain and owns it with a loss. Rows can&apos;t be changed or added for past days.
+        Only you can see this page. For each stock we save four holding times. Rows can&apos;t be changed or added for past days.
         {" "}The record takes {megabytes(r.bytes)} and the whole database {megabytes(r.database)}. Recording stops at {megabytes(FULL)}.
         {r.missing > 0 && ` ${count(r.missing)} readings could not be checked because the stock had no price any more.`}
       </p>
@@ -152,18 +149,17 @@ export default async function RecordPage() {
         </section>
 
         <section>
-          <h2>What we said, and how the stock did next to the others</h2>
+          <h2>The direction, and how the stock did next to the others</h2>
           <p className={styles.note}>How much better or worse than the average of all stocks we follow. Around zero means the words told nothing about the price.</p>
           {ROLES.map((role, k) => {
             const own = spans.filter((s) => s <= spanOf(role.id));
-            const rows = (["new", "ahead"] as const).flatMap((kind) => SAYS[kind].map(([key, name]) => ({ kind, key, name: `${kind === "new" ? "Not owned" : "Owned"}: ${name}` })))
-              .filter((x) => own.some((s) => get(x.kind, k, x.key, s)));
+            const rows = SAYS.filter(([key]) => own.some((sp) => get("new", k, key, sp)));
             return rows.length > 0 && <details className={styles.more} key={role.id}>
               <summary>{HOLD[role.id as keyof typeof HOLD]}</summary>
-              <Table head={["", ...own.map((s) => TIMES[s])]} rows={rows.map((x) => ({ name: x.name, cells: own.map((s) => <Cell key={s} t={get(x.kind, k, x.key, s)}>{(t) => signed(t.b!)}</Cell>) }))} />
+              <Table head={["", ...own.map((s) => TIMES[s])]} rows={rows.map(([key, name]) => ({ name, cells: own.map((s) => <Cell key={s} t={get("new", k, key, s)}>{(t) => signed(t.b!)}</Cell>) }))} />
             </details>;
           })}
-          <p className={styles.note}>An owner with a loss gets the same words, except that “{SAYS.ahead[2][1]}” becomes “Hold”. Both are saved.</p>
+          <p className={styles.note}>Counted since the end of December 2026. Before that we saved other words.</p>
         </section>
 
         <section>

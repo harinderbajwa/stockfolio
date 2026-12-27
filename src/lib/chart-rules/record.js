@@ -1,5 +1,5 @@
-// The daily record: everything we work out for one stock on one day, for every holding time and for
-// someone who does not own it, owns it with a gain or owns it with a loss, and what happened later.
+// The daily record: everything we work out for one stock on one day, for every holding time, and what
+// happened later.
 //
 // Prices are kept as a part of the day's close, so stock splits do not matter and no prices are stored.
 // Pure functions, no I/O. src/lib/record.ts loads the candles and saves the rows.
@@ -7,6 +7,7 @@
 import { priceChances } from './chance.js';
 import { compareDrop } from './decide.js';
 import { MONTH, readRange, WEEK } from './events.js';
+import { factVerdict } from './facts.js';
 import { barsFor, readFrame, readHealth, readLadder, roleById, ROLES } from './ladder.js';
 import { earningsMove, readRisk, spread, YEAR, Z80 } from './risk.js';
 
@@ -30,11 +31,10 @@ const dayOf = t => typeof t === 'number' ? new Date(t * 1000).toISOString().slic
 /**
  * Everything we say about one stock after one close.
  * @param {{ symbol: string, src: Record<string, any[]>, market: { t: string, c: number }[], fund: boolean,
- *   reports: { past: string[], next: string | null } | null, letter?: string | null, place?: number | null, version: number, advise: Function }} x
- *   advise: adviseFor in src/lib/advice/position.js, handed in so that this file, like all shared research, does not depend on advice
+ *   reports: { past: string[], next: string | null } | null, letter?: string | null, place?: number | null, version: number }} x
  *   src: closed candles by source interval, all up to the same close. reports: null when they could not be loaded
  */
-export function readingOf({ symbol, src, market, fund, reports, letter = null, place = null, version, advise }) {
+export function readingOf({ symbol, src, market, fund, reports, letter = null, place = null, version }) {
   const daily = src['1d'], last = daily[daily.length - 1], price = last.c, made_on = last.t, risk = readRisk(daily, price);
   const known = fund ? null : reports?.past.length ? reports : undefined; // undefined: we can't tell
   const range = n => known === undefined ? null : readRange(daily, price, n, known);
@@ -47,17 +47,16 @@ export function readingOf({ symbol, src, market, fund, reports, letter = null, p
   };
   const signals = ROLES.map((role, k) => {
     const R = Object.fromEntries(['bias', 'setup', 'trigger'].map(x => [x, readFrame(barsFor(role[x], src), role[x])]));
-    const L = readLadder(R, role), H = readHealth(role, src, { market, marketName: 'SPY' }), fmt = v => v.toFixed(2);
-    // with a gain far above one usual move, and with a loss: the only two cases in which an owner's advice differs
-    const say = pos => advise(L, R, pos, fmt), out = say({ owns: false }), ahead = say({ owns: true, paid: price / 2 }), behind = say({ owns: true, paid: price * 1.25 });
-    const plan = L.plan, own = ahead.exit != null, odds = (aim, stop, side, owner) => priceChances({ price, aim, stop, side, daily, role: role.id, owner });
-    const p = plan && odds(plan.targets[0], plan.invalidation, L.side, false), q = own ? odds(ahead.aim, ahead.exit, 1, true) : null, part = v => v == null ? null : round(v / price);
+    const L = readLadder(R, role), H = readHealth(role, src, { market, marketName: 'SPY' });
+    const plan = L.plan, p = plan && priceChances({ price, aim: plan.targets[0], stop: plan.invalidation, side: L.side, daily, role: role.id }), part = v => v == null ? null : round(v / price);
     return {
-      symbol, made_on, role: k, side: L.side, state: L.state, say_new: out.key, say_ahead: ahead.key, say_behind: behind.key,
+      symbol, made_on, role: k, side: L.side, state: L.state, 
+      // the direction in the words members read. Version 1 kept here what it told someone without the stock, and owners with a gain and a loss
+      say_new: factVerdict(L).key, say_ahead: '-', say_behind: '-',
       score: Math.round(H?.score ?? 0), checks: (H?.findings ?? []).filter(f => f.dir).map(f => f.dir * (RULE_CODES.indexOf(f.rule) + 1)).filter(Boolean),
       trends: ['bias', 'setup', 'trigger'].map(x => R[x].ok ? TREND[R[x].trend] : '-').join(''),
       aim: part(plan?.targets[0]), stop: part(plan?.invalidation), aim_chance: round(p?.aim, 4), stop_chance: round(p?.stop, 4),
-      own_aim: own ? part(ahead.aim) : null, own_stop: part(ahead.exit), own_aim_chance: round(q?.aim, 4), own_stop_chance: round(q?.stop, 4),
+      own_aim: null, own_stop: null, own_aim_chance: null, own_stop_chance: null,
     };
   });
   return { reading, signals };

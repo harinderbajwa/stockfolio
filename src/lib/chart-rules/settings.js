@@ -1,10 +1,10 @@
-// The numbers the signal rules use, in one place.
+// The numbers the rules use, in one place.
 //
-// engine.js, ladder.js and src/lib/advice read them from here, and the owner's rules
+// engine.js and ladder.js read them from here, and the owner's rules
 // page (/admin/rules) lists them from here, so what the page shows is always what the code does.
-// Changing one changes signals and alert emails for every member.
+// Changing one changes directions, signs and alert emails for every member.
 //
-//   rule   the rule it belongs to: an id in library.js, or an owner rule in catalog.js
+//   rule   the rule it belongs to: an id in library.js, or in catalog.js next to the rules page
 //   unit   how to show it: 'x' times, '%' (stored as a share), 'candles', 'days', 'points' or 'breaks'
 
 /** @typedef {{ rule: string, value: number, unit: 'x'|'%'|'candles'|'days'|'points'|'breaks', label: string }} Setting */
@@ -37,10 +37,6 @@ const DEFS = /** @type {const} */ ({
   strongLevel: { rule: 'level-strength', value: 3, unit: 'points', label: 'Points out of 5 that make a level strong' },
   levelWidth: { rule: 'level-strength', value: 0.5, unit: 'x', label: 'Turning points this close together are one level, in typical candle sizes' },
   sharpMove: { rule: 'level-strength', value: 5, unit: 'x', label: 'A move away counts as sharp from this many typical candle sizes' },
-
-  /* owner advice */
-  farExit: { rule: 'owner-watch-price', value: 0.2, unit: '%', label: 'The price to watch gets a word of caution when it is further below than this' },
-  heavy: { rule: 'owner-one-stock', value: 0.25, unit: '%', label: 'Warn when one company is more than this share of the stocks entered' },
 
   /* health check */
   healthScore: { rule: 'health-score', value: 3, unit: 'points', label: 'Points needed for "Looking strong", or below zero for "Looking weak"' },

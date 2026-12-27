@@ -4,22 +4,12 @@ import { requireAdmin } from "@/lib/auth";
 import { agreements, TERMS_VERSION } from "@/lib/terms";
 import { checkEmails } from "@/lib/alerts/check";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getFeatureRows, getFeatures } from "@/lib/features";
-import { deleteUser, setFeature, setLayout, setSuspended } from "./actions";
+import { getFeatureRows } from "@/lib/features";
+import { deleteUser, setFeature, setSuspended } from "./actions";
 import { ActionButton, InviteForm, ScorecardForm, TestEmailForm } from "./admin-controls";
 import styles from "./admin.module.css";
 
 export const metadata: Metadata = { title: "Admin" };
-
-const LAYOUTS = [
-  { id: "new", name: "New: answer on top", text: "What to do comes first, in color. Everything else is one tap away in tabs, and the menu is a slim bar." },
-  { id: "old", name: "Previous: everything on one page", text: "The signal beside the chart, and every part of the page below it." },
-];
-
-const VERSIONS = [
-  { on: true, name: "Members write their own plans", text: "Charts, Portfolio, Events and emails say what a stock did, the same for everyone. Each member writes why they own it and what we should watch." },
-  { on: false, name: "Signals that say what to do", text: "The earlier version, with “Hold”, “Wait, do not buy yet” and “Help me decide”. Plans stay saved, but nobody sees them or gets emails about them." },
-];
 
 type Row = {
   id: string;
@@ -71,8 +61,7 @@ async function loadUsers(): Promise<{ rows: Row[]; joinedThisWeek: number }> {
 
 export default async function AdminPage() {
   const me = await requireAdmin();
-  const [{ rows, joinedThisWeek }, switches, { new_layout, member_plans }, emails] = await Promise.all([loadUsers(), getFeatureRows(), getFeatures(), checkEmails(me.id)]);
-  const features = switches.filter((f) => f.key !== "new_layout" && f.key !== "member_plans"); // they have their own parts, above the others
+  const [{ rows, joinedThisWeek }, features, emails] = await Promise.all([loadUsers(), getFeatureRows(), checkEmails(me.id)]);
   const stats = [
     [rows.length, "Members"],
     [joinedThisWeek, "Joined in the last 7 days"],
@@ -85,7 +74,7 @@ export default async function AdminPage() {
       <h1 className={styles.title}>Admin</h1>
       <p className="muted">Only you, the site owner, can see this page.</p>
       <p><Link href="/admin/outlooks">Outlook filings</Link>: see which company announcements the outlook parser reads badly or is unsure about.</p>
-      <p><Link href="/admin/rules">Signal rules</Link>: see how every signal is decided, and review the rules.</p>
+      <p><Link href="/admin/rules">Signal rules</Link>: see how the direction, the signs and the price ranges are worked out, and review the rules.</p>
       <p><Link href="/admin/agreements">Who agreed</Link>: the record of everyone who accepted the “not advice” wording, with the exact text.</p>
       <p><Link href="/admin/record">Daily record</Link>: everything we work out for every stock, each day, and how far off it was.</p>
       <h2 className={styles.section} data-part="Members">Members</h2>
@@ -166,49 +155,6 @@ export default async function AdminPage() {
         New price ranges are saved once a week and checked every weekday after the market closes. See the <Link href="/scorecard">public scorecard</Link>. You can also run that job now, while the market is closed.
       </p>
       <ScorecardForm />
-
-      <h2 className={styles.section} data-part="Version">Version</h2>
-      <p className="muted">What everyone sees, you included. You can switch at any time; pages that are already open change when they are reloaded.</p>
-      {!switches.some((f) => f.key === "member_plans") ? <p className="notice">Members’ own plans are not set up yet: run <code>supabase/migrations/20261226100000_member_plans.sql</code> in Supabase. Until then the version with signals runs.</p> : (
-        <ul className={styles.features}>
-          {VERSIONS.map((x) => (
-            <li key={x.name}>
-              <div>
-                <b>{x.name}</b> {member_plans === x.on && <span className="pos">Running now</span>}
-                <br />
-                <span className="muted">{x.text}</span>
-              </div>
-              {member_plans !== x.on && (
-                <form action={setFeature}>
-                  <input type="hidden" name="key" value="member_plans" />
-                  <input type="hidden" name="enabled" value={x.on ? "1" : "0"} />
-                  <ActionButton className="primary">Run this one</ActionButton>
-                </form>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2 className={styles.section} data-part="Layout">Layout</h2>
-      <p className="muted">{member_plans && "This is about the version with signals, and about the menu. "}Which version of Charts, Portfolio and the menu everyone sees. Both have the same features and information. You can switch at any time; pages that are already open change when they are reloaded.</p>
-      <ul className={styles.features}>
-        {LAYOUTS.map((x) => (
-          <li key={x.id}>
-            <div>
-              <b>{x.name}</b> {new_layout === (x.id === "new") && <span className="pos">Running now</span>}
-              <br />
-              <span className="muted">{x.text}</span>
-            </div>
-            {new_layout !== (x.id === "new") && (
-              <form action={setLayout}>
-                <input type="hidden" name="layout" value={x.id} />
-                <ActionButton className="primary">Run this one</ActionButton>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
 
       <h2 className={styles.section} data-part="Features">Features</h2>
       <p className="muted">Switch parts of the app on or off for everyone. Changes apply straight away.</p>

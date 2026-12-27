@@ -11,7 +11,7 @@ import { WeeklyOffer } from "@/components/weekly-email";
 import { fresh, STAND, standing, waitsFor, type Stand } from "@/lib/plans";
 import type { Line } from "@/lib/portfolio";
 import { extendedTime, SESSION_NAMES } from "@/lib/session";
-import { arrow, change, chart, count, Empty, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
+import { arrow, change, chart, count, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
 import { Ask } from "./ask";
 import { Decisions, useDecisions } from "./decisions";
 import { Results } from "./results";
@@ -24,10 +24,11 @@ import { SharedReasons } from "./shared";
 import { InsideFunds } from "./inside";
 import { MovedTogether } from "./together";
 import page from "./portfolio.module.css";
+import { Empty, OwnStock } from "./own-stock";
 import base from "./answer.module.css";
 import styles from "./plans.module.css";
 
-// The portfolio where members write their own plans: which of their plans need a look on top, and one
+// Portfolio: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
 const TABS = ["since", "plans", "decided", "map", "all", "rough", "did"] as const;
@@ -43,7 +44,7 @@ export function PortfolioPlans(props: Props) {
     .map((x) => ({ ...x, item: state.items[x.s], stand: standing(state.items[x.s], state.items[x.s]?.rows ?? []) }));
   const top = <div className={page.top}><h1>Your portfolio</h1>{holdings.length > 0 && <HoldPicker plan={plan} />}</div>;
   const wrong = problem && <p className="notice">{problem.text} <Link href={`/account#${problem.at}`}>Fix it</Link></p>;
-  if (!list.length) return <main className={`wrap ${page.page} ${base.page}`}>{top}{wrong}<Empty plain /></main>;
+  if (!list.length) return <main className={`wrap ${page.page} ${base.page}`}>{top}{wrong}<Empty /></main>;
 
   const by = (k: Stand) => list.filter((x) => x.stand === k), looks = toLookAt([...owned], state.items), look = by("look"), quiet = by("quiet"), ready = state.ready;
   const panel = (id: (typeof TABS)[number], children: ReactNode) => tab === id && <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className={base.panel}>{children}</div>;
@@ -83,17 +84,17 @@ export function PortfolioPlans(props: Props) {
 
       {panel("since", <SinceTab {...news} />)}
       {panel("plans", <>
-        {looks.length > 0 && <p className={styles.fresh}><Link href={`/charts?fresh=1#${encodeURIComponent(looks[0])}`} prefetch={false}>Take a fresh look</Link> <span>{looks.length === 1 ? "Your reason" : `Your ${looks.length} reasons`} beside today’s research, without what you paid.</span></p>}
+        {looks.length > 0 && <p className={styles.fresh}><Link href={`/charts?fresh=1#${encodeURIComponent(looks[0])}`} prefetch={false}>Take a fresh look</Link> <span>{looks.length === 1 ? "Your reason" : `Your ${looks.length} reasons`} beside today’s research.</span></p>}
         {ready && !state.broken && (["look", "quiet", "none"] as const).map((k) => <Group key={k} k={k} list={by(k)} signal={signal} />)}
         {ready && !state.broken && <SharedReasons items={state.items} lines={lines} worth={totals.worth} />}
         <WeeklyOffer />
       </>)}
       {panel("decided", <><Part kind="recorded"><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /></Part><OlderTrades /><Moments /></>)}
-      {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap plain lines={lines} signal={signal} tall onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
-      {panel("all", <Stocks plain lines={lines} signals={signals} quotes={quotes} since={past.since} />)}
+      {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap lines={lines} signal={signal} onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
+      {panel("all", <><OwnStock holdings={holdings} />{lines.length > 0 && <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />}</>)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
-      {panel("did", <><Results inside plain />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
-      <FinePrint outside={!!outside} plain />
+      {panel("did", <><Results inside />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
+      <FinePrint outside={!!outside} />
     </main>
   );
 }

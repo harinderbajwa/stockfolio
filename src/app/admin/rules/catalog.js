@@ -7,7 +7,7 @@
 
 /**
  * @typedef {'day'|'short'|'medium'|'long'} Hold
- * @typedef {'stops'|'feeds'|'advice'|'points'|'info'|'off'} Job
+ * @typedef {'stops'|'feeds'|'points'|'info'|'off'} Job
  * @typedef {object} Entry
  * @property {string} id
  * @property {string} [name] only for rules that are not in library.js
@@ -22,7 +22,6 @@
 export const JOBS = {
   stops: 'Can stop a signal',
   feeds: 'Used by other rules',
-  advice: 'Changes owner advice',
   points: 'Adds points',
   info: 'Shown only',
   off: 'Not used yet',
@@ -35,8 +34,8 @@ const LAST_DAY = 'It only looks at the last day.';
 /** @type {{ id: string, title: string, intro: string, groups: { title: string, step?: 'direction'|'price'|'moment'|'risk', rules: Entry[] }[] }[]} */
 export const SECTIONS = [
   {
-    id: 'signal', title: 'Buy signals and falling warnings',
-    intro: 'These decide the signal on Charts and Portfolio, and the alert emails. They run in this order, and the first one that fails stops the signal. The rules are the same for every holding time. Only the charts they read change.',
+    id: 'signal', title: 'The direction, and when it starts moving again',
+    intro: 'These decide the direction on Charts and Portfolio, and the alert emails. Step 1 says rising, falling or no clear direction. When all four steps pass, that is a signal: it then reads “Rising again after a pause” or “Falling, with a new step down”. The first step that fails stops the signal. The rules are the same for every holding time. Only the charts they read change.',
     groups: [
       { title: 'Step 1: Which way is it going?', step: 'direction', rules: [
         { id: 'swing-points', job: 'feeds', holds: ALL, does: 'Finds the highs and lows where the price turned around. Almost every other rule builds on these.' },
@@ -62,22 +61,6 @@ export const SECTIONS = [
         { id: 'reward-to-risk', job: 'stops', holds: ALL, does: 'The possible gain must be at least twice the possible loss.' },
         { id: 'level-strength', job: 'feeds', holds: ALL, does: 'Gives each price where it often turned a score from 0 to 5. Strong ones count as a wall.' },
         { id: 'room-to-next-level', job: 'stops', holds: ALL, does: 'There must be enough room before the next strong level in the big picture.' },
-      ] },
-    ],
-  },
-  {
-    id: 'owner', title: 'Advice for people who own the stock',
-    intro: 'Owners get advice based on the same signal, worked out by these rules. A warning never says to sell, because in our test selling on the signals did worse than holding.',
-    groups: [
-      { title: 'What owners are told', rules: [
-        { id: 'owner-warning', name: 'Warn when the trend breaks', job: 'advice', holds: ALL, does: 'Shows a warning when a falling signal appears, or when the price falls below the price to watch.' },
-        { id: 'owner-falling', name: 'Falling over the last few days, weeks or months', job: 'advice', holds: ALL, does: 'When the big picture is going down but there is no new falling signal, it says not to buy more yet.' },
-        { id: 'owner-watch-price', name: 'The price to watch', job: 'feeds', holds: ALL, does: 'In a rise, the last low it was built on. Otherwise, the lower of the last two lows. Both come from the big picture chart.' },
-        { id: 'below-price', name: 'What to do if the price falls', job: 'advice', holds: ALL, does: 'Says what to do below each price on the card. Below the get-out price: sell only shares bought now. Below the price to watch: stop buying, and sell a part only if a bigger fall would hurt. In our test, selling there limited losses but did not earn more.' },
-        { id: 'owner-take-profit', name: 'Take some profit near a ceiling', job: 'advice', holds: ALL, does: 'Suggests selling a part when a rising price is within one typical move of a strong level above, and the owner is ahead by at least that much.' },
-        { id: 'owner-add', name: 'Hold, or add more', job: 'advice', holds: ALL, does: 'Shown when a buy signal appears for a stock they already own.' },
-        { id: 'buy-parts', name: 'Buy in parts', job: 'advice', holds: ['medium', 'long'], why: 'The parts are a month apart.', does: 'Offered to anyone, owner or not, when a stock is going up overall: a third now, the rest a month apart, or sooner after a 10% fall. In our test it made a bad start hurt less, but earned slightly less on average.' },
-        { id: 'owner-one-stock', name: 'Too much in one stock', job: 'advice', holds: ALL, does: 'Warns when one company is a large share of the stocks entered. Funds are left out.' },
       ] },
     ],
   },
@@ -114,14 +97,13 @@ export const SECTIONS = [
   },
   {
     id: 'info', title: 'Shown for information',
-    intro: 'Members can see these on Charts, but they do not change signals, advice or the health check.',
+    intro: 'Members can see these on Charts, but they do not change the direction or the health check.',
     groups: [
       { title: 'Market and stock notes', rules: [
         { id: 'index-timing', job: 'info', holds: ['short', 'medium'], why: 'It uses a 21-day average.', does: 'Says whether big technology stocks are above their recent average. Part of the "market is healthy" line.' },
-        { id: 'news-candle', job: 'info', holds: ['day', 'short'], why: LAST_DAY, does: 'Notes a sudden, very large move and suggests waiting for it to settle.' },
+        { id: 'news-candle', job: 'info', holds: ['day', 'short'], why: LAST_DAY, does: 'Notes a sudden, very large move.' },
         { id: 'chart-shapes', name: 'Shapes drawn on the chart', job: 'info', holds: ALL, does: 'Draws one well-known shape when there is a clear one: a range, a triangle, head and shoulders, a cup with a handle, or two or three equal highs or lows. It explains the chart. In our test, no shape told us how a stock would do next.' },
         { id: 'price-levels', name: 'Where buyers and sellers stepped in', job: 'info', holds: ALL, does: 'Draws the nearest price below where the stock turned up at least twice, and the nearest above where it turned down. It explains the chart. In our test, such a price held no more often than any other price.' },
-        { id: 'structure-clarity', job: 'info', holds: ALL, does: 'Checks how often breaks hold on each chart, to suggest the holding time that suits a stock.' },
       ] },
     ],
   },
@@ -144,7 +126,10 @@ export const SECTIONS = [
         { id: 'macro-backdrop', job: 'off', holds: ['medium', 'long'], does: 'Checks the dollar, regional banks and company borrowing costs behind a market rise.' },
         { id: 'rates-and-breadth', job: 'off', holds: ['medium', 'long'], does: 'Checks interest rates, oil and how many industries are rising together.' },
       ] },
-      { title: 'Advice about using alerts', rules: [
+      { title: 'Worked out, but not shown', rules: [
+        { id: 'structure-clarity', job: 'off', holds: ALL, does: 'Counts how often breaks hold on each chart. Choppy charts have many that do not.' },
+      ] },
+      { title: 'Using alerts', rules: [
         { id: 'alerts-and-repaint', job: 'off', holds: ALL, does: 'Set alerts a little before a level, and only trust signals that cannot change afterwards.' },
       ] },
     ],

@@ -295,20 +295,14 @@ export async function fetchIndustry(sym: string): Promise<{ sector: string; indu
 
 const DAY = 86_400_000;
 
-/** Days ("2027-01-28") a company reports earnings between two moments, at most a year apart. */
+/** Days ("2027-01-28") a company reports earnings between two moments, at most a year apart. Yahoo lists a coming
+ * report only once its date is set, so an empty list does not mean that none is close. */
 async function reportDays(sym: string, from: number, to: number): Promise<string[]> {
   const body = await getJson(`${BASE}/ws/screeners/v1/finance/calendar-events?modules=earnings&lang=en-US&region=US&startDate=${from}&endDate=${to}&countPerDay=25&tickersFilter=${encodeURIComponent(sym)}`);
   const days = body?.finance?.result?.earnings;
   if (!Array.isArray(days)) throw new Error("no calendar");
   return days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.timestampString) && d.records?.some((r: { ticker?: string }) => r.ticker === sym)).map((d) => d.timestampString);
 }
-
-/**
- * Days a company reports earnings, from two weeks ago to about three months ahead. Yahoo lists
- * a coming report only once the company has set the date, so an empty list does not mean that
- * none is close.
- */
-export const fetchEarnings = (sym: string) => reportDays(sym, Date.now() - 14 * DAY, Date.now() + 100 * DAY);
 
 /** The past reports of about two and a half years, oldest first, and the next one if its date is set. */
 export async function fetchReports(sym: string): Promise<{ past: string[]; next: string | null }> {

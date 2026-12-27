@@ -9,7 +9,7 @@ import { usePlans } from "./use-plans";
 
 const never = () => () => {};
 
-/** The upper part of Charts where members write their own plans: their stocks, the research and the plan. */
+/** The upper part of Charts: their stocks, the research and the plan. */
 export function PlanPage({ x, owned, open, setMarks }: { x: Facts | null; owned: string[]; open: (sym: string) => void; setMarks: (m: { price: number; title: string }[]) => void }): ReactNode {
   const [state, store] = usePlans(), item = x ? state.items[x.sym] : undefined, answered = useRef(false);
   // A fresh look stays on from stock to stock until they leave it. A link from Portfolio starts it.

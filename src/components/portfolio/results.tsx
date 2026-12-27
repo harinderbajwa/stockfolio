@@ -24,30 +24,23 @@ const names = (list: string[]) => list.slice(0, 8).join(", ") + (list.length > 8
 const jump = `${MOVE * 100}%`;
 const HABITS: Record<HabitId, { name: string; tip: Tip }> = {
   quick: { name: "Selling within a month", tip: {
-    means: "Stocks you bought and sold again within 31 days, next to the S&P 500 on the same days.",
-    todo: "If this keeps costing you, wait a little before you sell something new, and ask what changed about the company." } },
+    means: "Stocks you bought and sold again within 31 days, next to the S&P 500 on the same days." } },
   patient: { name: "Holding for over a year", tip: {
-    means: "Stocks you kept for more than a year, whether you still own them or not.",
-    todo: "If this helps you, it is a reason to be patient with new purchases too." } },
+    means: "Stocks you kept for more than a year, whether you still own them or not." } },
   jump: { name: "Buying after a big rise", tip: {
-    means: `Stocks that had already gone up ${jump} or more in the month before you bought. Automatic buys are not counted.`,
-    todo: "If this keeps costing you, try buying in parts over a few weeks instead of all at once." } },
+    means: `Stocks that had already gone up ${jump} or more in the month before you bought. Automatic buys are not counted.` } },
   drop: { name: "Buying after a big fall", tip: {
-    means: `Stocks that had fallen ${jump} or more in the month before you bought. Automatic buys are not counted.`,
-    todo: "If this keeps costing you, find out why the price fell before you buy." } },
+    means: `Stocks that had fallen ${jump} or more in the month before you bought. Automatic buys are not counted.` } },
   auto: { name: "Automatic buys", tip: {
-    means: "Recurring investments and reinvested dividends, bought without choosing the day.",
-    todo: "Compare this with the stocks you picked by hand to see which way works better for you." } },
+    means: "Recurring investments and reinvested dividends, bought without choosing the day." } },
   soldUp: { name: "Selling stocks that were up", tip: {
-    means: "What the shares you sold at a profit did after you sold them, up to today.",
-    todo: "If this keeps costing you, try selling only a part and keeping the rest." } },
+    means: "What the shares you sold at a profit did after you sold them, up to today." } },
   soldDown: { name: "Selling stocks that were down", tip: {
-    means: "What the shares you sold at a loss did after you sold them, up to today.",
-    todo: "If this keeps costing you, ask whether the company got worse or only the price did before you sell." } },
+    means: "What the shares you sold at a loss did after you sold them, up to today." } },
 };
 
 /** On its own page, or `inside` the portfolio page. */
-export function Results({ inside, plain }: { inside?: boolean; /** leave out what they could do about a habit */ plain?: boolean }) {
+export function Results({ inside }: { inside?: boolean }) {
   const [got, setGot] = useState<ResultsAnswer | "failed" | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -64,7 +57,7 @@ export function Results({ inside, plain }: { inside?: boolean; /** leave out wha
         : !got.trades ? <NoTrades />
         : <>
             {got.unread.length > 0 && <p className="notice" role="status">Prices for {many(got.unread.length, "stock")} could not be loaded, so {got.unread.length === 1 ? "it is" : "they are"} not counted yet: {names(got.unread)}. <button type="button" onClick={again}>Try again</button></p>}
-            {got.results ? <Answer r={got.results} check={got.check} plain={plain} /> : !got.unread.length && <p className="notice">None of your trades can be compared yet. Upload a report that starts on the day you opened the account. <Link href="/account#robinhood">Go to Account</Link></p>}
+            {got.results ? <Answer r={got.results} check={got.check} /> : !got.unread.length && <p className="notice">None of your trades can be compared yet. Upload a report that starts on the day you opened the account. <Link href="/account#robinhood">Go to Account</Link></p>}
           </>}
     </>
   );
@@ -89,7 +82,7 @@ function NoTrades() {
   );
 }
 
-function Answer({ r, check, plain }: { r: Found; check: string[]; plain?: boolean }) {
+function Answer({ r, check }: { r: Found; check: string[] }) {
   const gap = r.you - r.index, level = Math.abs(gap) < 0.01 * r.put;
   // When one stock decides which side they are on, say so: it says little about the rest.
   const top = r.stocks.reduce((a, b) => (Math.sign(gap) * (b.you - b.index) > Math.sign(gap) * (a.you - a.index) ? b : a));
@@ -114,7 +107,7 @@ function Answer({ r, check, plain }: { r: Found; check: string[]; plain?: boolea
       <p className={styles.fine}>From {day(r.from)} to {day(r.to)}. Each time you bought a stock, we put the same money in an S&amp;P 500 fund, and took it out when you sold. It is rebuilt from your trade report: your reasons and time frames then are not in it.</p>
       {left.length > 0 && <p className={styles.fine}><b>Not counted:</b> {names(left)}. {check.length > 0 && <>Some of your trades may be missing. <Link href="/account#robinhood">Upload a report from the day you opened the account</Link>. </>}{r.unpriced.length > 0 && "For some there is no market price, for example because the stock stopped trading, which can make your result look better or worse than it was."}</p>}
 
-      <Habits habits={r.habits} plain={plain} />
+      <Habits habits={r.habits} />
       <Stocks stocks={r.stocks} />
 
       <details className={styles.how}>
@@ -182,7 +175,7 @@ function Line({ r }: { r: Found }) {
   );
 }
 
-function Habits({ habits, plain }: { habits: Habit[]; plain?: boolean }) {
+function Habits({ habits }: { habits: Habit[] }) {
   const cost = habits.filter((h) => h.verdict === "cost").sort((a, b) => gapOf(a) - gapOf(b));
   const helped = habits.filter((h) => h.verdict === "helped").sort((a, b) => gapOf(b) - gapOf(a));
   const open = habits.filter((h) => !["cost", "helped"].includes(h.verdict));
@@ -191,17 +184,17 @@ function Habits({ habits, plain }: { habits: Habit[]; plain?: boolean }) {
     <section aria-labelledby="habits" data-part="Your habits">
       <h2 id="habits">Your habits</h2>
       <p className={styles.under}>Each one is set against the S&amp;P 500. One trade can count in several, so they do not add up to the total. This is what your trades did, not how well you decided.</p>
-      {cost.length > 0 ? <><h3>Cost you money</h3><ul className={styles.habits}>{cost.map((h) => <HabitRow key={h.id} h={h} plain={plain} />)}</ul></>
+      {cost.length > 0 ? <><h3>Cost you money</h3><ul className={styles.habits}>{cost.map((h) => <HabitRow key={h.id} h={h} />)}</ul></>
         : <p>No habit clearly cost you money.</p>}
-      {helped.length > 0 && <><h3>Worked for you</h3><ul className={styles.habits}>{helped.map((h) => <HabitRow key={h.id} h={h} plain={plain} />)}</ul></>}
-      {open.length > 0 && <><h3>Too close or too few to call</h3><ul className={styles.habits}>{open.map((h) => <HabitRow key={h.id} h={h} plain={plain} />)}</ul></>}
+      {helped.length > 0 && <><h3>Worked for you</h3><ul className={styles.habits}>{helped.map((h) => <HabitRow key={h.id} h={h} />)}</ul></>}
+      {open.length > 0 && <><h3>Too close or too few to call</h3><ul className={styles.habits}>{open.map((h) => <HabitRow key={h.id} h={h} />)}</ul></>}
     </section>
   );
 }
 
-function HabitRow({ h, plain }: { h: Habit; plain?: boolean }) {
+function HabitRow({ h }: { h: Habit }) {
   const { name, tip } = HABITS[h.id], gap = gapOf(h), selling = h.id === "soldUp" || h.id === "soldDown", clear = h.verdict === "cost" || h.verdict === "helped";
-  const { area, ask } = useTip(name, plain ? { ...tip, todo: "" } : tip, name);
+  const { area, ask } = useTip(name, tip, name);
   const why = h.verdict === "few" ? "Too few trades or stocks to say." : h.verdict === "even" ? "About the same as the S&P 500." : h.verdict === "one" ? `Comes down to one stock, ${h.one}.` : h.one ? `Mostly from ${h.one}.` : "";
   return (
     <li {...area}>

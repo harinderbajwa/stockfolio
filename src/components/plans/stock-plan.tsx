@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
 import { inRange, SPANS } from "@/lib/chart-rules/outlook";
@@ -49,7 +50,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
         <div className="pl-gist">
           <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
         </div>
-        <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} paid={x.pos?.owns ? x.pos.paid : null} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
+        <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} item={item} store={store} canWatch={state.ready && !state.broken && !x.own} />
       </section>
       <section className="pl-points" aria-label="The points behind it">
         <div className="pl-tiles">
@@ -113,7 +114,6 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
     setBusy(false);
   }
   const keep = () => void store.keepReason(sym, moment), missing = cannot(x, can, rows);
-  const gain = owns && pos!.paid && pos!.shares ? (x.now - pos!.paid) * pos!.shares : null;
 
   return (
     <section className="pl-plan" aria-label="Your plan">
@@ -133,9 +133,9 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
           <Decide sym={sym} owns={owns} moment={moment} said={today?.text ?? null} known={() => knownNow(x)} state={state} store={store} done={() => setOpen(true)} />
         </>}
         <p className="pl-foot">
-          {!x.answered ? "" : gain != null ? `Your ${pos!.shares!.toLocaleString("en-US", { maximumFractionDigits: 4 })} shares: ${usd(pos!.shares! * x.now, 0)}, ${usd(Math.abs(gain), 0)} ${gain < 0 ? "less" : "more"} than you paid. ` : owns ? "You own this one. " : ""}
+          {x.answered && owns && <Link href="/portfolio#all">Your shares and gain are on Portfolio</Link>}
           Other members can’t see your plan.
-          {owns && !!item?.why.trim() && <button type="button" className="link" onClick={look}>Take a fresh look, without what you paid</button>}
+          {owns && !!item?.why.trim() && <button type="button" className="link" onClick={look}>Take a fresh look</button>}
         </p>
       </div>
 
