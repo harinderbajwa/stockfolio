@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { sendTest } from "@/lib/alerts/check";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendVisitorPreview } from "@/lib/visitor/run";
 import { siteUrl } from "@/lib/env";
 import { FEATURE_KEYS } from "@/lib/features";
 import { closeAccount } from "@/lib/close-account";
@@ -92,6 +93,17 @@ export async function testEmail(): Promise<AdminState> {
   try {
     await sendTest(me.email);
     return { message: `Sent to ${me.email}. If it is not there in a few minutes, look in your spam folder.` };
+  } catch (e) {
+    return { error: `Not sent. ${e instanceof Error ? e.message : "Try again later."}` };
+  }
+}
+
+/** Sends the owner this week's Sunday email for visitors. */
+export async function previewVisitorEmail(): Promise<AdminState> {
+  const me = await requireAdmin();
+  try {
+    await sendVisitorPreview(me.email);
+    return { message: `Sent to ${me.email}.` };
   } catch (e) {
     return { error: `Not sent. ${e instanceof Error ? e.message : "Try again later."}` };
   }

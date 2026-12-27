@@ -191,6 +191,14 @@ Without step 4, `vercel.json` still runs the job once a day after the close (16:
 
 **The weekly email.** Members can ask for one email every Saturday about the stocks they own: what needs a look, what changed since a week ago, and what is coming up in the next 7 days. It is off until they turn it on, on `/account` or `/portfolio`. Run `supabase/migrations/20261223100000_weekly_emails.sql` to switch it on. It needs the same sender and secret as above, but not step 4: `vercel.json` runs `/api/cron/weekly` on Saturday morning, and on Sunday for anyone not reached on Saturday. The content is worked out in `src/lib/alerts/week.ts` from the same rules as Portfolio and Events, and worded in `src/lib/alerts/week-email.ts`. `/api/portfolio/week` shows a signed-in member this week's email without sending it. One run handles as many members as fit in about 35 seconds; with many hundreds of members, call the job more often on weekends (nobody gets the same week twice).
 
+**The free Sunday email for visitors.** One minute about stocks for people without an account, the same for everyone: one thing people say against our own tests, the big US economic reports of the week, and how our price ranges did. No share prices and no company names. It is off, and not offered on the home page, until you:
+
+1. Run `supabase/migrations/20261231000000_visitor_emails.sql`.
+2. Verify your own domain in Resend and send from it (`ALERTS_FROM_EMAIL`).
+3. Add `VISITOR_EMAIL_ADDRESS` in Vercel, your postal address (a PO box is fine), and redeploy. US law wants one in emails like this.
+
+`/admin#emails` says what is missing and sends you this week's email to look at. Signing up counts only after a click in a first email; stopping deletes the address. The claims and their figures are in `src/lib/visitor/claims.mjs`, one a week, and start again after the last one. `/api/cron/visitors` sends 60 emails each on Sunday, Monday and Tuesday, because Resend's free plan allows 100 a day, so the list holds 180 people. With a paid plan, raise the limits in `src/lib/visitor/run.ts`.
+
 **No emails?** `/admin#emails` lists what is still missing and sends you a test email, with the mail service's own answer when it is refused.
 
 To try a run yourself: `curl -H "Authorization: Bearer $CRON_SECRET" "https://YOUR-SITE/api/cron/alerts?force=1"` (`force=1` ignores market hours). It answers with how many alerts it checked and emailed.

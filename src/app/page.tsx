@@ -7,7 +7,9 @@ import { PARTS_TEST } from "@/lib/chart-rules/parts.js";
 import { RISK_TEST } from "@/lib/chart-rules/risk.js";
 import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
+import { visitorMissing } from "@/lib/visitor/run";
 import { Film } from "./home/film";
+import { SundayForm } from "./home/sunday";
 import calm from "./home/calm-or-bumpy.webp";
 import ending from "./home/ending.webp";
 import jump from "./home/jump.webp";
@@ -220,6 +222,17 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {!visitorMissing().length && (
+        <section id="sunday" className={styles.sunday}>
+          <div className="wrap">
+            <h2>One minute about stocks, every Sunday</h2>
+            <p className={styles.lede}>One thing people say about stocks, and what our tests found. Free, without an account.</p>
+            <SundayForm />
+            <p className={styles.small}>No stock tips. One click stops it and deletes your address. <Link href="/privacy">Privacy</Link></p>
+          </div>
+        </section>
+      )}
 
       <section className={styles.close}>
         <div className="wrap">

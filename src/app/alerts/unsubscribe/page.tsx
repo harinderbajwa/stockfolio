@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HOLD } from "@/lib/chart-rules/plain";
 import { alertByToken, changesByToken, memberPlanByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
+import { visitorByToken } from "@/lib/visitor/run";
 import { confirmUnsubscribe } from "./actions";
 
 export const metadata: Metadata = { title: "Stop alerts" };
@@ -11,6 +12,14 @@ export const metadata: Metadata = { title: "Stop alerts" };
 export default async function UnsubscribePage({ searchParams }: PageProps<"/alerts/unsubscribe">) {
   const { t, done } = await searchParams;
   const token = typeof t === "string" ? t : "";
+  if (done === "deleted") {
+    return (
+      <main className="narrow">
+        <h1>Stopped, and your address is deleted</h1>
+        <p>You will not get the Sunday email anymore. If you change your mind, sign up again on <Link href="/#sunday">our home page</Link>.</p>
+      </main>
+    );
+  }
   const alert = await alertByToken(token);
 
   const picked = alert ? null : await priceAlertByToken(token);
@@ -77,6 +86,18 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
         <form action={confirmUnsubscribe}>
           <input type="hidden" name="t" value={token} />
           <button type="submit">Stop the morning email</button>
+        </form>
+      </main>
+    );
+  }
+  if (!alert && (await visitorByToken(token))) {
+    return (
+      <main className="narrow">
+        <h1>Stop the Sunday email?</h1>
+        <p>We also delete your address.</p>
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="t" value={token} />
+          <button type="submit">Stop and delete</button>
         </form>
       </main>
     );

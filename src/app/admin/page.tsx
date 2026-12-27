@@ -149,6 +149,7 @@ export default async function AdminPage() {
         ))}
       </ul>
       <TestEmailForm />
+      <TestEmailForm visitors />
 
       <h2 className={styles.section} data-part="Scorecard">Scorecard</h2>
       <p className="muted">

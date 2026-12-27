@@ -45,7 +45,7 @@ export type Week = {
 /** The most stocks one email covers, those with the most money in them first. */
 const MAX = 60, AT_ONCE = 6;
 /** The economic reports most people have heard of. The Events page has them all. */
-const MAIN = ["Fed interest rate decision", "Jobs report", "Inflation (CPI)", "Inflation the Fed watches (core PCE)", "Economic growth (GDP)"];
+export const MAIN = ["Fed interest rate decision", "Jobs report", "Inflation (CPI)", "Inflation the Fed watches (core PCE)", "Economic growth (GDP)"];
 
 const money = (v: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v);

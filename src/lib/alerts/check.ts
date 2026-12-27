@@ -3,6 +3,7 @@ import "server-only";
 import { siteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { NO_TABLE, visitorMissing } from "@/lib/visitor/run";
 import { emailConfigured, sendMail } from "./email";
 
 // What has to be in place before an email goes out, one step at a time, for the owner's admin page.
@@ -18,7 +19,6 @@ const TABLES = {
   change_emails: "20261228000000_change_emails.sql",
   member_plans: "20261226100000_member_plans.sql",
 };
-const NO_TABLE = ["42P01", "PGRST205"];
 const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0]);
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -37,6 +37,7 @@ export async function checkEmails(userId: string): Promise<Step[]> {
 
   steps.push(await schedule(db));
   steps.push(await asked(db, userId));
+  steps.push(await visitors(db));
   return steps;
 }
 
@@ -70,6 +71,15 @@ async function asked(db: Db, userId: string): Promise<Step> {
   const mailed = new Set(plans.data?.map((p) => p.symbol)), watched = watches.data?.filter((w) => mailed.has(w.symbol)).length ?? 0;
   const list = [watched && `${many(watched, "thing")} to watch in your plans`, alerts && many(alerts, "stock alert"), prices && many(prices, "price"), parts && many(parts, "reminder") + " from Buy in parts", weekly && "the Saturday email", changes && "the morning email when something changed"].filter((x): x is string => !!x);
   return { ok: list.length > 0, name: "What you asked for", text: list.length ? `Waiting for you: ${and(list)}. An email comes only when one of them happens.` : "Nothing, so no email is due. Turn on the weekly email on Account, or add something to watch to a plan on Charts." };
+}
+
+/** The free Sunday email for people without an account, which is optional. */
+async function visitors(db: Db): Promise<Step> {
+  const name = "Sunday email for visitors", missing = visitorMissing();
+  const { count, error } = await db.from("visitor_emails").select("token", { count: "exact" }).not("confirmed_at", "is", null).limit(1);
+  const todo = [error && (NO_TABLE.includes(error.code) ? "run 20261231000000_visitor_emails.sql in Supabase" : `fix the database (${error.message})`), missing.length && `add ${and(missing)} in Vercel, then redeploy`].filter((x): x is string => !!x);
+  if (todo.length) return { ok: null, name, text: `Off, and not offered on the home page. To switch it on: ${and(todo)}.` };
+  return { ok: true, name, text: `On. ${many(count ?? 0, "person").replace("persons", "people")} signed up and confirmed.` };
 }
 
 /** Sends the owner one email now. Throws with what the mail service answered when it is refused. */

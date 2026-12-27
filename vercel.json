@@ -4,6 +4,7 @@
     { "path": "/api/cron/holdings", "schedule": "30 20 * * 1-5" },
     { "path": "/api/cron/alerts", "schedule": "30 21 * * 1-5" },
     { "path": "/api/cron/weekly", "schedule": "0 13 * * 6,0" },
+    { "path": "/api/cron/visitors", "schedule": "0 15 * * 0-2" },
     { "path": "/api/cron/scorecard", "schedule": "15 22 * * 1-5" },
     { "path": "/api/cron/plans", "schedule": "30 22 * * *" },
     { "path": "/api/cron/record", "schedule": "0 3 * * 2-6" },
