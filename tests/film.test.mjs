@@ -21,9 +21,8 @@ test("the film was made again after its words changed", () => {
   assert.deepEqual(captions, scenes.flatMap((s) => s.say));
 });
 
-test("the film is short, and the page says how long it is", () => {
+test("the film is short", () => {
   assert.ok(seconds <= 90, `${seconds} seconds`);
-  assert.ok(read("src/app/page.tsx").includes(`Watch the film (${Math.round(seconds)} seconds)`));
 });
 
 test("figures in the film are the ones we measured", () => {

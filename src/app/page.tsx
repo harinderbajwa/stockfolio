@@ -15,6 +15,7 @@ import landscapeTall from "./home/landscape-tall.webp";
 import poster from "./home/film.webp";
 import landscape from "./home/landscape.webp";
 import range from "./home/range.webp";
+import { scenes } from "../../scripts/home-film/scenes.json";
 
 export const metadata: Metadata = {
   title: { absolute: "Stockfolio: research in plain words, and a plan that is yours" },
@@ -32,6 +33,12 @@ const PLANS = [
   { name: "Alder Software", line: "0,6 12,9 24,7 36,14 48,12 60,19 72,16 84,24 96,21 108,29 120,28", says: "Falling", plan: "“Look again below $40.” It closed at $38.60, so you get an email: is your reason still true?" },
   { name: "Juniper Motors", line: "0,31 12,30 24,26 36,28 48,23 60,24 72,20 84,17 96,11 108,7 120,4", says: "Rising", plan: "“Look again when it reports. Are orders still growing?” It reports on Thursday, and we will ask you." },
 ];
+
+/** How long the film is, and when its picture is dark: the first scene, and the one about the plan. */
+const FILM = scenes.reduce<{ seconds: number; dark: [number, number][] }>((f, s) => ({
+  seconds: f.seconds + s.seconds,
+  dark: s.name === "night" ? [[f.seconds, f.seconds + s.seconds + 1]] : s.name === "plan" ? [...f.dark, [f.seconds + .3, f.seconds + s.seconds - .2]] : f.dark,
+}), { seconds: 0, dark: [] });
 
 // What our own tests showed (Dec 2026). Directions and waiting: 2012 to 2026. Shapes: 1995 to 2026.
 // Update these when a rule changes and is measured again.
@@ -117,17 +124,15 @@ export default async function Home() {
           <p className={styles.lede}>See what each stock is doing, in plain words. Write down why you own it, and we tell you when it is time to look again.</p>
           <p className={styles.ctas}>
             {join}
-            <a href="#film">Watch the film (85 seconds)</a>
+            <a href="#film">Watch the film ({Math.round(FILM.seconds)} seconds)</a>
           </p>
           {!signups && <p className={styles.small}>New accounts are by invitation for now.</p>}
         </div>
       </section>
 
       <section id="film" className={styles.film}>
-        <div className="wrap">
-          <Film poster={poster} />
-          <p className={styles.small}>With sound. The companies and amounts in it are made up.</p>
-        </div>
+        <Film poster={poster} dark={FILM.dark} />
+        <p className={`wrap ${styles.small}`}>The companies and amounts in the film are made up.</p>
       </section>
 
       <section className={styles.examples}>
