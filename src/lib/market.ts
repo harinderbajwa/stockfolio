@@ -6,6 +6,8 @@
 // at things that can be checked: the whole market, a linked price such as oil, one very large
 // company. News is quoted as news, and when nothing fits the text says that no reason was found.
 
+import { COMPARED, size } from "@/lib/chart-rules/size.js";
+
 /** What one price did: closes by day, oldest first, up to and with the day shown. */
 export type Series = { day: string; /** price at each day, the last one being the latest price */ days: string[]; prices: number[]; /** trading now */ open: boolean };
 export type News = { title: string; publisher: string; url: string; at: number };
@@ -60,8 +62,8 @@ export const SECTORS: (Def & { screen: string; linked: string[] })[] = [
 ];
 export const ALL = [...US, ...WORLD, ...SECTORS];
 
-/** How many past days a move is compared with, and how many a link between two prices is measured over. */
-const COMPARED = 60, YEAR = 250;
+/** How many days a link between two prices is measured over. */
+const YEAR = 250;
 /** A move is bigger than usual when it beats this share of those days: about one day in five. */
 const UNUSUAL = 0.8;
 /** How closely two prices must have moved together over the past year before one can explain the other. */
@@ -70,14 +72,6 @@ const LINKED = 0.25;
 const isRate = (id: string) => id === "rate";
 /** Moves from one day to the next. The interest rate counts in percentage points. */
 export const moves = (s: Series, id = "") => s.prices.slice(1).map((p, i) => (isRate(id) ? p - s.prices[i] : p / s.prices[i] - 1));
-
-/** The share of the last 60 days before the last that moved less than the last one did, and how many moved at least as much. */
-export function size(all: number[]): { share: number; more: number; of: number } | null {
-  const past = all.slice(-COMPARED - 1, -1), now = Math.abs(all.at(-1) ?? NaN);
-  if (past.length < COMPARED || !isFinite(now)) return null;
-  const more = past.filter((m) => Math.abs(m) >= now).length;
-  return { share: 1 - more / past.length, more, of: past.length };
-}
 
 const mean = (a: number[]) => a.reduce((t, x) => t + x, 0) / a.length;
 /** How two lists of moves went together: `beta` is how much `a` moved per move of `b`. */

@@ -22,6 +22,32 @@
 .pl-tiles svg { position: absolute; right: 14px; bottom: 11px; width: 34px; height: 20px; }
 .pl-gist > span { font-size: 14px; color: var(--mute); }
 
+/* The saved research records (research-record.tsx). */
+.pl-saved { margin: 0; font-size: 14px; color: var(--mute); }
+.sf-charts :is(.pl-saved > button, .pl-record .link) { min-height: 0; padding: 4px 0; border: 0; background: none; color: var(--ink); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pl-record { width: min(680px, 100vw - 24px); max-width: none; max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 0; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; overflow-y: auto; overscroll-behavior: contain; }
+.pl-record::backdrop { background: rgb(0 0 0 / .5); }
+.pl-record > div { padding: 16px 20px 20px; }
+.pl-record header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sf-charts .pl-record h2 { margin: 0; font: 600 19px/1.3 var(--sans); letter-spacing: 0; }
+.pl-record p { margin: 0; text-wrap: pretty; }
+.pl-record-pick { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0 14px; }
+.pl-record-pick label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mute); }
+.pl-record .pl-record-gist { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-bottom: 8px; font-size: 17px; }
+.pl-record-gist svg { width: 34px; height: 20px; overflow: visible; }
+.pl-record-gist .up { color: var(--up); } .pl-record-gist .down { color: var(--down); }
+.pl-record ul { margin: 0; padding: 0; list-style: none; }
+.pl-record ul:not(.pl-record-from) > li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.pl-record li > span, .pl-record em { color: var(--mute); }
+.pl-record em { margin-left: 10px; }
+.pl-record details { padding: 8px 0; border-top: 1px solid var(--rule); }
+.pl-record summary { min-height: 28px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.pl-record dl { margin: 10px 0 0; font-size: 14px; }
+.pl-record dl div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; border-bottom: 1px solid var(--rule); }
+.pl-record dd { margin: 0; font-weight: 600; text-align: right; }
+.pl-record .pl-record-note { margin-top: 8px; font-size: 14px; color: var(--mute); }
+@media (max-width: 560px) { .pl-record ul:not(.pl-record-from) > li { grid-template-columns: 1fr; } .pl-record summary { min-height: 44px; line-height: 44px; } }
+
 .pl-pic { position: relative; height: 240px; overflow: hidden; user-select: none; }
 .pl-pic svg[role="img"] { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pl-pic .front { fill: color-mix(in srgb, var(--slate) 42%, var(--bg)); }

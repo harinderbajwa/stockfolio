@@ -1,7 +1,7 @@
 // When news came out, next to when the price moved. A filing after the close can't explain that day's move.
 // This only puts times in order: news that came before a move may still have nothing to do with it.
 // Pure functions, no I/O.
-import { size } from '../market';
+import { size } from './size.js';
 
 const ny = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 /** @param {number} at seconds since 1970 */
