@@ -301,6 +301,9 @@
 .sf-charts .pl-plan.pl-journal h2 { font-size: 27px; outline: none; }
 .pl-journal textarea { box-sizing: border-box; width: 100%; min-height: 64px; max-height: 190px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: inherit; font: 21px/1.4 var(--sans); resize: none; field-sizing: content; }
 .pl-journal input[type="date"] { width: 190px; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; color: inherit; font-size: 19px; }
+.pl-journal .pl-tell { font-size: 15px; color: var(--soft); }
+.sf-charts .pl-journal .pl-chips button { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.sf-charts .pl-journal .pl-chips button[aria-pressed="true"] { background: var(--edge); border-color: currentColor; }
 .pl-steps { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .pl-steps li { width: 34px; height: 4px; background: var(--edge); }
 .pl-steps .on { background: currentColor; }
