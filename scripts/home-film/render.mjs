@@ -6,7 +6,7 @@
 //   python3 …/voice.py and …/music.py                               (see there)
 //   node scripts/home-film/render.mjs mix /tmp/film                 (pictures, voice, music and captions: public/film)
 //
-// Needs playwright and ffmpeg. LENGTHS="7,5.5,…" sets the seconds of the nine scenes.
+// Needs playwright and ffmpeg. LENGTHS="7,5.5,…" sets the seconds of the ten scenes.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -43,7 +43,7 @@ const run = async (args, feed) => { const f = spawn("ffmpeg", ["-y", "-loglevel"
 
 if (mode === "mix") {
   // When the voice starts in each scene, in seconds, so that it meets the pictures.
-  const LENGTHS = (process.env.LENGTHS ?? "7.6,5.6,7.6,6,9,8,8.3,13.6,6.8").split(",").map(Number), FROM = [2.9, 1.1, .8, .8, .9, .6, .7, .8, 1];
+  const LENGTHS = (process.env.LENGTHS ?? "7.6,5.6,7.6,6,9,8,12.2,8.3,13.6,6.8").split(",").map(Number), FROM = [2.9, 1.1, .8, .8, .9, .6, .7, .7, .8, 1];
   const starts = FROM.map((s, i) => Math.round(1000 * (s + LENGTHS.slice(0, i).reduce((a, b) => a + b, 0)))), total = LENGTHS.reduce((a, b) => a + b, 0);
   const voices = starts.map((ms, i) => `[${i + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}:all=1[v${i}]`).join(";");
   const clock = (s) => new Date(s * 1000).toISOString().slice(14, 23);

@@ -297,7 +297,7 @@ Not investment advice.
 
 ## The film on the home page
 
-`public/film/home.mp4` (72 seconds, voice, music, captions) is made by `scripts/home-film`: `film.html` draws every frame, `voice.py`
+`public/film/home.mp4` (85 seconds, voice, music, captions) is made by `scripts/home-film`: `film.html` draws every frame, `voice.py`
 speaks the script with the open Kokoro voice, `music.py` makes the music, and `render.mjs` puts them together. The steps are at the top of
 each file. Companies and amounts in it are made up, except the share of prices that ended inside our range: when `RISK_TEST.inside` changes, make the film again.
 It must not name a price for the app, promise returns or say what to do with a stock. The still picture before it plays is `src/app/home/film.webp`.

@@ -117,7 +117,7 @@ export default async function Home() {
           <p className={styles.lede}>See what each stock is doing, in plain words. Write down why you own it, and we tell you when it is time to look again.</p>
           <p className={styles.ctas}>
             {join}
-            <a href="#film">Watch the film (72 seconds)</a>
+            <a href="#film">Watch the film (85 seconds)</a>
           </p>
           {!signups && <p className={styles.small}>New accounts are by invitation for now.</p>}
         </div>

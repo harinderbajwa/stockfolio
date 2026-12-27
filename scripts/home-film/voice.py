@@ -20,6 +20,7 @@ LINES = [  # "Stock folio" in two words, or the voice swallows the first half
     ["See how far it may move, so a normal bad week stays a normal bad week."],
     ["Tap why you want it.", "And what would change your mind.", "We check every day, and email you when it happens."],
     ["See what a rough market could cost you, before it does.", "And what you really own, inside your funds."],
+    ["Behind it are our own algorithms.", "They read thousands of company reports, and thirty years of prices, so you don't have to.", "What is left is a short answer you can understand."],
     ["We publish how often our ranges hold. Misses included.", "We don't trade for you. And we never sell your data."],
     ["No more ten open tabs. No more guessing at midnight.", "The homework is done, and your plan is watched for you.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
     ["Stock folio.", "Know your stocks. Keep to your own plan."],

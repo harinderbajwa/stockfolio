@@ -1,6 +1,6 @@
 """Makes the quiet music under the home page film, note by note, so there is nothing to license.
 
-    python3 scripts/home-film/music.py /tmp/film/music.wav 7,5.5,8,6.5,9,8,8.5,12.5,6.5     (seconds of the nine scenes)
+    python3 scripts/home-film/music.py /tmp/film/music.wav 7.6,5.6,7.6,6,9,8,12.2,8.3,13.6,6.8     (seconds of the ten scenes)
 """
 import sys, wave
 import numpy as np
@@ -40,10 +40,10 @@ bars = int(np.ceil((end - day) / BAR))
 for b in range(bars):
     at, c = day + b * BAR, chords[b % 4] if b < bars - 1 else chords[0]
     for k, n in enumerate(c): put(at, pad(n, BAR, .9), (k - 2) * .22, .042 if k else .07)
-    calm = start[7] + 2.4 < at < start[7] + lengths[7] * .66       # room for the question
+    calm = start[8] + 2.4 < at < start[8] + lengths[8] * .66       # room for the question
     for k, step in enumerate((0, 2, 3, 4, 3, 2) if not calm else (4,)):
         put(at + k * BAR / 6 + rng.uniform(0, .012), felt(c[step] + 12), rng.uniform(-.35, .35), .085 if k else .12)
-for k, n in enumerate((62, 69, 74, 78)): put(start[8] + 1.2 + k * .16, felt(n, 4.5), 0, .13)
+for k, n in enumerate((62, 69, 74, 78)): put(start[9] + 1.2 + k * .16, felt(n, 4.5), 0, .13)
 
 # a large room
 n = int(2.4 * SR); tail = rng.normal(size=(n, 2)) * np.exp(-np.arange(n) / SR * 2.6)[:, None]

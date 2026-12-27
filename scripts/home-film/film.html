@@ -55,12 +55,16 @@
   <h2 class="abs" id="u6" style="left:120px;top:560px;font-size:54px;color:var(--mute)">Juniper Motors, with what your funds hold</h2>
   <div class="abs" id="bar" style="left:120px;top:760px;height:110px;background:var(--slate)"></div><div class="abs" id="bar2" style="top:760px;height:110px;background:repeating-linear-gradient(90deg,var(--slate) 0 10px,#6f9d8c 10px 20px)"></div>
   <h1 class="abs" id="share" style="top:752px;font-size:110px"></h1><p class="fine">Made-up portfolio</p></div>
-<div class="s" id="s7"><div id="hundred"></div>
+<div class="s" id="s7"><svg class="layer" id="flow" viewBox="0 0 1920 1080"></svg>
+  <h1 class="abs" id="own" style="left:116px;top:100px;font-size:112px">Our own algorithms</h1><h2 class="abs" id="read" style="left:120px;top:250px;font-size:54px;color:var(--mute)">do the reading for you.</h2>
+  <p class="abs" id="in1" style="left:120px;top:890px;font-size:34px">Thousands of company reports<br>30 years of prices</p>
+  <div id="outs"></div><p class="fine" style="left:1180px">Made-up company</p></div>
+<div class="s" id="s8"><div id="hundred"></div>
   <h1 class="abs" id="n7" style="left:1080px;top:170px;font-size:150px"></h1><p class="abs" id="m7" style="left:1088px;top:350px;width:700px;font-size:34px;color:var(--mute)">prices ended inside our range.<br>We show you the misses too.</p>
   <h2 class="abs" id="x7" style="left:1088px;top:580px;font-size:54px">We don’t trade for you.</h2><h2 class="abs" id="y7" style="left:1088px;top:680px;font-size:54px">We never sell your data.</h2>
   <p class="fine" style="left:1088px">Test on past prices: 320 US stocks, 1995 to 2026, three months ahead</p></div>
-<div class="s" id="s8"><div id="tabs"></div><h2 class="abs" id="h8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">The homework is done.<br>Your plan is watched for you.</h2><h2 class="abs" id="g8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">Think of the last time<br>you sold in a panic.</h2><h1 class="abs" id="a8" style="left:0;right:0;top:300px;text-align:center;font-size:92px">What would a clear head<br>have been worth?</h1></div>
-<div class="s" id="s9"><img class="abs" id="hills" style="left:-77px;top:0;height:1080px;transform-origin:1380px 623px" src="LANDSCAPE">
+<div class="s" id="s9"><div id="tabs"></div><h2 class="abs" id="h8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">The homework is done.<br>Your plan is watched for you.</h2><h2 class="abs" id="g8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">Think of the last time<br>you sold in a panic.</h2><h1 class="abs" id="a8" style="left:0;right:0;top:300px;text-align:center;font-size:92px">What would a clear head<br>have been worth?</h1></div>
+<div class="s" id="s10"><img class="abs" id="hills" style="left:-77px;top:0;height:1080px;transform-origin:1380px 623px" src="LANDSCAPE">
   <p class="abs w" id="name" style="left:120px;top:100px;font-size:46px;font-weight:400">Stockfolio</p><h1 class="abs" id="a9" style="left:116px;top:190px;font-size:112px">Know your stocks.<br>Keep to your own plan.</h1>
   <p class="fine" style="bottom:auto;top:478px">For information only. Not investment advice.</p></div>
 <div id="ball" class="ballskin"></div>
@@ -74,7 +78,7 @@ const rise = (id, t, a, d = .7) => { const v = p(t, a, a + d, out); look(id, v, 
 const svg = (n, a) => { const e = document.createElementNS("http://www.w3.org/2000/svg", n); for (const k in a) e.setAttribute(k, a[k]); return e; };
 
 // the lengths of the scenes in seconds; render.mjs sets them to fit the voice
-let LEN = window.LENGTHS ?? [7.6, 5.6, 7.6, 6, 9, 8, 8.3, 13.6, 6.8];
+let LEN = window.LENGTHS ?? [7.6, 5.6, 7.6, 6, 9, 8, 12.2, 8.3, 13.6, 6.8];
 const ball = (x, y, r, o = 1) => { const s = $("ball").style; s.opacity = o; s.transform = `translate(${x}px,${y}px) scale(${r / 50})`; };
 /** The ball's way through a scene: [second, x, y, radius], with a soft start and stop between. */
 const way = (t, ks) => { let i = ks.findLastIndex((k) => t >= k[0]); if (i < 0) i = 0; const a = ks[i], b = ks[i + 1] ?? a, v = a === b ? 0 : p(t, a[0], b[0]); ball(mix(a[1], b[1], v), mix(a[2], b[2], v), mix(a[3], b[3], v)); };
@@ -96,10 +100,21 @@ for (let x = 120; x < 1290; x += 14) { const r = svg("rect", { x, width: 8, y: c
 const dip = [];
 for (let x = 1290; x < 1510; x += 14) { const r = svg("rect", { x, width: 8, y: mix(course(1290), 992, ease((x - 1290) / 210)), height: 1080, fill: "#ff8577" }); r.at = x; dip.push(r); $("watch").append(r); }
 const line = svg("line", { x1: 120, x2: 1800, stroke: "#e2f3eb", "stroke-width": 3, "stroke-dasharray": "12 10" }); $("watch").append(line);
-// 7
+// 7: little reports and price bars, all on their way to the ball
+const HUB = [960, 620], bits = [];
+for (let i = 0; i < 260; i++) {
+  const g = svg("g", {}), a = (i * .75488) % 1, b = (i * .56984) % 1;
+  if (i % 2) { g.append(svg("rect", { x: -17, y: -22, width: 34, height: 44, fill: "#f6fbf9", stroke: "#a9cbbd", "stroke-width": 2 })); for (const k of [-12, -3, 6]) g.append(svg("rect", { x: -10, y: k, width: k === 6 ? 12 : 20, height: 3, fill: "#6f9d8c" })); }
+  else for (let k = 0; k < 4; k++) { const h = 14 + 26 * ((i * .37 + k * .29) % 1); g.append(svg("rect", { x: -16 + k * 9, y: 20 - h, width: 5, height: h, fill: "#2f6957" })); }
+  $("flow").append(g); bits.push({ g, x: 90 + a * 640, y: 410 + b * 420, go: 1.3 + ((i * .4142) % 1) * 5.9 });
+}
+[["How strong is the company?", "Strong"], ["How rough could it get?", "Fairly calm"], ["When did it look like this before?", "See what followed"]].forEach(([q, a], i) => {
+  const e = document.createElement("div"); e.className = "tile"; e.style.cssText = `left:1180px;top:${330 + i * 205}px;width:620px;padding:22px 30px 20px`; e.innerHTML = `<p>${q}</p><b style="font-size:52px;margin:2px 0 0">${a}</b>`; $("outs").append(e);
+});
+// 8
 const missed = new Set([3, 11, 17, 24, 26, 33, 38, 41, 49, 52, 58, 63, 67, 74, 79, 85, 88, 96]);
 for (let i = 0; i < 100; i++) { const e = document.createElement("div"); e.className = "abs" + (missed.has(i) ? "" : " ballskin"); e.style.cssText = `left:${120 + (i % 10) * 84}px;top:${120 + Math.floor(i / 10) * 84}px;width:60px;height:60px;border-radius:50%;${missed.has(i) ? "border:4px solid var(--down)" : ""}`; $("hundred").append(e); }
-// 8
+// 9
 ["Is it over for Harbor Foods?", "Analyst cuts his target", "Read this before Monday", "3 charts that worry me", "Everyone is selling", "The case for waiting", "Why I doubled down", "What insiders just did", "Crash or chance?", "Live: markets tumble"].forEach((h, i) => {
   const e = document.createElement("div"); e.className = "tab"; const [x, y] = [[90, 70], [620, 40], [1180, 90], [60, 560], [560, 600], [1210, 580], [330, 300], [930, 330], [1230, 330], [640, 320]][i];
   e.style.left = x + "px"; e.style.top = y + "px"; e.innerHTML = `<header><span>Tab ${i + 1}</span><span>×</span></header><h2>${h}</h2><i></i><i style="width:80%"></i><i style="width:62%"></i>`; $("tabs").append(e);
@@ -147,9 +162,15 @@ const DRAW = [
     $("bar").style.width = w + "px"; $("bar2").style.left = 120 + w + "px"; $("bar2").style.width = w2 + "px"; $("share").style.left = 280 + w + w2 + "px"; $("share").style.opacity = one; $("share").textContent = `${Math.round(4 * one + 5 * more)}%`;
     const s = p(t, 0, 1.1); if (t < b) ball(mix(1240, 1560, s), mix(960, 290, s), mix(26, 90, s)); else { const c = p(t, b - .01, b + .9); ball(mix(1560, 200 + w + w2, c), mix(290, 815, c), mix(90, 50, c)); }
   },
+  (t, n) => { // a lot goes in, a short answer comes out
+    rise("own", t, .4); rise("read", t, 1.1); rise("in1", t, n * .27); const [x, y] = HUB, busy = p(t, 1.6, 2.6) * (1 - p(t, 7.6, 8.4));
+    for (const b of bits) { const v = clamp((t - b.go) / 1.1) ** 2, bx = b.x + 8 * Math.sin(t + b.y), s = 1 - .8 * v; b.g.setAttribute("transform", `translate(${mix(bx, x, v)} ${mix(b.y, y, v) - 120 * Math.sin(Math.PI * v) * (b.y < y ? 1 : -1) * .5}) scale(${s})`); b.g.style.opacity = p(t, .3 + b.x / 900, .8 + b.x / 900) * (v < .92 ? 1 : (1 - v) / .08); }
+    if (t < 1.2) way(t, [[0, 1100, 815, 50], [1.2, x, y, 70]]); else ball(x, y, 70 + busy * (14 + 5 * Math.sin(t * 7)));
+    [...$("outs").children].forEach((e, i) => { const v = p(t, n * .69 + i * .55, n * .69 + i * .55 + .8, out); e.style.opacity = v; e.style.transform = `translateX(${-160 * (1 - v)}px)`; });
+  },
   (t, n) => { // a hundred ranges
     const all = p(t, .5, 3, (v) => v); [...$("hundred").children].forEach((e, i) => { const v = p(t, .7 + i * .022, 1.05 + i * .022, out); e.style.opacity = v; e.style.transform = `scale(${v})`; });
-    way(t, [[0, 1020, 815, 50], [.75, 150, 150, 30]]);
+    way(t, [[0, 960, 620, 70], [.75, 150, 150, 30]]);
     const c = p(t, .7, 3.2, (v) => v); rise("n7", t, .7); $("n7").textContent = `${Math.round(82 * c)} in 100`; rise("m7", t, 1.6); rise("x7", t, n * .53); rise("y7", t, n * .68);
   },
   (t, n) => { // the noise goes away
@@ -159,19 +180,19 @@ const DRAW = [
     swap("h8", shut + 1.9, n * .55); swap("g8", n * .56, n * .74); rise("a8", t, n * .75, .9);
   },
   (t, n) => { // home
-    $("s9").style.opacity = p(t, .75, 1.7); way(t, [[0, 960, 760, 80], [.95, 1303, 623, 52]]); $("ball").style.opacity = 1 - p(t, 1.6, 1.9);
+    $("s10").style.opacity = p(t, .75, 1.7); way(t, [[0, 960, 760, 80], [.95, 1303, 623, 52]]); $("ball").style.opacity = 1 - p(t, 1.6, 1.9);
     $("hills").style.transform = `scale(${1 + .05 * p(t, 1.7, n, (v) => v)})`; rise("name", t, .9); rise("a9", t, 1.3, 1);
   },
 ];
 window.total = () => LEN.reduce((a, b) => a + b, 0);
 window.seek = (at) => {
-  let i = 0, t = at; while (i < 8 && t >= LEN[i]) t -= LEN[i++];
+  let i = 0, t = at; while (i < 9 && t >= LEN[i]) t -= LEN[i++];
   DRAW.forEach((_, k) => { const e = $("s" + (k + 1)); e.style.visibility = k === i || (k === 3 && i === 4 && t < 1) || (k === 0 && i === 1 && t < 2.1) ? "visible" : "hidden"; });
   $("light").style.visibility = i ? "visible" : "hidden"; if (i !== 1) $("light").style.clipPath = "";
   if ((i === 1 && t < 2.1) || (i === 4 && t < 1)) DRAW[i - 1](LEN[i - 1], LEN[i - 1]); // still seen behind this one
   $("ball").className = i === 0 || i === 4 || (i === 1 && t < .7) ? "pearl" : "ballskin"; // light at night, dark by day
   DRAW[i](t, LEN[i]);
   // every scene but the ones that melt into the next leaves with a short fade
-  const left = LEN[i] - t; if (![0, 3, 8].includes(i)) $("s" + (i + 1)).style.opacity = i === 4 ? 1 : clamp(left / .35); else if (i !== 8) $("s" + (i + 1)).style.opacity = 1;
+  const left = LEN[i] - t; if (![0, 3, 9].includes(i)) $("s" + (i + 1)).style.opacity = i === 4 ? 1 : clamp(left / .35); else if (i !== 9) $("s" + (i + 1)).style.opacity = 1;
 };
 </script>
