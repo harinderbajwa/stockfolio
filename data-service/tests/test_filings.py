@@ -58,6 +58,43 @@ class Periods(unittest.TestCase):
         self.assertEqual(found.value, 40)
 
 
+class WrongPeriods(unittest.TestCase):
+    """Two mistakes companies made in 2026, with made-up amounts."""
+
+    @staticmethod
+    def lines(**labels):
+        return Facts(company_facts(**labels), "2026-12-01")
+
+    @staticmethod
+    def year_as_quarter(year, nine, with_year):
+        rows = [row("2025-09-30", nine, "2025-01-01", "2025-10-30"), row("2025-12-31", year, "2025-10-01", "2026-02-10", "10-K", "A-K")]
+        return rows + ([row("2025-12-31", year, "2025-01-01", "2026-02-10", "10-K", "A-K")] if with_year else [])
+
+    def periods(self, facts, label):
+        return {(date.fromordinal(a).isoformat(), date.fromordinal(b).isoformat()): f.value for (a, b), f in facts.flows(label).items()}
+
+    def test_year_filed_as_its_last_quarter(self):
+        facts = self.lines(Revenues=self.year_as_quarter(21865, 16217, False), OperatingIncomeLoss=self.year_as_quarter(2113, 1542, True))
+        for label, nine, year in (("Revenues", 16217, 21865), ("OperatingIncomeLoss", 1542, 2113)):
+            self.assertEqual(self.periods(facts, label), {("2025-01-01", "2025-09-30"): nine, ("2025-01-01", "2025-12-31"): year})
+
+    def test_real_last_quarter_stays(self):
+        # one line has different amounts for the quarter and the year, so the quarter is a quarter
+        other = [row("2025-12-31", 571, "2025-10-01", "2026-02-10", "10-K", "A-K"), row("2025-12-31", 2113, "2025-01-01", "2026-02-10", "10-K", "A-K")]
+        facts = self.lines(Revenues=self.year_as_quarter(21865, 16217, False), GrossProfit=self.year_as_quarter(2113, 1542, True), OperatingIncomeLoss=other)
+        self.assertEqual(self.periods(facts, "Revenues")["2025-10-01", "2025-12-31"], 21865)
+
+    def test_first_quarter_filed_as_the_year(self):
+        def rows(year, quarter):
+            return [row("2025-03-31", quarter, "2025-01-01", "2025-04-24"), row("2025-12-31", year, "2025-01-01", "2026-02-19", "10-K", "A-K"), row("2025-12-31", quarter, "2025-01-01", "2026-04-23", "10-Q", "A-Q")]
+        two = self.lines(Revenues=rows(9102, 1831), CostOfRevenue=rows(6906, 1428))
+        self.assertEqual(self.periods(two, "Revenues")["2025-01-01", "2025-12-31"], 9102)
+        self.assertEqual(len(two.history("Revenues")[date(2025, 1, 1).toordinal(), date(2025, 12, 31).toordinal()]), 1)
+        # one line alone may be a corrected amount
+        one = self.lines(Revenues=rows(9102, 1831), CostOfRevenue=rows(6906, 1428)[:2])
+        self.assertEqual(self.periods(one, "Revenues")["2025-01-01", "2025-12-31"], 1831)
+
+
 class ChangedLabels(unittest.TestCase):
     new = [row("2025-09-30", 70000123, "2025-01-01"), row("2026-09-30", 90000000, "2026-01-01")]
     year = row("2025-12-31", 100000000, "2025-01-01", "2026-02-10", "10-K", "A-K")
