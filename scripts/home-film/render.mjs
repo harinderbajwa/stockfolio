@@ -1,12 +1,10 @@
-// Makes the pictures of the home page film from film.html. Not part of the site: run it by hand after a change.
+// Makes the pictures of the home page film from film.html and puts everything together. make.sh runs all of it.
 //
-//   npm run build                                          (it borrows the site's two fonts from .next)
-//   node scripts/home-film/render.mjs stills /tmp/film 3 12 40      (some seconds, to look at)
+//   node scripts/home-film/render.mjs stills /tmp/film plan         (a few moments of one scene, to look at; or seconds: 3 12 40)
 //   node scripts/home-film/render.mjs film /tmp/film                (the whole film, without sound: film.mp4)
-//   python3 …/voice.py and …/music.py                               (see there)
 //   node scripts/home-film/render.mjs mix /tmp/film                 (pictures, voice, music and captions: public/film)
 //
-// Needs playwright and ffmpeg. LENGTHS="7,5.5,…" sets the seconds of the ten scenes.
+// Needs playwright, ffmpeg and a build of the site (it borrows the two fonts from .next).
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,6 +15,9 @@ import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(join(process.env.NODE_PATH ?? process.cwd(), "x.js"))("playwright");
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, "../.."), FPS = 30, PARTS = 3;
 const [mode, dir, ...at] = process.argv.slice(2);
+const { scenes: SCENES } = JSON.parse(readFileSync(join(HERE, "scenes.json"), "utf8"));
+/** When each scene starts, in seconds. */
+const START = SCENES.map((_, i) => SCENES.slice(0, i).reduce((t, s) => t + s.seconds, 0)), total = START.at(-1) + SCENES.at(-1).seconds;
 mkdirSync(dir, { recursive: true });
 mkdirSync(join(ROOT, "public/film"), { recursive: true });
 
@@ -27,13 +28,12 @@ function font(name) {
   const face = all.match(/@font-face\s*{[^}]*}/g).find((f) => f.includes(name) && /U\+0?0?00-00FF|U\+\?\?|U\+0-FF/i.test(f));
   return data(join(ROOT, ".next/static/media", face.match(/media\/([^)"']+)/)[1]), "font/woff2");
 }
-const html = readFileSync(join(HERE, "film.html"), "utf8").replace("LANDSCAPE", data(join(ROOT, "src/app/home/landscape.webp"), "image/webp"))
+const html = readFileSync(join(HERE, "film.html"), "utf8").replace("SCENE_LIST", JSON.stringify(SCENES.map(({ name, seconds }) => ({ name, seconds })))).replace("LANDSCAPE", data(join(ROOT, "src/app/home/landscape.webp"), "image/webp"))
   .replace("<style>", `<style>@font-face { font-family: Wide; font-weight: 200 900; src: url(${font("Unbounded")}); } @font-face { font-family: Text; font-weight: 100 900; src: url(${font("Hanken Grotesk")}); }`);
 
 async function open() {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   page.on("pageerror", (e) => { throw e; });
-  if (process.env.LENGTHS) await page.addInitScript(`window.LENGTHS = [${process.env.LENGTHS}]`);
   await page.setContent(html);
   await page.evaluate(() => Promise.all([document.fonts.load("300 40px Wide"), document.fonts.load("400 40px Wide"), document.fonts.load("400 30px Text"), document.fonts.load("600 30px Text"), document.querySelector("img").decode()]));
   return { browser, page };
@@ -42,9 +42,7 @@ const shot = async (page, t) => { await page.evaluate((s) => window.seek(s), t);
 const run = async (args, feed) => { const f = spawn("ffmpeg", ["-y", "-loglevel", "error", ...args], { stdio: ["pipe", "inherit", "inherit"] }), end = once(f, "close"); await feed?.(f.stdin); f.stdin.end(); if ((await end)[0]) throw new Error("ffmpeg failed"); };
 
 if (mode === "mix") {
-  // When the voice starts in each scene, in seconds, so that it meets the pictures.
-  const LENGTHS = (process.env.LENGTHS ?? "7.6,5.6,7.6,6,9,8,12.2,8.3,13.6,6.8").split(",").map(Number), FROM = [2.9, 1.1, .8, .8, .9, .6, .7, .7, .8, 1];
-  const starts = FROM.map((s, i) => Math.round(1000 * (s + LENGTHS.slice(0, i).reduce((a, b) => a + b, 0)))), total = LENGTHS.reduce((a, b) => a + b, 0);
+  const starts = SCENES.map((s, i) => Math.round(1000 * (START[i] + s.speakAt)));
   const voices = starts.map((ms, i) => `[${i + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}:all=1[v${i}]`).join(";");
   const clock = (s) => new Date(s * 1000).toISOString().slice(14, 23);
   const cues = JSON.parse(readFileSync(join(dir, "voice.json"), "utf8")).flatMap((lines, i) => lines.map(([text, a, b]) => `${clock(starts[i] / 1000 + a)} --> ${clock(starts[i] / 1000 + b + .3)}\n${text}\n`));
@@ -55,11 +53,12 @@ if (mode === "mix") {
     "-map", "0:v", "-map", "[a]", "-t", String(total), "-vf", "scale=1600:-2", "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", join(ROOT, "public/film/home.mp4")]);
 } else if (mode === "stills") {
   const { browser, page } = await open();
-  for (const t of at) writeFileSync(join(dir, `still-${String(t).padStart(5, "0")}.jpg`), await shot(page, Number(t)));
+  const some = at.flatMap((x) => { const i = SCENES.findIndex((s) => s.name === x); return i < 0 ? [Number(x)] : [.1, .3, .5, .7, .95].map((v) => START[i] + v * SCENES[i].seconds); });
+  for (const t of some.map((x) => x.toFixed(1))) writeFileSync(join(dir, `still-${String(t).padStart(5, "0")}.jpg`), await shot(page, Number(t)));
   await browser.close();
 } else {
   await Promise.all(Array.from({ length: PARTS }, async (_, k) => {
-    const { browser, page } = await open(), frames = Math.round((await page.evaluate(() => window.total())) * FPS), from = Math.floor((frames * k) / PARTS), to = Math.floor((frames * (k + 1)) / PARTS);
+    const { browser, page } = await open(), frames = Math.round(total * FPS), from = Math.floor((frames * k) / PARTS), to = Math.floor((frames * (k + 1)) / PARTS);
     await run(["-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", join(dir, `part-${k}.mp4`)], async (to_) => {
       for (let i = from; i < to; i++) if (!to_.write(await shot(page, i / FPS))) await once(to_, "drain");
     });

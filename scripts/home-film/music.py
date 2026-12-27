@@ -1,10 +1,12 @@
-"""Makes the quiet music under the home page film, note by note, so there is nothing to license.
+"""Makes the quiet music under the home page film, note by note, so there is nothing to license. Run by make.sh.
 
-    python3 scripts/home-film/music.py /tmp/film/music.wav 7.6,5.6,7.6,6,9,8,12.2,8.3,13.6,6.8     (seconds of the ten scenes)
+    python3 music.py <work folder>/music.wav      (the lengths come from scenes.json)
 """
-import sys, wave
+import json, sys, wave
+from pathlib import Path
 import numpy as np
-out, lengths = sys.argv[1], [float(x) for x in sys.argv[2].split(",")]
+out, scenes = sys.argv[1], json.loads((Path(__file__).parent / "scenes.json").read_text())["scenes"]
+lengths, at_scene = [x["seconds"] for x in scenes], {x["name"]: i for i, x in enumerate(scenes)}
 SR, total = 44100, sum(lengths) + 2.5
 start = np.concatenate([[0], np.cumsum(lengths)])
 mix = np.zeros((int(total * SR), 2))
@@ -35,15 +37,16 @@ for k, n in enumerate((74, 72, 69, 65)): put(3 + k * .28, felt(n), .2, .10)
 
 # the day: four warm chords, going round, with a slow figure on top
 chords = [(50, 57, 62, 66, 69), (47, 54, 62, 66, 71), (43, 55, 59, 62, 69), (45, 52, 61, 64, 69)]
+NOISE = at_scene["noise"]
 day, end, BAR = night + .7, start[-1], 3.2
 bars = int(np.ceil((end - day) / BAR))
 for b in range(bars):
     at, c = day + b * BAR, chords[b % 4] if b < bars - 1 else chords[0]
     for k, n in enumerate(c): put(at, pad(n, BAR, .9), (k - 2) * .22, .042 if k else .07)
-    calm = start[8] + 2.4 < at < start[8] + lengths[8] * .66       # room for the question
+    calm = start[NOISE] + 2.4 < at < start[NOISE] + lengths[NOISE] * .66       # room for the question
     for k, step in enumerate((0, 2, 3, 4, 3, 2) if not calm else (4,)):
         put(at + k * BAR / 6 + rng.uniform(0, .012), felt(c[step] + 12), rng.uniform(-.35, .35), .085 if k else .12)
-for k, n in enumerate((62, 69, 74, 78)): put(start[9] + 1.2 + k * .16, felt(n, 4.5), 0, .13)
+for k, n in enumerate((62, 69, 74, 78)): put(start[-2] + 1.2 + k * .16, felt(n, 4.5), 0, .13)
 
 # a large room
 n = int(2.4 * SR); tail = rng.normal(size=(n, 2)) * np.exp(-np.arange(n) / SR * 2.6)[:, None]

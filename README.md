@@ -297,7 +297,17 @@ Not investment advice.
 
 ## The film on the home page
 
-`public/film/home.mp4` (85 seconds, voice, music, captions) is made by `scripts/home-film`: `film.html` draws every frame, `voice.py`
-speaks the script with the open Kokoro voice, `music.py` makes the music, and `render.mjs` puts them together. The steps are at the top of
-each file. Companies and amounts in it are made up, except the share of prices that ended inside our range: when `RISK_TEST.inside` changes, make the film again.
-It must not name a price for the app, promise returns or say what to do with a stock. The still picture before it plays is `src/app/home/film.webp`.
+`public/film/home.mp4` (voice, music, captions) is made by `scripts/home-film`. Companies and amounts in it are made up, except the share of
+prices that ended inside our range. It must not name a price for the app, promise returns, say how our algorithms work, or say what to do with a stock.
+
+`scenes.json` holds every scene: its seconds, its words, and the steps of the guide (`src/lib/guide.mjs`) that it `shows`. All other steps are
+under `leftOut`, with a reason. `npm test` fails when a new feature is in neither, when the words changed but the film was not made again,
+or when a figure in the film is out of date.
+
+To change the film:
+
+1. Edit the words and seconds in `scenes.json`, and the pictures of that scene in `film.html` (same name).
+2. Look at a scene: `node scripts/home-film/render.mjs stills /tmp/film plan`
+3. Make the film: `npm run build && bash scripts/home-film/make.sh /tmp/film` (a few minutes; the first run downloads the voice, about 350 MB)
+
+It may be at most 90 seconds long, so a new scene usually replaces or shortens an old one. The still picture before it plays is `src/app/home/film.webp`.

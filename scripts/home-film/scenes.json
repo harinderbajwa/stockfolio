@@ -1,0 +1,40 @@
+{
+  "scenes": [
+    { "name": "night", "seconds": 7.6, "speakAt": 2.9,
+      "say": ["It drops eight percent overnight.", "And you try to remember why you bought it."],
+      "shows": [] },
+    { "name": "light", "seconds": 5.6, "speakAt": 1.1,
+      "say": ["Stockfolio remembers.", "And it keeps watch, while you live your life."],
+      "shows": [] },
+    { "name": "short", "seconds": 7.6, "speakAt": 0.8,
+      "say": ["Look up a stock, and get the short answer first.", "Then the reasons, in plain words. Good and bad."],
+      "shows": ["find", "direction", "points"] },
+    { "name": "range", "seconds": 6, "speakAt": 0.8,
+      "say": ["See how far it may move, so a normal bad week stays a normal bad week."],
+      "shows": ["picture", "bumpy"] },
+    { "name": "plan", "seconds": 9, "speakAt": 0.9,
+      "say": ["Tap why you want it.", "And what would change your mind.", "We check every day, and email you when it happens."],
+      "shows": ["journal", "watch", "drag", "decide", "plans", "morning"] },
+    { "name": "cost", "seconds": 8, "speakAt": 0.6,
+      "say": ["See what a rough market could cost you, before it does.", "And what you really own, inside your funds."],
+      "shows": ["map", "rough"] },
+    { "name": "own", "seconds": 12.2, "speakAt": 0.7,
+      "say": ["Behind it are our own algorithms.", "They read thousands of company reports, and thirty years of prices, so you don't have to.", "What is left is a short answer you can understand."],
+      "shows": ["company", "similar"] },
+    { "name": "ranges", "seconds": 8.3, "speakAt": 0.7,
+      "say": ["We publish how often our ranges hold. Misses included.", "We don't trade for you. And we never sell your data."],
+      "shows": ["score", "data", "broker"] },
+    { "name": "noise", "seconds": 13.6, "speakAt": 0.8,
+      "say": ["No more ten open tabs. No more guessing at midnight.", "The homework is done, and your plan is watched for you.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
+      "shows": [] },
+    { "name": "home", "seconds": 6.8, "speakAt": 1,
+      "say": ["Stockfolio.", "Know your stocks. Keep to your own plan."],
+      "shows": [] }
+  ],
+  "leftOut": {
+    "Small helps inside a page, too fine for a film": ["time", "chart", "tools", "compare", "import", "means", "health", "numbers", "yours", "lines", "star", "lists", "lookup", "dates", "alerts", "details", "colors"],
+    "Not for visitors": ["hello", "admin", "done"],
+    "Not on for members yet: bring it into the film when it is": ["askai"],
+    "Good, but the film is long enough: first in line when a scene is replaced": ["record", "conflict", "coming", "markets", "add", "worth", "ask", "since", "decided", "all", "did", "events", "weekly"]
+  }
+}
