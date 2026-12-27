@@ -10,13 +10,12 @@ import type { Item, PlanStore } from "./plan-store";
 
 const X = 70, BARS = 84;
 type Side = "below" | "above";
-export type Position = { owns: boolean; paid: number | null; shares: number | null } | null;
 
 const price = (item: Item | undefined, kind: Side) => { const v = clean(kind, item?.rows.find((r) => r.kind === kind)?.value ?? ""); return v === null ? null : Number(v); };
 const day = (t: string) => new Date(`${t}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-export function Picture({ sym, name, past, span, now, outlook, about, paid, item, store, canWatch }: {
-  sym: string; name: string; past: { t: string; c: number }[]; span: { name: string; within: string; back: number; past: string; bars?: boolean }; now: number; outlook: Outlook | null; about: (v: number) => string; paid: number | null;
+export function Picture({ sym, name, past, span, now, outlook, about, item, store, canWatch }: {
+  sym: string; name: string; past: { t: string; c: number }[]; span: { name: string; within: string; back: number; past: string; bars?: boolean }; now: number; outlook: Outlook | null; about: (v: number) => string;
   item: Item | undefined; store: PlanStore; canWatch: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null), [frozen, setFrozen] = useState<[number, number] | null>(null), held = useRef<{ kind: Side | "new"; lo: number; hi: number } | null>(null);
@@ -26,7 +25,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, paid, item
   function domain(): [number, number] {
     const own = [...series, ...(ride ? [ride.low, ride.high] : [])], tall = Math.max(...own) - Math.min(...own) || now * 0.1;
     // their prices fit in too, unless that would flatten the rest, as a far price does over a few days
-    const far = Math.max(tall, now * 0.1), extra = [paid, below, above].filter((v): v is number => v != null && v > Math.min(...own) - far && v < Math.max(...own) + far);
+    const far = Math.max(tall, now * 0.1), extra = [below, above].filter((v): v is number => v != null && v > Math.min(...own) - far && v < Math.max(...own) + far);
     const all = [...own, ...extra], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || tall) * 0.13;
     const top = hi + pad, floor = lo - pad * 1.5;
     return [ride ? Math.min(floor, top - (top - ride.low) / 0.77) : floor, top]; // room for two lines of words under the range
@@ -72,7 +71,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, paid, item
     put(kind, Math.round(v / step) * step + d * step);
   }
 
-  const none = below == null && above == null, paidUp = paid != null && (below == null || paid > below);
+  const none = below == null && above == null;
   return (
     <div className="pl-pic" ref={box} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
       <svg role="img" aria-label={`${name}: ${span.past.toLowerCase()}, now ${usd(now)}${ride ? `, likely between ${about(ride.low)} and ${about(ride.high)} ${span.within}${outlook!.note ? `, ${outlook!.note}` : ""}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -82,10 +81,6 @@ export function Picture({ sym, name, past, span, now, outlook, about, paid, item
         <div className="pl-tag end" style={{ top: `${y(ride.high)}%`, transform: "translateY(-112%)" }}>Likely high <b>{about(ride.high)}</b></div>
         <div className="pl-tag end" style={{ top: `${y(ride.low)}%`, transform: "translateY(12%)" }}>Likely low <b>{about(ride.low)}</b></div>
       </> : <div className="pl-norange">{outlook?.why || "We have no tested range for this one."}</div>}
-      {seen(paid) && <>
-        <div className="pl-paid" style={{ top: `${y(paid)}%` }} />
-        <div className="pl-tag paid" style={{ left: none ? 8 : "32%", top: `${y(paid)}%`, transform: `translateY(${(paidUp && !none) || y(paid) > 76 ? "-112%" : "12%"})` }}>You paid {usd(paid)}</div>
-      </>}
       <div className="ball pl-ball" style={{ left: `${X}%`, top: `${y(now)}%` }} />
       {([["above", above], ["below", below]] as const).map(([kind, v]) => seen(v) && (
         <div key={kind}>

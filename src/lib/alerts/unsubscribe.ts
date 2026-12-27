@@ -14,7 +14,7 @@ export async function alertByToken(token: string | null | undefined) {
   return data;
 }
 
-/** The price a member picked ("Help me decide") that an email link points at, or null. */
+/** The price a member picked that an email link points at, or null. */
 export async function priceAlertByToken(token: string | null | undefined) {
   if (!token || !UUID.test(token)) return null;
   const { data } = await createAdminClient().from("price_alerts").select("id, symbol, price").eq("unsubscribe_token", token).maybeSingle();

@@ -1,4 +1,4 @@
-// Stockfolio time frame ladder: trading roles, multi-time-frame reads and trade signals.
+// Stockfolio time frame ladder: trading roles, multi-time-frame reads and what they add up to.
 //
 // Learned from the second batch of charting videos (b01..b53, Dec 2026). Every trading
 // style reads three charts, each with one job (b30, b32, b38):
@@ -204,7 +204,7 @@ const word = { up: 'uptrend', down: 'downtrend', range: 'range' };
 
 /**
  * Read a role's three time frames together and decide the signal. It gives a state and what each chart
- * did, never what to do: `facts.js` puts it in words, and `src/lib/advice` does for the version with signals.
+ * did, never what to do: `facts.js` puts it in words, the same for every member.
  * @param {{ bias: any, setup: any, trigger: any }} R readFrame results
  * @param {{ id: string }} role
  * @param {{ fmt?: (n:number)=>string }} [opts]
@@ -273,35 +273,6 @@ export function readLadder(R, role, opts = {}) {
   const state = fired && plan ? rr != null && rr >= N.minReward && (room == null || room >= N.minRoom) ? 'signal' : 'poor-rr'
     : poi && (atPoi || touched) ? 'wait-trigger' : 'wait-pullback';
   return { state, role: role.id, side: dir, why, plan, aligned, poi };
-}
-
-/* ---------- suggesting a role for a stock ---------- */
-
-/**
- * Suggest which trading role fits a stock (doc "Suggesting a time frame for a stock").
- * Uses structure clarity on each role's setup and bias charts, daily volatility and
- * dollar volume. Earnings dates are not loaded yet.
- * @param {Record<string, any>} frames readFrame results keyed by time frame
- * @param {any[]} daily daily bars
- */
-export function suggestRole(frames, daily) {
-  const n = daily.length - 1, atr = atrArr(daily)[n], atrPct = atr / daily[n].c;
-  const dv = daily.slice(-20).reduce((s, b) => s + b.c * b.v, 0) / 20;
-  const scored = ROLES.map(r => {
-    const s = frames[r.setup], b = frames[r.bias];
-    if (!s?.ok || s.clarity == null) return { role: r, fit: null, reasons: [`not enough ${TIMEFRAMES[r.setup].label.toLowerCase()} history`] };
-    let fit = s.clarity * 0.65 + (b?.ok && b.clarity != null ? b.clarity : s.clarity) * 0.35;
-    const reasons = [`${Math.round(s.clarity * 100)}% of ${TIMEFRAMES[r.setup].label.toLowerCase()} breaks held`];
-    if (r.id === 'day') {
-      if (atrPct < 0.015) { fit -= 0.15; reasons.push(`moves only ${(atrPct * 100).toFixed(1)}% a day`); }
-      if (dv < 2e8) { fit -= 0.2; reasons.push('thin trading for intraday'); }
-    }
-    if (r.id === 'short' && atrPct < 0.01) { fit -= 0.1; reasons.push(`moves only ${(atrPct * 100).toFixed(1)}% a day`); }
-    if (r.id === 'long' && b?.ok && b.trend !== 'range') { fit += 0.05; reasons.push(`monthly ${word[b.trend]}`); }
-    return { role: r, fit, reasons };
-  });
-  const ranked = scored.filter(x => x.fit != null).sort((a, b) => b.fit - a.fit);
-  return { best: ranked[0] || null, ranked: scored, atrPct, dollarVolume: dv };
 }
 
 /* ---------- market regime ---------- */

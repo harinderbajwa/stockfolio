@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { roleById } from "@/lib/chart-rules/ladder";
+import { HOLD } from "@/lib/chart-rules/plain";
 import { alertByToken, changesByToken, memberPlanByToken, planByToken, priceAlertByToken, weeklyByToken } from "@/lib/alerts/unsubscribe";
 import { confirmUnsubscribe } from "./actions";
 
@@ -31,7 +31,7 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
     return (
       <main className="narrow">
         <h1>Stop your {plan.symbol} plan?</h1>
-        <p>We will no longer remind you to buy the next part of {plan.symbol}.</p>
+        <p>You will get no more reminders for the next part of {plan.symbol}.</p>
         <form action={confirmUnsubscribe}>
           <input type="hidden" name="t" value={token} />
           <button type="submit">Stop this plan</button>
@@ -118,19 +118,19 @@ export default async function UnsubscribePage({ searchParams }: PageProps<"/aler
       </main>
     );
   }
-  const role = roleById[alert.role]?.name ?? alert.role;
+  const role = HOLD[alert.role as keyof typeof HOLD] ?? alert.role;
   if (!alert.enabled || done === "1") {
     return (
       <main className="narrow">
         <h1>Alerts stopped</h1>
-        <p>You will not get more emails for <b>{alert.symbol}</b> ({role}). Turn them back on from the chart or <Link href="/account#alerts">your account</Link>.</p>
+        <p>You will not get more emails for <b>{alert.symbol}</b> ({role}). Turn them back on in <Link href="/account#alerts">your account</Link>.</p>
       </main>
     );
   }
   return (
     <main className="narrow">
       <h1>Stop alerts for {alert.symbol}?</h1>
-      <p>You get an email when {alert.symbol} gives a buy or sell signal for the {role} role.</p>
+      <p>You get an email when {alert.symbol} changes direction, read for “{role}”.</p>
       <form action={confirmUnsubscribe}>
         <input type="hidden" name="t" value={token} />
         <button type="submit">Stop these alerts</button>

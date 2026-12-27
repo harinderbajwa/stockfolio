@@ -1,5 +1,5 @@
 // Plain words for the company rating (data-service/rating). The rating compares a company's own reports with those of
-// similar companies. It never changes the trade signal, and nothing here may say that it predicts the price:
+// similar companies. It never changes the direction, and nothing here may say that it predicts the price:
 // COMPANY_TEST holds what was shown, and returns were not among it.
 
 /** Past ratings from June 2012 to June 2024, companies that failed included. Measure again when the model changes (`python3 -m rating.outcomes`). */

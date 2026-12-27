@@ -2,19 +2,14 @@ import "server-only";
 
 import { roleById, TIMEFRAMES, barsFor, readFrame, readLadder } from "@/lib/chart-rules/ladder";
 import { factVerdict } from "@/lib/chart-rules/facts";
-import { gainWords, mergePosition, shareWords } from "@/lib/chart-rules/position";
-import { signalMail } from "@/lib/advice/email";
-import { adviseFor, budgetAdvice } from "@/lib/advice/position";
-import { plainVerdict } from "@/lib/advice/words";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/env";
-import { getFeatures } from "@/lib/features";
 import { fetchDaily, fetchIntraday } from "@/lib/yahoo";
 import { decide, isDue, marketWindow, type RoleId } from "./rules";
 import { renderAlert, sendMail } from "./email";
 
-// One pass of the alert job: read every due alert's ladder and email members whose
-// signal just changed. Called by /api/cron/alerts on a schedule.
+// One pass of the alert job: read the prices of every due alert and email members when a direction just
+// changed. Everyone hears the same: what the price did, and not what to do. Called by /api/cron/alerts on a schedule.
 
 type AlertRow = {
   id: string;
@@ -30,8 +25,6 @@ type AlertRow = {
   last_sent_at: string | null;
   unsubscribe_token: string;
 };
-
-type Position = { owns: boolean; paid: number | null; shares: number | null; budget: number | null };
 
 type Bar = { t: string | number; o: number; h: number; l: number; c: number; v: number };
 
@@ -81,72 +74,6 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
 }
 
-const num = (v: unknown) => (v == null ? null : Number(v));
-
-type Db = ReturnType<typeof createAdminClient>;
-
-/** Who owns what, keyed `user:symbol`: what members typed, with what their Robinhood account says on top. */
-async function readPositions(db: Db, userIds: string[], symbols: string[]): Promise<Map<string, Position>> {
-  const out = new Map<string, Position>();
-  for (const h of await readOwned(db, "holdings", "user_id, symbol, owns, paid, shares, budget", userIds, symbols)) {
-    out.set(`${h.user_id}:${h.symbol}`, { owns: !!h.owns, paid: num(h.paid), shares: num(h.shares), budget: num(h.budget) });
-  }
-  for (const h of await readOwned(db, "imported_positions", "user_id, symbol, shares, paid", userIds, symbols)) {
-    const key = `${h.user_id}:${h.symbol}`;
-    out.set(key, mergePosition(out.get(key), { shares: Number(h.shares), paid: num(h.paid) })!);
-  }
-  return out;
-}
-
-type OwnedRow = { user_id: string; symbol: string; owns?: boolean; paid: unknown; shares: unknown; budget?: unknown };
-
-/** All matching rows of one table. Empty until its migration has been run. */
-async function readOwned(db: Db, table: string, cols: string, userIds: string[], symbols: string[]): Promise<OwnedRow[]> {
-  const out: OwnedRow[] = [];
-  const PAGE = 1000;
-  for (let i = 0; i < userIds.length; i += 200) {
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await db
-        .from(table)
-        .select(cols)
-        .in("user_id", userIds.slice(i, i + 200))
-        .in("symbol", symbols)
-        .order("user_id")
-        .order("symbol")
-        .range(from, from + PAGE - 1);
-      if (error) {
-        if (["42P01", "PGRST205", "42703"].includes(error.code)) return out;
-        // Without the answers an owner could get the wrong advice, so stop and try again next pass.
-        throw new Error(`Could not read ${table}: ${error.message}`);
-      }
-      out.push(...(data as unknown as OwnedRow[]));
-      if (data.length < PAGE) break;
-    }
-  }
-  return out;
-}
-
-type Frames = { bias: unknown; setup: unknown; trigger: unknown };
-
-/** The prices that matter to this member, worded as on the Trade signal card. */
-function adviceRows(L: ReturnType<typeof readLadder>, R: Frames, A: NonNullable<ReturnType<typeof adviseFor>>, pos: Position): [string, string][] {
-  const price = (R.trigger as { close: number }).close;
-  const rows: [string, string][] = [["Price now", money(price)]];
-  if (pos.owns) {
-    if (A.gain != null) rows.push(["You paid", `${money(pos.paid!)} (${gainWords(A.gain)})`]);
-    if (pos.shares) {
-      const change = pos.paid ? `, a ${price >= pos.paid ? "gain" : "loss"} of ${money(Math.abs(price - pos.paid) * pos.shares)}` : "";
-      rows.push(["You own", `${shareWords(pos.shares)}, worth ${money(pos.shares * price)}${change}`]);
-    }
-    if (A.exit != null) rows.push(["Price to watch", money(A.exit)]);
-    if (A.aim != null) rows.push([A.key === "trim" ? "It has turned back near" : "Could rise to", money(A.aim)]);
-  } else if (L.plan) {
-    if (L.plan.targets.length) rows.push(["Aim for", money(L.plan.targets[0])]);
-    rows.push(["Get out if it drops below", money(L.plan.invalidation)]);
-  }
-  return rows;
-}
-
 export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Promise<RunReport> {
   const now = opts.now ?? new Date();
   const db = createAdminClient();
@@ -178,7 +105,6 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
     const { data } = await db.from("profiles").select("id, email").in("id", userIds.slice(i, i + 200));
     for (const p of data ?? []) if (p.email) emails.set(p.id, p.email);
   }
-  const positions = await readPositions(db, userIds, [...bySymbol.keys()]);
   const active = new Map<string, boolean>();
   async function isActive(id: string) {
     if (!active.has(id)) {
@@ -190,8 +116,6 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
   }
 
   const site = siteUrl();
-  // Where members write their own plans, everyone hears the same: what the chart did, and not what to do.
-  const factsOnly = (await getFeatures()).member_plans;
   await pool([...bySymbol.entries()], CONCURRENCY, async ([sym, list]) => {
     let loaded;
     try {
@@ -207,10 +131,8 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
       const role = roleById[a.role];
       const R = { bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) };
       const L = readLadder(R, role, { fmt: money });
-      const pos = factsOnly ? null : positions.get(`${a.user_id}:${sym}`) ?? null;
-      const advice = factsOnly ? null : adviseFor(L, R, pos, money);
-      const next = { state: advice?.state ?? (L.state as string), side: L.side as number };
-      const kind = decide(a, next, { role: a.role, notifyForming: a.notify_forming, now, owns: pos?.owns });
+      const next = { state: L.state as string, side: L.side as number };
+      const kind = decide(a, next, { role: a.role, notifyForming: a.notify_forming, now });
       const checkedAt = now.toISOString();
 
       // Claim the alert: only one overlapping pass may record (and email) this change.
@@ -223,20 +145,17 @@ export async function runAlerts(opts: { now?: Date; force?: boolean } = {}): Pro
 
       const to = emails.get(a.user_id);
       if (!to || !(await isActive(a.user_id))) continue;
-      // Without an answer about owning it, a downward signal is still a warning, not a call to sell.
-      const warning = !factsOnly && !advice && L.side < 0 ? plainVerdict(L) : null;
       const chartUrl = `${site}/charts?role=${a.role}#${encodeURIComponent(sym)}`;
       const unsubscribeUrl = `${site}/alerts/unsubscribe?t=${a.unsubscribe_token}`;
-      const facts = factsOnly ? factVerdict(L) : null;
+      const facts = factVerdict(L);
       const mail = renderAlert({
         symbol: sym,
         name: loaded.name,
         roleName: role.name,
         roleHolds: role.holds,
-        ...(facts && { title: facts.title, text: `${facts.text} This says what the price did. It does not tell what comes next.`, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] }
-          || advice && { title: advice.title, text: advice.text, note: [advice.note, budgetAdvice(L, advice, pos, money)].filter(Boolean).join(" "), rows: adviceRows(L, R, advice, pos!) }
-          || warning && { title: warning.title, text: warning.text, note: "", rows: [["Price now", money((R.trigger as { close: number }).close)]] }
-          || signalMail(kind, sym, L, money)),
+        title: facts.title,
+        text: `${facts.text} This says what the price did. It does not tell what comes next.`,
+        rows: [["Price now", money((R.trigger as { close: number }).close)]],
         chartUrl,
         manageUrl: `${site}/account#alerts`,
         unsubscribeUrl,

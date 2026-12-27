@@ -1,13 +1,12 @@
 // The sums and shapes behind the portfolio page. Pure, so it is easy to test.
-import { HEAVY } from "@/lib/chart-rules/position";
 import type { Extended, Session } from "@/lib/session";
 
 /** One stock the member owns. Shares and price paid are optional when they typed it in. */
-export type Holding = { s: string; shares: number | null; paid: number | null };
+export type Holding = { s: string; shares: number | null; paid: number | null; /** a connected broker holds it, and says what they paid */ broker?: boolean; brokerPaid?: boolean };
 export type Tone = "up" | "wait" | "down" | "off";
 export type StockSignal = {
   s: string; name: string; /** daily closes, oldest first */ spark: number[];
-  /** the last three are what the chart did, for members who write their own plan */ key: "add" | "hold" | "trim" | "lean" | "warn" | "none" | "up" | "flat" | "down"; tone: Tone; icon: string; title: string;
+  /** what the chart did (factVerdict in chart-rules/facts.js), the same for every member */ key: "up" | "flat" | "down" | "none"; tone: Tone; icon: string; title: string;
 };
 export type History = {
   /** Day the oldest shares still held were bought. */
@@ -23,7 +22,6 @@ export type Line = Holding & {
   gain: number | null; gainPct: number | null;
   /** Part of everything with a known worth. */
   part: number | null;
-  heavy: boolean;
 };
 
 export type Totals = { worth: number; gain: number | null; gainPct: number | null; day: number | null; dayPct: number | null; /** stocks left out of the gain, as the price paid is not known */ unpaid: number; /** stocks left out of every total */ unpriced: number };
@@ -51,13 +49,9 @@ export function sumUp(holdings: Holding[], quotes: Record<string, Quote>): { lin
       if (h.paid) { costed += w; cost += h.shares! * h.paid; } else unpaid++;
       if (q.prev) { day += h.shares! * (q.price - q.prev); before += h.shares! * q.prev; }
     }
-    return { ...h, worth: w, part: null, heavy: false, gain: w != null && h.paid ? w - h.shares! * h.paid : null, gainPct: q && h.paid ? q.price / h.paid - 1 : null };
+    return { ...h, worth: w, part: null, gain: w != null && h.paid ? w - h.shares! * h.paid : null, gainPct: q && h.paid ? q.price / h.paid - 1 : null };
   });
-  const counted = lines.filter((l) => l.worth != null).length;
-  for (const l of lines) if (l.worth != null && worth) {
-    l.part = l.worth / worth;
-    l.heavy = counted > 1 && l.part > HEAVY && !quotes[l.s].fund;
-  }
+  for (const l of lines) if (l.worth != null && worth) l.part = l.worth / worth;
   return {
     lines,
     totals: { worth, gain: cost ? costed - cost : null, gainPct: cost ? costed / cost - 1 : null, day: before ? day : null, dayPct: before ? day / before : null, unpaid, unpriced },

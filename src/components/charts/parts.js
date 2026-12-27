@@ -1,6 +1,6 @@
-// "Buy in parts" under the trade signal, for a rising stock someone wants to own: a third now,
-// the rest a month apart or sooner after a drop, with an email when a part is due. The thinking is
-// in src/lib/chart-rules/parts.js. Plans live in public.buy_plans, limited to their owner by RLS.
+// "Buy in parts": a plan a member started here before we stopped suggesting what to do. New ones cannot be
+// started, but one that is running goes on as before: the parts still to buy, and an email when one is due.
+// The thinking is in src/lib/chart-rules/parts.js. Plans live in public.buy_plans, limited to their owner by RLS.
 import { createClient } from '@/lib/supabase/client';
 import { PARTS, PARTS_DROP, PARTS_TEST, dropPrice, monthLater, nyToday, partDue, partWords } from '@/lib/chart-rules/parts';
 
@@ -11,19 +11,18 @@ const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month:
 
 /**
  * @param {HTMLElement} box
- * @param {{ esc: (s: any) => string, on: Function, onState: (s: { label: string, due: boolean, plan: string } | null) => void }} ctx onState says in a few words where
- *   the plan stands (`plan`: the same without telling them to buy, empty without a plan), or null when there is no plan and nothing to offer
+ * @param {{ esc: (s: any) => string, on: Function, onState: (s: { plan: string } | null) => void }} ctx onState says in a few words where the plan stands, or null when there is none
  */
 export function mountParts(box, ctx) {
   const { esc, on } = ctx;
   const db = createClient();
-  let plans = null, broken = '', mail = null; // mail: { email, prompt }, whether and how fast emails go out
-  let x = null, open = '', scroll = false, busy = false, msg = '', finished = '', shown = '', disposed = false;
+  let plans = null, mail = null; // mail: { email, prompt }, whether and how fast emails go out
+  let x = null, open = '', scroll = false, busy = false, msg = '', shown = '', disposed = false;
 
   async function load() {
     const { data, error } = await db.from('buy_plans').select('symbol, amount, parts_done, next_on, dip_price, sent_at');
     if (disposed) return;
-    if (error) broken = NO_TABLE.includes(error.code) ? 'Reminders are not set up yet: run the buy plans migration in Supabase.' : 'Could not load your plans. Reload the page to try again.';
+    if (error && !NO_TABLE.includes(error.code)) msg = 'Could not load your “Buy in parts” plans. Reload the page to try again.';
     plans = Object.fromEntries((data || []).map(r => [r.symbol, { ...r, amount: r.amount == null ? null : +r.amount, dip_price: +r.dip_price }]));
     paint();
   }
@@ -40,14 +39,6 @@ export function mountParts(box, ctx) {
   const mailLine = () => mail?.email === false ? '<p class="d">Email is not set up on this site yet, so come back on that day.</p>'
     : mail?.email ? '<p class="d">We will email you when the next part is due.</p>' : '';
 
-  function offer() {
-    const today = nyToday(), next = monthLater(today), part = esc(partWords(x.amount, null, usd));
-    return `<ol>${step(1, '', 'Now', esc(partWords(x.amount, x.now, usd)))}`
-      + step(2, '', `${date(next)}, or sooner if it falls to ${price2(dropPrice(x.now))}`, part)
-      + step(3, '', 'A month after that, or sooner if it falls again', part) + '</ol>'
-      + (x.amount ? '' : '<p class="d">Answer “Do you own it?” and add how much you would invest to see dollars here.</p>')
-      + (broken ? `<p class="d">${esc(broken)}</p>` : plans ? `<p class="go">${btn('start', 'I bought part 1, remind me')}</p>${mailLine()}` : '');
-  }
   function active(p) {
     const due = p.sent_at ? 'sent' : partDue(p, nyToday(), x.now), n = p.parts_done + 1, part = esc(partWords(p.amount, due ? x.now : null, usd));
     let h = '<ol>';
@@ -55,26 +46,26 @@ export function mountParts(box, ctx) {
       : i === n ? step(i, '', due ? 'Time for this part' : `${date(p.next_on)}, or sooner if it falls to ${price2(p.dip_price)}`, part)
         : step(i, '', 'A month after that, or sooner if it falls again', esc(partWords(p.amount, null, usd)));
     h += '</ol>';
-    if (!x.rising) h += '<p class="d">The chart is no longer going up overall. There is no rush to buy the next part. Check first whether you still want to own more.</p>';
+    if (!x.rising) h += '<p class="d">The chart is no longer going up overall. Do you still want to own more?</p>';
     return h + `<p class="go">${btn('bought', `I bought part ${n}`)}${btn('stop', 'Stop this plan', 'quiet')}</p>${due ? '' : mailLine()}`;
   }
 
   let told = '';
   function tell(p) {
-    const due = !!p && !!(p.sent_at || partDue(p, nyToday(), x.now)), offered = x?.offer && finished !== x.sym;
-    const s = p ? { label: due ? `Time to buy part ${p.parts_done + 1}` : `Buying in parts: ${p.parts_done} of ${PARTS}`, due, plan: due ? `Part ${p.parts_done + 1} is due` : `Part ${p.parts_done + 1} on ${date(p.next_on)}` } : offered ? { label: 'Buy in parts', due, plan: '' } : null;
+    const n = p && p.parts_done + 1, due = p && (p.sent_at || partDue(p, nyToday(), x.now));
+    const s = p ? { plan: due ? `Part ${n} is due` : `Part ${n} on ${date(p.next_on)}` } : null;
     if (JSON.stringify(s) !== told) { told = JSON.stringify(s); ctx.onState(s); }
   }
   function paint() {
     const p = x && plans?.[x.sym];
     tell(p);
-    if (!x || (!p && !(x.offer && finished !== x.sym) && !msg)) { box.hidden = true; box.innerHTML = shown = ''; return; }
+    if (!x || (!p && !msg)) { box.hidden = true; box.innerHTML = shown = ''; return; }
     const on = open === x.sym, due = p && (p.sent_at || partDue(p, nyToday(), x.now));
-    const hint = on ? 'Hide' : p ? (due ? `Time for part ${p.parts_done + 1}` : `${p.parts_done} of ${PARTS} bought, next ${date(p.next_on)}`) : 'A third now, the rest over two months';
-    let h = p || (x.offer && finished !== x.sym) ? `<button type="button" class="start" data-a="open" aria-expanded="${on}"><b>Buy in parts</b><small>${hint}</small></button>` : '';
+    const hint = !p ? '' : on ? 'Hide' : due ? `Time for part ${p.parts_done + 1}` : `${p.parts_done} of ${PARTS} bought, next ${date(p.next_on)}`;
+    let h = p ? `<button type="button" class="start" data-a="open" aria-expanded="${on}"><b>Buy in parts</b><small>${hint}</small></button>` : '';
     if (on && h) {
       const T = PARTS_TEST;
-      h += p ? active(p) : offer();
+      h += active(p);
       h += `<p class="sofar"><b>Good to know</b>This makes a bad start hurt less. It is not a way to earn more.</p><details data-more="why"><summary>More</summary>`
         + `<p>We tested this on 164 large US stocks, 2012 to 2026. After six months, three parts had gained ${T.parts.gain}% on average, and buying all at once ${T.once.gain}%. In a bad case (1 in 20), three parts lost ${T.parts.bad}% or more, and all at once ${T.once.bad}% or more.</p>`
         + `<p>The next part comes early when the price falls ${PARTS_DROP * 100}% below your last purchase. You place every order yourself; we only remind you.${mail?.email ? mail.prompt ? ' While the market is open we check every minute.' : ' We check once each trading day, after the market closes.' : ''}</p></details>`;
@@ -105,24 +96,21 @@ export function mountParts(box, ctx) {
     const a = e.target.closest('button')?.dataset.a; if (!a || !x || busy) return;
     const p = plans?.[x.sym], after = { next_on: monthLater(nyToday()), dip_price: dropPrice(x.now) };
     if (a === 'open') { open = open === x.sym ? '' : x.sym; msg = ''; paint(); if (open) loadMail(); }
-    if (a === 'start') put({ amount: x.amount, parts_done: 1, ...after });
     if (a === 'bought' && p) {
       if (p.parts_done + 1 < PARTS) put({ amount: p.amount, parts_done: p.parts_done + 1, ...after });
-      else { open = ''; save(s => db.from('buy_plans').delete().eq('symbol', s), s => { delete plans[s]; finished = s; return 'All three parts are bought. Nothing else to do.'; }); }
+      else { open = ''; save(s => db.from('buy_plans').delete().eq('symbol', s), s => { delete plans[s]; return 'All three parts are bought. This plan is finished.'; }); }
     }
     if (a === 'stop') save(s => db.from('buy_plans').delete().eq('symbol', s), s => { delete plans[s]; return 'Plan stopped. You will not get reminders for it.'; });
   });
 
   load();
   return {
-    /** Shows the plan for this stock, or the offer when `offer` is true. Null takes it away. */
+    /** Shows the plan for this stock, if there is one. Null takes it away. */
     show(next) {
-      if (next?.sym !== x?.sym) msg = finished = '';
+      if (next?.sym !== x?.sym) msg = '';
       x = next; paint();
       if (x && open === x.sym) loadMail();
     },
-    /** Opens it now, and brings it into view. */
-    open() { if (x) { open = x.sym; paint(); loadMail(); box.scrollIntoView({ block: 'nearest' }); } },
     /** Opens it as soon as this stock's figures are in. */
     openFor(sym) { open = sym; scroll = true; },
     dispose() { disposed = true; },

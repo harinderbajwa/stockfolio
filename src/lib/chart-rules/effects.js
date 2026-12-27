@@ -1,14 +1,14 @@
-// What an earnings report does to a stock's signal. Two honest answers and no forecast:
-//  - after a report: the signal just before it next to the signal once the price has reacted;
-//  - before a report: the signal the same rules would give if the price rose or fell by the stock's
+// What an earnings report does to the direction of a stock's price. Two honest answers and no forecast:
+//  - after a report: the direction just before it next to the direction once the price has reacted;
+//  - before a report: the direction the same rules would give if the price rose or fell by the stock's
 //    usual move. Which of the two will happen, nobody can say: our tests found no way to tell.
 // Measured in EFFECT_TEST; measure again after changing anything here. Pure functions, no I/O.
 
 /**
  * What testing showed (Dec 2026: 10,600 past reports of 385 large US stocks, 2004 to 2026, medium
- * holding time), in percent. `worse` is how often the signal really got worse when the rules said a
+ * holding time), in percent. `worse` is how often the direction really turned down when the rules said a
  * usual fall would do that, and when they said it would not. `better` is the same for a usual rise.
- * `same` is how often a made-up day (withDay) led to the same signal as the real candles.
+ * `same` is how often a made-up day (withDay) led to the same direction as the real candles.
  */
 export const EFFECT_TEST = { reports: 10600, stocks: 385, from: 2004, to: 2026, worse: { yes: 35, no: 3 }, better: { yes: 43, no: 2 }, same: 98 };
 
@@ -36,11 +36,11 @@ export function withDay(src, price) {
     ...(k === '1d' ? [flat(dayOf(next), last.v)] : Array.from({ length: 7 }, (_, i) => flat(next + 9.5 * 3600 + i * 3600, d[d.length - 1]?.v ?? 0)))]]));
 }
 
-/** The direction as a number: 2 going up, 1 no clear direction, 0 falling. `rising` is for a reading that comes in a rise with another tone. */
-const rank = A => !A || A.key === 'none' ? null : A.rising ? 2 : { up: 2, wait: 1, down: 0 }[A.tone] ?? null;
+/** The direction as a number: 2 going up, 1 no clear direction, 0 falling. */
+const rank = A => !A || A.key === 'none' ? null : { up: 2, wait: 1, down: 0 }[A.tone] ?? null;
 /**
- * Whether a signal became better or worse: 1, -1, or 0 for about the same. Null when there was none.
- * @param {{ key: string, tone: string, rising?: boolean } | null} a @param {{ key: string, tone: string, rising?: boolean } | null} b
+ * Whether a direction turned up or down: 1, -1, or 0 for about the same. Null when there was none.
+ * @param {{ key: string, tone: string } | null} a @param {{ key: string, tone: string } | null} b
  */
 export function shift(a, b) {
   const x = rank(a), y = rank(b);

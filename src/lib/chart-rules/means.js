@@ -1,8 +1,7 @@
-// "What this means for you": everything the page says about one stock, line by line, each with the numbers
+// "Every reason" on Charts: everything the page says about one stock, line by line, each with the numbers
 // behind it, the rule, how the rule did when we tested it, and what we don't know. It only brings together
-// what other files work out. It never predicts, never names a cause and
-// never says what to do. The version with signals puts its advice on top in src/lib/advice/means.js.
-// Pure functions, no I/O.
+// what other files work out. It never predicts, never names a cause and never says what to do. It is the same
+// for every member: it does not know who owns the stock, how much, or at what price. Pure functions, no I/O.
 import { inRange } from './outlook.js';
 import { GROUP_TEST, shareInWords } from './group.js';
 import { RISK_TEST } from './risk.js';
@@ -25,7 +24,7 @@ export function dollars(v) {
 }
 const perShare = v => `${v < 0 ? '−' : ''}$${Math.abs(v).toFixed(2)}`;
 
-const TESTED = { word: 'Tested', ok: true }, UNTESTED = { word: 'Not tested', ok: false }, FACT = { word: 'Fact, with source', ok: true }, YOURS = { word: 'Your numbers', ok: true }, RULE = { word: 'Our rule', ok: true };
+const TESTED = { word: 'Tested', ok: true }, UNTESTED = { word: 'Not tested', ok: false }, FACT = { word: 'Fact, with source', ok: true }, RULE = { word: 'Our rule', ok: true };
 /** @param {string} sym */
 const yahoo = sym => ({ name: `${sym} prices at Yahoo Finance`, url: `https://finance.yahoo.com/quote/${encodeURIComponent(sym)}/history/` });
 const sec = cik => ({ name: 'Its reports at the SEC', url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(cik)}&type=10-&count=40` });
@@ -84,34 +83,16 @@ function fallLine({ sym, drop, groupState }) {
   };
 }
 
-function rangeLine({ sym, now, ride, outlook, week, earnings, pos, about, exact }) {
-  const n = pos?.owns ? pos.shares : null, T = RISK_TEST, say = inRange(outlook, about), o = outlook?.low != null ? outlook : null, low = o?.low ?? ride.low, high = o?.high ?? ride.high; // without a time frame: three months
+function rangeLine({ sym, now, ride, outlook, week, earnings, about, exact }) {
+  const T = RISK_TEST, say = inRange(outlook, about), o = outlook?.low != null ? outlook : null, low = o?.low ?? ride.low, high = o?.high ?? ride.high; // without a time frame: three months
   return {
     id: 'range', head: `Likely ${say(low)} to ${say(high)} ${o?.within ?? 'in three months'}${o?.note ? `, ${o.note}` : ''}`,
-    text: `How far it may move, not which way.${n ? ` Your shares would be worth ${about(low * n)} to ${about(high * n)}.` : ''}`, tag: TESTED,
+    text: 'How far it may move, not which way.', tag: TESTED,
     used: [['Price now', exact(now)], ['How bumpy it is', ride.ride.name], week && [week.report ? 'In a week, with an earnings report' : week.sure ? 'In a week' : 'In a week, if no earnings report comes', `${about(week.low)} to ${about(week.high)}`],
       earnings && ['Usual move around an earnings report', `${percent(earnings.usual)}, up or down`], earnings && [`Biggest of its last ${earnings.count}`, percent(earnings.biggest)]].filter(Boolean),
     rule: o ? o.rule : 'We stretch the size of its daily moves, over the last three months and the last year, to three months ahead.',
     test: o ? o.test : `The price ended inside the range ${T.inside}% of the time (${T.stocks} US stocks, ${T.from} to ${T.to}), and ${T.crash}% in the 2008 crash.${week?.report ? ` In weeks with an earnings report it was ${EVENT_TEST.week.report}%.` : ''}`,
     gap: 'News that nobody expects. About 2 times in 10 the price ends outside the range.', brief: 'How far it may move, not which way.', proof: record(o?.inside ?? T.inside, o?.on ?? `${T.stocks} US stocks, ${T.from} to ${T.to}`), links: [{ name: 'How our ranges are doing now', url: '/scorecard' }, yahoo(sym)],
-  };
-}
-
-function stakeLine({ sym, now, pos, weight, fall, heavy, exact, about }) {
-  if (!pos.shares) return {
-    id: 'stake', head: 'Add how many shares you own to see what is at stake', text: 'Then we can say what a fall would mean for you in dollars.', tag: YOURS, used: pos.paid ? [['You paid', exact(pos.paid)], ['Price now', exact(now)]] : [['Price now', exact(now)]],
-    rule: 'Shares times the price is what they are worth.', test: 'This is a sum.', gap: 'How many shares you have.', links: [], proof: fact('Your own numbers'),
-  };
-  const falls = fall != null && fall <= -0.1; // below that it hardly moved with the market, and the figure would only sound safe
-  const worth = pos.shares * now, part = weight && (weight.share < 0.01 ? 'under 1%' : `${Math.round(weight.share * 100)}%`), gain = pos.paid ? (now - pos.paid) * pos.shares : null;
-  return {
-    id: 'stake', head: part ? `It is ${part} of your stocks${heavy ? ', a lot in one company' : ''}` : `Your shares are worth ${about(worth)}`,
-    text: [part ? `Your shares are worth ${about(worth)}${gain == null ? '' : `, ${about(Math.abs(gain))} ${gain < 0 ? 'less' : 'more'} than you paid`}.` : gain == null ? '' : `That is ${about(Math.abs(gain))} ${gain < 0 ? 'less' : 'more'} than you paid.`,
-      falls ? `If the whole market fell 20%, ${sym} might fall about ${percent(fall)}, or ${about(-fall * worth)} for you.` : ''].filter(Boolean).join(' '), tag: YOURS,
-    used: [['Shares × price', `${pos.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })} × ${exact(now)}`], pos.paid && ['You paid', `${exact(pos.paid)} a share`], part && ['Its part of the stocks you entered', part], fall != null && ['If the market fell 20%', falls ? `about ${percent(fall)} down` : 'can’t say: it hardly moved with the market in the past year']].filter(Boolean),
-    rule: 'Above 25% of your stocks in one company, we say it is a lot. The market figure uses how it moved with the S&P 500 over the past year, pulled a third of the way to average.',
-    test: 'The market figure was tested on mixes of up to 20 stocks, and was close in 8 of 9 market falls since 1998. For one stock alone it is rougher.',
-    gap: 'Your savings, your debts and when you need the money. Those matter more than any signal.', links: [], proof: fact('Your own numbers'),
   };
 }
 
@@ -234,20 +215,19 @@ function changeLine({ sym, L, bias, exact, now }) {
 
 /**
  * All lines that can be said now, in order.
- * @param {any} x see meansRead in chart-engine.js
+ * @param {any} x see `known` in chart-engine.js
  * @returns {{ sum: string, lines: Line[] }}
  */
 export function readMeans(x) {
-  const { pos, info } = x, lines = [trendLine(x)];
+  const { info } = x, lines = [trendLine(x)];
   if (x.drop && x.sym !== 'SPY') lines.push(fallLine(x));
   if (x.ride) lines.push(rangeLine(x));
-  if (pos?.owns) lines.push(stakeLine(x));
   if (info?.figures && figureRows(info.figures, x.now).length > 1) lines.push(companyLine(x));
   if (info?.report) lines.push(reportLine(x));
   const news = info && !x.fundItself && newsLine(x);
   if (news) lines.push(news);
   lines.push(changeLine(x));
-  const c = x.sym === 'SPY' ? null : x.drop, g = c?.group, part = pos?.owns && x.weight ? `${x.sym} is ${x.weight.share < 0.01 ? 'under 1%' : `${Math.round(x.weight.share * 100)}%`} of your stocks${x.heavy ? ', which is a lot in one company' : ''}.` : '';
+  const c = x.sym === 'SPY' ? null : x.drop, g = c?.group;
   const cause = !c || c.kind === 'small' ? '' : c.kind === 'market' ? `The whole market fell with ${x.sym}.` : c.kind === 'group' || c.kind === 'partgroup' ? `${cap(shareInWords(g.share))} of its fall since ${date(c.since)} matches ${g.name}.` : '';
-  return { sum: [cause, part].filter(Boolean).join(' '), lines };
+  return { sum: cause, lines };
 }

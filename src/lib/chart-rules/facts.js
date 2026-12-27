@@ -1,6 +1,5 @@
-// What a chart did, in words that are the same for everyone. Used in the version where members write
-// their own plans (src/lib/plans.ts): it reads the same signal as the rest of the site, but never says
-// what to do, and does not depend on who owns the stock. Pure functions, no I/O.
+// What a chart did, in words that are the same for everyone. It never says what to do,
+// and does not depend on who owns the stock. Pure functions, no I/O.
 import { barsFor, readFrame, readLadder } from './ladder.js';
 import { PERIOD } from './plain.js';
 
@@ -18,7 +17,7 @@ export function factVerdict(L) {
     : { key: 'down', tone: 'down', icon: '▼', title: fired ? 'Falling, with a new step down' : 'Falling', text: `Falling over ${period}${fired ? ', and starting another step down' : ''}.` };
 }
 
-/** The same from candles by source interval, as signalAt in effects.js takes them. */
+/** The same from candles by source interval (see effects.js). */
 export function factsAt(src, role, fmt) {
   const frame = tf => readFrame(barsFor(tf, src), tf);
   return factVerdict(readLadder({ bias: frame(role.bias), setup: frame(role.setup), trigger: frame(role.trigger) }, role, { fmt }));

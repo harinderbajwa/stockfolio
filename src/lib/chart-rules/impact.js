@@ -29,10 +29,6 @@ export const BY_HOLDING = {
   'choch-vs-mss': { what: 'The turn was a change of direction', day: 12, short: 9, medium: 11, long: 11 },
   'reward-to-risk': { what: 'Stops a signal: too little to gain, or no clear price to aim for', day: 16, short: 17, medium: 16, long: 18 },
   'room-to-next-level': { what: 'The only thing that stops a signal', day: 2, short: 2, medium: 1, long: 1 },
-  'owner-warning': { what: 'The advice owners got', day: 15, short: 12, medium: 10, long: 7 },
-  'owner-falling': { what: 'The advice owners got', day: 33, short: 24, medium: 18, long: 21 },
-  'owner-take-profit': { what: 'The advice owners got', day: 7, short: 11, medium: 6, long: 8 },
-  'owner-add': { what: 'The advice owners got', day: 3, short: 2, medium: 4, long: 3 },
 };
 
 /** Health check: rule id -> how many of 100 checks would have a different answer without it, by holding time. */

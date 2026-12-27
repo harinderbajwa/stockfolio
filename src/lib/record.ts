@@ -1,5 +1,4 @@
 import "server-only";
-import { adviseFor } from "@/lib/advice/position.js";
 import { FUND_LIST } from "@/lib/chart-rules/group.js";
 import { readingOf, resultOf, SPANS } from "@/lib/chart-rules/record.js";
 import { getCompanyRating } from "@/lib/company-rating";
@@ -12,7 +11,7 @@ import { fetchCloses, fetchDaily, fetchIntraday, TICKER_RE } from "@/lib/yahoo";
 // the totals in the database (migration 20261226000000_daily_record.sql), the page is /admin/record.
 
 /** Raise this when any formula or rule that ends up in the record changes, so old and new can be told apart. */
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2; // 2: since December 27, 2026 it keeps the direction instead of what we told owners and others to do
 
 const MARKET = "SPY";
 const FUNDS = [...new Set([MARKET, "QQQ", "VOO", "VTI", "DIA", "IWM", ...FUND_LIST])];
@@ -24,7 +23,7 @@ export const FULL = 420e6;
 const REFUSED = 12;
 
 type Row = Record<string, unknown>;
-type Due = { symbol: string; made_on: string; span: number; side: number | null; aim: number | null; stop: number | null; own_aim: number | null; own_stop: number | null };
+type Due = { symbol: string; made_on: string; span: number; side: number | null; aim: number | null; stop: number | null; own_aim: number | null; own_stop: number | null /* from version 1 only */ };
 type Bar = { t: string | number; o: number; h: number; l: number; c: number; v: number };
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -103,7 +102,7 @@ export async function runRecord(seconds = 240): Promise<RecordResult> {
         for (const d of open) if (d.symbol === symbol) { const r = resultOf(d, days, src); if (r) results.push(r); }
         if (!src || src["1d"].at(-1)?.t !== day || src["1d"].length < 2) continue;
         const rating = await getCompanyRating(symbol).catch(() => null);
-        const x = readingOf({ symbol, src, market: spyBars, fund: funds.has(symbol), reports: reports?.get(symbol) ?? null, letter: rating?.letter ?? rating?.group ?? null, place: rating?.place == null ? null : Math.round(rating.place), version: RECORD_VERSION, advise: adviseFor });
+        const x = readingOf({ symbol, src, market: spyBars, fund: funds.has(symbol), reports: reports?.get(symbol) ?? null, letter: rating?.letter ?? rating?.group ?? null, place: rating?.place == null ? null : Math.round(rating.place), version: RECORD_VERSION });
         readings.push(x.reading); signals.push(...x.signals);
       }
     });

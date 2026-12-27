@@ -1,17 +1,16 @@
-// The tabs of the "answer on top" layout of /charts. Each tab shows its answer under its name, and its
+// The tabs of /charts. Each tab shows its answer under its name, and its
 // panel opens in place of the chart. A panel can hold a [data-gate] element: while that is hidden, there
 // is nothing to show for this stock, so the tab goes away too.
 
-const ALL = [['chart', 'Chart'], ['means', 'What it means'], ['decide', 'Help me decide'], ['why', 'Why this answer'], ['company', 'Company'], ['bumpy', 'How bumpy'],
+const TABS = [['chart', 'Chart'], ['means', 'Every reason'], ['company', 'Company'], ['bumpy', 'How bumpy'],
   ['coming', 'Coming up'], ['health', 'Chart health'], ['numbers', 'Past and numbers'], ['yours', 'Yours']];
 
 /**
  * @param {HTMLElement} bar the tab list
  * @param {HTMLElement} root holds a [data-panel] for each tab
- * @param {{ on: Function, names?: Record<string, string>, onOpen: (id: string) => void }} ctx names replaces some of the names; onOpen runs when another panel comes into view
+ * @param {{ on: Function, onOpen: (id: string) => void }} ctx onOpen runs when another panel comes into view
  */
-export function mountTabs(bar, root, { on, names = {}, onOpen }) {
-  const TABS = ALL.filter(([id]) => root.querySelector(`[data-panel="${id}"]`)).map(([id, name]) => [id, names[id] ?? name]); // a layout can leave some out
+export function mountTabs(bar, root, { on, onOpen }) {
   const panel = Object.fromEntries(TABS.map(([id]) => [id, root.querySelector(`[data-panel="${id}"]`)]));
   const gate = Object.fromEntries(TABS.map(([id]) => [id, panel[id].querySelector('[data-gate]')]));
   bar.innerHTML = TABS.map(([id, name]) => `<button type="button" role="tab" id="sf-tab-${id}" aria-controls="sf-panel-${id}" data-tab="${id}"><span>${name}</span><b></b></button>`).join('');

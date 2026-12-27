@@ -9,8 +9,8 @@ import { Decide } from "./decide";
 import type { Facts } from "./facts";
 import type { Item, PlanStore, Snapshot } from "./plan-store";
 
-// A fresh look at a stock they own: their reason beside today's research, and one question. What they paid, and
-// so their gain or loss, is nowhere on the screen: stock-plan.css hides the rest of the page while this is open.
+// A fresh look at a stock they own: their reason beside today's research, and one question. What they paid is
+// on Portfolio only, and stock-plan.css hides the rest of the page while this is open.
 
 const WORD = { good: "Reassuring", look: "Worth a look", unknown: "We don’t know" } as const;
 const today = (at: string | null) => !!at && new Date(at).toDateString() === new Date().toDateString();
@@ -32,7 +32,7 @@ export function FreshLook({ x, item, state, store, rest, open, leave }: { x: Fac
   return (
     <section className="pl-fresh" aria-label="Fresh look">
       <div className="pl-row"><h1>A fresh look at {x.fundItself ? x.sym : shortName(x.name, x.sym)}</h1><button type="button" onClick={leave}>Leave</button></div>
-      <p>It is {usd(x.now)} now. We hide what you paid, because it says nothing about the company.</p>
+      <p>It is {usd(x.now)} now. What you paid says nothing about the company, so it is not here.</p>
       <div className="pl-two">
         <div className="pl-reason">
           <span>You want to own it because</span>

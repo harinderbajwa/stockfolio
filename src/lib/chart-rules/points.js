@@ -1,4 +1,4 @@
-// The top of the stock page in the version where members write their own plans: the direction in a few
+// The top of the stock page on Charts: the direction in a few
 // words, and six points, each with a tile of a few words and a small picture, and a panel with what is behind it.
 // Everyone who picks the same time frame reads the same words. It says what happened and how far the price may move, never what to do.
 // Pure functions, no I/O.
@@ -42,7 +42,7 @@ const gap = (id, label, tile, head, text, test = 'There is nothing to test yet.'
  */
 export function readPoints(x) {
   const { L, info, drop, ride, rating, sym } = x, fund = x.fundItself;
-  const lines = Object.fromEntries(readMeans({ ...x, pos: null, weight: null, heavy: false }).lines.map(l => [l.id, l]));
+  const lines = Object.fromEntries(readMeans(x).lines.map(l => [l.id, l]));
   /** @returns {Point} */
   const from = (id, label, tile, state, pic = null) => { const { head, text, used, rule, test, brief, few, proof } = lines[id]; return { id, label, tile, state, head, text, used, rule, test, brief: brief ?? text, few: few ?? used.slice(0, 4), proof, pic }; };
   const wait = (id, label) => gap(id, label, 'Checking…', 'We are looking this up', 'It takes a few seconds.', '');

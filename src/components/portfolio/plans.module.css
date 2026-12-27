@@ -1,4 +1,4 @@
-/* The portfolio where members write their own plans. What it shares with the others is in answer.module.css and portfolio.module.css. */
+/* The parts of Portfolio that belong to members' plans. The page itself is in answer.module.css, the list and map in portfolio.module.css. */
 .band.band { background: var(--ink); }
 .group { margin-bottom: 28px; }
 .group h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 18px; }

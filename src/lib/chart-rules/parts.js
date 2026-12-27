@@ -1,7 +1,6 @@
 // "Buy in parts": spreading one purchase over three, a month apart, or sooner after a 10% drop.
 //
-// This is the arithmetic of a plan someone chose. Whether to offer one is in src/lib/advice/parts.js.
-// It is for someone who already wants to own the stock. It does not predict the price and it is
+// This is the arithmetic of a plan someone chose earlier. New ones cannot be started since December 2026. It does not predict the price and it is
 // not a way to earn more: see PARTS_TEST. Pure functions, no I/O.
 
 import { shareWords } from './position.js';
