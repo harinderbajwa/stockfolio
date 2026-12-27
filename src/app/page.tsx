@@ -7,10 +7,12 @@ import { PARTS_TEST } from "@/lib/chart-rules/parts.js";
 import { RISK_TEST } from "@/lib/chart-rules/risk.js";
 import { getFeatures } from "@/lib/features";
 import styles from "./home.module.css";
+import { Film } from "./home/film";
 import calm from "./home/calm-or-bumpy.webp";
 import ending from "./home/ending.webp";
 import jump from "./home/jump.webp";
 import landscapeTall from "./home/landscape-tall.webp";
+import poster from "./home/film.webp";
 import landscape from "./home/landscape.webp";
 import range from "./home/range.webp";
 
@@ -33,7 +35,7 @@ const PLANS = [
 
 // What our own tests showed (Dec 2026). Directions and waiting: 2012 to 2026. Shapes: 1995 to 2026.
 // Update these when a rule changes and is measured again.
-// A test with a picture is shown large; the others follow in a list.
+// A test with a picture is shown large; the others are behind a link.
 type Test = { q: string; a: "Yes" | "A little" | "Usually not" | "No"; text: string; pic?: StaticImageData; alt?: string };
 const TESTS: Test[] = [
   // The first three: 320 other US stocks, 1995 to 2026. See src/lib/chart-rules/risk.js.
@@ -115,9 +117,16 @@ export default async function Home() {
           <p className={styles.lede}>See what each stock is doing, in plain words. Write down why you own it, and we tell you when it is time to look again.</p>
           <p className={styles.ctas}>
             {join}
-            <a href="#tests">See what we tested</a>
+            <a href="#film">Watch the film (85 seconds)</a>
           </p>
           {!signups && <p className={styles.small}>New accounts are by invitation for now.</p>}
+        </div>
+      </section>
+
+      <section id="film" className={styles.film}>
+        <div className="wrap">
+          <Film poster={poster} />
+          <p className={styles.small}>With sound. The companies and amounts in it are made up.</p>
         </div>
       </section>
 
@@ -156,15 +165,18 @@ export default async function Home() {
               </div>
             ))}
           </dl>
-          <dl className={styles.list}>
-            {TESTS.filter((t) => !t.pic).map((t) => (
-              <div key={t.q}>
-                <dt>{t.q}</dt>
-                <dd className={styles.answer}>{t.a}</dd>
-                <dd>{t.text}</dd>
-              </div>
-            ))}
-          </dl>
+          <details>
+            <summary>{TESTS.filter((t) => !t.pic).length} more tests, and most of them failed</summary>
+            <dl className={styles.list}>
+              {TESTS.filter((t) => !t.pic).map((t) => (
+                <div key={t.q}>
+                  <dt>{t.q}</dt>
+                  <dd className={styles.answer}>{t.a}</dd>
+                  <dd>{t.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
           <p className={styles.live}>
             Those are tests on past prices. We also save new price ranges every week and publish how they turn out. <Link href="/scorecard">See the live scorecard</Link>
           </p>
