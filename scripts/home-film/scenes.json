@@ -25,8 +25,8 @@
       "say": ["We publish how often our ranges hold. Misses included.", "We don't trade for you. And we never sell your data."],
       "shows": ["score", "data", "broker"] },
     { "name": "noise", "seconds": 13.6, "speakAt": 0.8,
-      "say": ["No more ten open tabs. No more guessing at midnight.", "The homework is done, and your plan is watched for you.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
-      "shows": [] },
+      "say": ["Heard a hot tip? See what it left out, before you decide.", "The homework is done, and your plan is watched for you.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
+      "shows": ["tip", "leftout"] },
     { "name": "home", "seconds": 6.8, "speakAt": 1,
       "say": ["Stockfolio.", "Know your stocks. Keep to your own plan."],
       "shows": [] }
