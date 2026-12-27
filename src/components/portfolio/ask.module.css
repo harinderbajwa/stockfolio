@@ -31,6 +31,7 @@
 .card details p { font-size: 14px; color: var(--mute); }
 @media (max-width: 640px) {
   .examples { flex-wrap: nowrap; margin-inline: -20px; padding: 0 20px 4px; overflow-x: auto; }
+  .examples li { flex: none; }
   .examples button { min-height: 44px; white-space: nowrap; }
   .card { margin-inline: -20px; padding-inline: 20px; border-inline: 0; }
 }

@@ -14,14 +14,15 @@ type Got = { briefing: Briefing | null } | "failed" | null;
 type Span = "visit" | "7" | "30";
 export type News = { got: Got; span: Span; pick: (s: Span) => void; again: () => void };
 
-export function useBriefing(on: boolean): News {
-  const [got, setGot] = useState<Got>(null), [span, setSpan] = useState<Span>("visit"), [tries, setTries] = useState(0);
+export function useBriefing(on: boolean, /** whether they own anything: with their first stock there is something to ask for */ owns: boolean): News {
+  const [got, setGot] = useState<Got>(null), [span, setSpan] = useState<Span>("visit"), [tries, setTries] = useState(0), [had, setHad] = useState(owns);
+  if (had !== owns) { setHad(owns); setGot(null); }
   useEffect(() => {
     if (!on) return;
     const stop = new AbortController();
     fetch(`/api/portfolio/since${span === "visit" ? "" : `?days=${span}`}`, { method: "POST", signal: stop.signal }).then((r) => (r.ok ? r.json() : "failed")).then(setGot).catch(() => { if (!stop.signal.aborted) setGot("failed"); });
     return () => stop.abort();
-  }, [on, span, tries]);
+  }, [on, owns, span, tries]);
   return { got, span, pick: (s) => { if (s !== span) { setGot(null); setSpan(s); } }, again: () => { setGot(null); setTries((n) => n + 1); } };
 }
 

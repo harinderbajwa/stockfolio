@@ -16,6 +16,8 @@ export type CurrentUser = {
   holdFor: RoleId | null;
   /** Whether they agreed to the current "not advice" wording. Pages with signals show AgreeFirst until then. */
   agreed: boolean;
+  /** Where they are in the guide for new members (see guide.mjs), or null when they never saw it. */
+  guide: string | null;
 };
 
 /** The signed-in user and their profile, or null. Cached for the length of one request. */
@@ -37,6 +39,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: profile?.role === "admin" ? "admin" : "user",
     holdFor: asRole(data.user.user_metadata?.hold_for),
     agreed: hasAgreed(data.user.app_metadata?.terms),
+    guide: typeof data.user.user_metadata?.guide === "string" ? data.user.user_metadata.guide : null,
   };
 });
 

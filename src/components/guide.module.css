@@ -1,0 +1,37 @@
+.card { position: fixed; z-index: 45; right: 24px; bottom: 24px; width: min(380px, calc(100vw - 24px)); max-height: calc(100svh - 48px); overflow-y: auto; padding: 14px 20px 18px; border: 1px solid var(--rule); background: var(--bg); box-shadow: 0 16px 48px rgb(0 0 0 / .28); }
+.head { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--mute); }
+.head > span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.head button { min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; }
+.head button:last-child { color: var(--slate); text-decoration: underline; text-underline-offset: 3px; }
+
+/* the way so far, with the ball where they are */
+.way { position: relative; height: 1px; margin: 8px 6px 0; background: var(--rule); }
+.way i { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+.way b { position: absolute; top: -6px; width: 13px; height: 13px; margin-left: -6px; }
+
+.list { list-style: none; margin: 18px 0 0; padding: 0; }
+.list button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
+.list button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.list [aria-current] { font-weight: 600; }
+.list small { color: var(--mute); font-weight: 400; }
+
+.say { margin-top: 20px; }
+.say h2 { margin: 0 0 8px; font-size: 21px; }
+.say p { margin: 0; font-size: 16px; line-height: 1.45; }
+.say .act { margin-top: 10px; font-weight: 600; }
+.say .away, .away { margin: 10px 0 0; color: var(--mute); font-size: 15px; }
+.away button { border: 0; background: none; padding: 0 4px; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.foot button { min-width: 88px; }
+
+/* above the menu, below the card; clicks go through to the page */
+.frame { position: fixed; z-index: 35; border: 2px solid var(--ink); pointer-events: none; }
+.frame[hidden] { display: none; }
+.dim { box-shadow: 0 0 0 200vmax rgb(0 0 0 / .42); }
+
+@media (max-width: 860px) {
+  .card { right: 0; left: 0; bottom: calc(60px + env(safe-area-inset-bottom)); width: auto; max-height: 70svh; padding: 8px 20px 14px; border-width: 1px 0 0; box-shadow: 0 -10px 32px rgb(0 0 0 / .2); }
+  .say { margin-top: 14px; }
+  .say h2 { font-size: 19px; margin-bottom: 4px; }
+  .foot { margin-top: 12px; }
+}

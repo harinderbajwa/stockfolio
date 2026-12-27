@@ -82,8 +82,8 @@ export function RobinhoodConnections(p: Props) {
     <section id="robinhood" data-part="Robinhood">
       <h2>Robinhood</h2>
       <p className="muted">
-        Connect your account to see everything you own on one page, with advice that fits. Pick any way. Stockfolio cannot trade for
-        you, and you can still type your holdings in on Charts instead.
+        Connect your account to see everything you own on one page. Pick any way. Stockfolio cannot trade for
+        you, and you can still type your holdings in on <Link href="/portfolio#all">Portfolio</Link> instead.
       </p>
       {linked.length > 0 && <p><Link href="/portfolio">See your portfolio</Link></p>}
       {p.returned === "stopped" && <p className="notice" role="status">You left before finishing, so nothing was connected.</p>}

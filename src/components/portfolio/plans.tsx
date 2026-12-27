@@ -36,7 +36,7 @@ const TABS = ["since", "plans", "decided", "map", "all", "rough", "did"] as cons
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
   const { plan, quotes, past, lines, totals, outside, signal, signals, retry, missed } = usePortfolio(props);
-  const [tab, open] = useTab(TABS), [state, store] = usePlans(), back = useDecisions(), news = useBriefing(!failed);
+  const [tab, open] = useTab(TABS), [state, store] = usePlans(), back = useDecisions(), news = useBriefing(!failed, holdings.length > 0);
   if (failed) return <Failed />;
 
   // Plans can also be about stocks they do not own yet.
