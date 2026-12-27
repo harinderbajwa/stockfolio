@@ -3,6 +3,8 @@ import Link from "next/link";
 import { NotAdvice } from "@/components/not-advice";
 import { EVENT_TEST, MONTH, WEEK } from "@/lib/chart-rules/events.js";
 import { QUARTER, RIDES, RISK_TEST } from "@/lib/chart-rules/risk.js";
+import { QUESTIONS } from "@/lib/chart-rules/find.js";
+import { getFoundScore } from "@/lib/find";
 import { getScorecard, getStockRanges, SPANS, STOCK_ROWS, STOCKS, type Group, type Span, type StockRange } from "@/lib/scorecard";
 import styles from "./scorecard.module.css";
 
@@ -102,7 +104,7 @@ export default async function ScorecardPage({ searchParams }: PageProps<"/scorec
   const { stock } = await searchParams;
   const sym = typeof stock === "string" ? stock.trim().toUpperCase().replace(".", "-").slice(0, 16) : "";
   const known = STOCK_NAMES.has(sym);
-  const [card, mine] = await Promise.all([getScorecard(), known ? getStockRanges(sym) : null]);
+  const [card, mine, ...lists] = await Promise.all([getScorecard(), known ? getStockRanges(sym) : null, ...QUESTIONS.map((q) => getFoundScore(q.bit))]);
   const groups = card?.groups ?? [];
   const find = (by: Group["by"], span: Span, more: Partial<Group> = {}) =>
     groups.find((g) => g.by === by && g.span === span && Object.entries(more).every(([k, v]) => g[k as keyof Group] === v));
@@ -155,6 +157,29 @@ export default async function ScorecardPage({ searchParams }: PageProps<"/scorec
           </>
         )}
       </section>
+
+      {lists[0]?.first_day && (
+        <section aria-labelledby="lists" data-part="Lists">
+          <h2 id="lists">Lists of “Find stocks”</h2>
+          <p className={styles.note}>
+            Every week we save which stocks each question of “Find stocks” is true for. This is how the usual stock on each list did in the three months after, next to all {count(STOCKS.length)}.
+            {!lists.some((l) => l?.weeks) && ` The first results come around ${day(due(lists[0].first_day, QUARTER))}.`}
+          </p>
+          {lists.some((l) => l?.weeks) && (
+            <div className={styles.scroll}>
+              <table className={styles.table}>
+                <thead><tr><th scope="col">Question</th><th scope="col">The list</th><th scope="col">All stocks</th><th scope="col">Weeks the list did better</th></tr></thead>
+                <tbody>
+                  {QUESTIONS.map((q, i) => {
+                    const l = lists[i];
+                    return <tr key={q.id}><th scope="row">{q.name}</th><td>{l?.list ? change(l.list) : "–"}</td><td>{l?.everyone ? change(l.everyone) : "–"}</td><td>{l?.weeks ? `${l.better} of ${l.weeks}` : "–"}</td></tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {anyResult && (
         <section aria-labelledby="where" data-part="Where it works">

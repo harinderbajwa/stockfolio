@@ -78,6 +78,11 @@ export const STEPS = [
     { id: "did", open: "#tab-did", at: "#panel-did", title: "How did I do?", text: "Your trades against simply holding the S&P 500, and the habits that cost you.", without: OWN, instead: FIRST },
   ]),
 
+  ...on("Find stocks", "/find", [
+    { id: "ask6", at: "[data-guide=ask]", title: "No stock in mind yet?", text: "Tap what matters to you, such as a calm ride or growing sales.", act: "Tap one or two." },
+    { id: "found", at: "[data-guide=found]", title: "Your list", text: "Every large US stock it is true for, from A to Z. Tap one to open it. Below it: what it has meant in the past." },
+  ]),
+
   ...on("Check a tip", "/tip", [
     { id: "tip", at: "[data-guide=tip]", title: "Heard about a stock?", text: "Enter it here, with the price they promised if there was one. We show what the tip left out.", act: "Type a stock somebody told you about." },
     { id: "leftout", at: "[data-guide=leftout]", title: "What they left out", text: "How often such a price was reached, what already happened, and how easily the price can be moved.", without: "This fills in once you check a stock.", instead: "[data-guide=tip]" },
