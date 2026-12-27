@@ -23,7 +23,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 
 **The first account created becomes the owner**, and is the only account that can open `/admin`. Everyone after that is a member. The database allows exactly one owner, so nobody can be promoted.
 
-Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`): new sign-ups (off = invite-only), compare tickers, CSV import, price lines. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
+Feature switches in `/admin` (migration `20261222200000_owner_and_features.sql`): new sign-ups (off = invite-only), compare tickers, CSV import, price lines, Research AI. The sign-up switch is also enforced inside the database, so it can't be bypassed by calling Supabase directly; invited emails still get in.
 
 **How bumpy is it?** on `/charts` shows a calm-to-bumpy label, the prices a stock is likely to stay between for three months, and its usual move around earnings (`src/lib/chart-rules/risk.js`, dates from `/api/earnings/[symbol]`). It says how far a price may move, never which way. The label limits, the odds and `RISK_TEST` come from a test on 320 US stocks; measure again before changing them.
 
@@ -86,6 +86,17 @@ Two parts, on purpose. **Research** (Charts, Events, Scorecard) is the same for 
 - Whose records it reads comes from the session, each query names that member (`member.ts`), and row level security limits it again. It never uses the admin client.
 - It writes nothing. An alert is only proposed, and saved to the member's plan when they press the button.
 - `npm test` goes through a long list of questions, also before each build. When rules met new questions for the first time, 18 of 30 and 6 of 20 "should I" questions got the fixed answer, and 35 of 37 and 18 of 20 ordinary ones the right function. The rules were then widened, so today's full score says little about questions nobody has tried.
+
+The **Research AI** ("Ask about our research on …" on Charts) explains the newest saved research record of the stock on screen. It is off until the owner turns it on in `/admin`, and stays hidden without a key.
+
+- **What goes in:** the question and that record with the one before it, as a list of facts (`factsOf` in `src/lib/research-ai/rules.mjs`). It always gets all four time frames, not the one a member chose. `ask.ts` calls the AI and is never told who asks. The AI has no tools, no internet and no database.
+- **What never reaches it:** questions about what to buy or sell, about what will happen, about the person who asks, and about another stock (`gate`). They get a fixed answer, the same for everyone.
+- **What comes back:** at most four sentences, each naming the facts it rests on, without any figure. The page puts the figures under it from the record. `checkAnswer` throws away a draft with a number, trading or forecast wording, an unknown fact, or a name that is in none of its facts. A second model then compares each sentence with its facts. After two failed drafts the member is told that there is no answer.
+- **The same for everyone:** the first answer to a question is saved for that record and given to all who ask it in the same words. In other words the wording can differ, but not the facts it can use. Only a fingerprint of the question is saved.
+- **Limits:** 20 AI answers a day for a member and 200 for everyone (`route.ts`). Saved and fixed answers don't count.
+- These checks lower the risk, they don't remove it: a rule can miss a phrasing, and a sentence can put its weight wrongly. `tests/research-ai.test.mjs` tries to get around them with made-up replies. Raise `AI_VERSION` when the instructions or checks change.
+
+To switch it on: run `supabase/migrations/20261230000000_research_ai.sql`, make a key in the Claude Console with a monthly spending limit, add it to Vercel as `ANTHROPIC_API_KEY`, have a lawyer look at the wording and behavior, then use the switch in `/admin`. Answers are written by Claude Opus 5.6, which needs Anthropic's normal 30 days of keeping requests, and checked by Claude Haiku 5.5. When a safety filter declines a question by mistake, another Claude model answers it under the same checks.
 
 The **guided journal** on Charts asks up to five fixed questions (`src/lib/assistant/journal.ts`), one at a time, and fills in the member's plan with the answers. It is the same list for everyone. It never comments on an answer, suggests one, fills in a number, or asks about age, income, goals or risk.
 

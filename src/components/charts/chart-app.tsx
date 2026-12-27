@@ -14,7 +14,7 @@ import "./charts.css";
 import "./answer.css";
 
 /** The Stockfolio chart workstation, ported from the original single-page prototype. */
-export function ChartApp({ features, user, holdFor }: { features: ChartFeatures; user: string; holdFor: RoleId | null }) {
+export function ChartApp({ features, user, holdFor, askAi }: { features: ChartFeatures; user: string; holdFor: RoleId | null; /** the Research AI is on */ askAi: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useHoldPlan(user, holdFor);
   const engine = useRef<ReturnType<typeof mountChart> | null>(null);
@@ -43,7 +43,7 @@ export function ChartApp({ features, user, holdFor }: { features: ChartFeatures;
     <>
       <MarketsToday />
       <main className="sf-charts sf-new" ref={root}>
-        <Layout features={features} picker={picker}><PlanPage x={facts} owned={owned} open={(s) => void engine.current?.open(s)} setMarks={setMarks} /></Layout>
+        <Layout features={features} picker={picker}><PlanPage askAi={askAi} x={facts} owned={owned} open={(s) => void engine.current?.open(s)} setMarks={setMarks} /></Layout>
       </main>
     </>
   );
