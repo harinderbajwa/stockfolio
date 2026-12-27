@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export const maxDuration = 60;
 const TABLES = [
   "holdings", "broker_connections", "broker_holdings", "imported_trades", "broker_averages", "trade_replays", "member_plans", "plan_watches", "plan_log",
-  "buy_plans", "watchlists", "alerts", "price_alerts", "weekly_emails", "change_emails", "member_visits", "research_choices",
+  "buy_plans", "watchlists", "alerts", "price_alerts", "weekly_emails", "change_emails", "member_visits", "research_choices", "research_ai_use",
 ] as const;
 const NOT_THERE = ["42P01", "PGRST205"];
 const PAGE = 1000;

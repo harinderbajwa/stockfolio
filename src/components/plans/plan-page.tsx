@@ -10,7 +10,7 @@ import { usePlans } from "./use-plans";
 const never = () => () => {};
 
 /** The upper part of Charts: their stocks, the research and the plan. */
-export function PlanPage({ x, owned, open, setMarks }: { x: Facts | null; owned: string[]; open: (sym: string) => void; setMarks: (m: { price: number; title: string }[]) => void }): ReactNode {
+export function PlanPage({ x, owned, open, setMarks, askAi }: { x: Facts | null; askAi: boolean; owned: string[]; open: (sym: string) => void; setMarks: (m: { price: number; title: string }[]) => void }): ReactNode {
   const [state, store] = usePlans(), item = x ? state.items[x.sym] : undefined, answered = useRef(false);
   // A fresh look stays on from stock to stock until they leave it. A link from Portfolio starts it.
   const asked = useSyncExternalStore(never, () => new URLSearchParams(location.search).has("fresh"), () => false), [mode, setMode] = useState<boolean | null>(null), fresh = mode ?? asked;
@@ -42,7 +42,7 @@ export function PlanPage({ x, owned, open, setMarks }: { x: Facts | null; owned:
   return (
     <>
       <PlanStrip owned={owned} state={state} current={x?.sym ?? ""} open={open} />
-      <StockPlan x={x} state={state} store={store} fresh={() => { setMode(true); scrollTo({ top: 0 }); }} />
+      <StockPlan askAi={askAi} x={x} state={state} store={store} fresh={() => { setMode(true); scrollTo({ top: 0 }); }} />
     </>
   );
 }

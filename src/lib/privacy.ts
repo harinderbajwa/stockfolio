@@ -6,4 +6,4 @@ export const RESEARCH =
   "Stockfolio may count my decisions together with those of other members, to learn what works. It counts which button I chose, how sure I was and whether my reason turned out to be true. It never uses what I wrote, which stock it was, or my trades. A number is only used when at least 20 members are behind it.";
 
 /** The day the privacy page last changed. */
-export const PRIVACY_DAY = "2026-12-26";
+export const PRIVACY_DAY = "2026-12-27";

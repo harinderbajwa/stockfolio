@@ -9,6 +9,7 @@ import { knownNow } from "@/lib/known";
 import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
 import { AlsoMentioned } from "./also";
+import { AskResearch } from "./ask-research";
 import { Conflict } from "./conflict";
 import { Decide } from "./decide";
 import type { Facts } from "./facts";
@@ -38,12 +39,12 @@ function since(x: Facts, at: string): string {
   return own == null ? "" : `Since you wrote your reason on ${day(at)}, ${x.sym} ${moved(own)}${spy == null ? "" : ` and the S&P 500 ${moved(spy)}`}.`;
 }
 
-export function StockPlan({ x, state, store, fresh }: { x: Facts | null; state: Snapshot; store: PlanStore; /** opens the fresh look */ fresh: () => void }) {
+export function StockPlan({ x, state, store, fresh, askAi }: { x: Facts | null; askAi: boolean; state: Snapshot; store: PlanStore; /** opens the fresh look */ fresh: () => void }) {
   if (!x) return <section className="pl-wait" aria-busy="true"><p>Loading…</p></section>;
-  return <Loaded key={x.sym} x={x} state={state} store={store} fresh={fresh} />;
+  return <Loaded key={x.sym} x={x} state={state} store={store} fresh={fresh} askAi={askAi} />;
 }
 
-function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: PlanStore; fresh: () => void }) {
+function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; state: Snapshot; store: PlanStore; fresh: () => void }) {
   const read = readPoints(x), [at, setAt] = useState("trend"), [more, setMore] = useState(false), point = read.points.find((p) => p.id === at) ?? read.points[0], item = state.items[x.sym];
   return (
     <>
@@ -79,6 +80,7 @@ function Loaded({ x, state, store, fresh }: { x: Facts; state: Snapshot; store: 
           )}
         </div>
       </section>
+      {askAi && !x.basic && <AskResearch sym={x.sym} name={x.fundItself ? x.sym : shortName(x.name, x.sym)} />}
       <Conflict x={x} />
       <SimilarPast x={x} />
       {x.own ? <section className="pl-plan one"><p>Plans are for US stocks, funds and crypto. This is your own file, so there is nothing for us to watch.</p></section>

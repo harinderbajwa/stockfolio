@@ -17,6 +17,7 @@ export default function PrivacyPage() {
       <h2>Who can see it</h2>
       <p>You. The person who runs Stockfolio can reach the database, and looks at your data only to fix a problem or when the law requires it.</p>
       <p>These companies work for us: Supabase keeps the database, Vercel runs the site, and Resend sends the emails you ask for. If you connect a broker, that broker and the service you approve on its page take part too. To get prices and news we send stock tickers to sources such as Yahoo Finance, never who asked.</p>
+      <p>When you ask the AI on Charts a question, the question and our public research on that stock go to Anthropic, the company behind the AI, which can keep them for 30 days. We don’t send who you are, what you own or what you paid. We don’t save the question, only the answer and, for a week, how many you asked in a day.</p>
 
       <h2>Research</h2>
       <p>Off, unless you say yes on <Link href="/account#data">your account page</Link>. We then only count buttons you chose, never anything you wrote: taking out a name does not make a note anonymous. A number needs at least 20 members behind it. You can stop at any time, and then you no longer count in new numbers.</p>
