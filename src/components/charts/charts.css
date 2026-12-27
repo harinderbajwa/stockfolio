@@ -281,6 +281,7 @@
 .sf-charts .bar5:not(.none)::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ink); }
 .sf-charts .bar5.none { background: repeating-linear-gradient(135deg, var(--rule) 0 3px, transparent 3px 7px); }
 .sf-charts .know { margin-top: 24px; }
+.sf-charts .managers .stance b { font-size: 22px; color: var(--ink); } /* a fact, neither good nor bad */
 .sf-charts .know ul { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
 .sf-charts .company .warnline { padding-left: 10px; border-left: 3px solid var(--wait); }
 .sf-charts .company .apart { max-width: 80ch; margin-top: 20px; font-size: 13px; }

@@ -34,8 +34,8 @@
 /* the promised price is what the tip was about */
 .card:first-child { background: var(--panel); }
 .card:first-child > b { font-size: 30px; }
-.ask3 ol { margin: 8px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.4; }
-.ask3 ol li + li { margin-top: 8px; }
+.ask3 { grid-column: 1 / -1; min-height: 0; }
+.ask3 ol { display: flex; flex-wrap: wrap; gap: 6px 48px; margin: 8px 0 0; padding-left: 20px; font-size: 16px; line-height: 1.4; }
 
 .next { margin: 20px 0; }
 .next a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }

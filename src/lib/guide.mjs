@@ -53,7 +53,7 @@ export const STEPS = [
     { id: "compare", needs: "compare", open: "#sf-tab-chart", at: "[data-el=tools]", title: "Compare two stocks", text: "Put a second stock on the same chart to see which did better. It is under Customize." },
     { id: "import", needs: "csv_import", open: "#sf-tab-chart", at: "[data-el=tools]", title: "Your own price file", text: "Chart something we don’t have by importing a file of prices. It is under Customize." },
     { id: "means", open: "#sf-tab-means", at: "#sf-panel-means", title: "Every reason", text: "All the points we looked at, each with its source.", without: STOCK },
-    { id: "company", open: "#sf-tab-company", at: "#sf-panel-company", title: "The company behind it", text: "A grade from A to E, from its own reports to the SEC, next to similar companies.", without: "Funds and crypto have no company grade." },
+    { id: "company", open: "#sf-tab-company", at: "#sf-panel-company", title: "The company behind it", text: "A grade from A to E, next to similar companies. And whether its own managers bought shares.", without: "Funds and crypto have no company grade." },
     { id: "bumpy", open: "#sf-tab-bumpy", at: "#sf-panel-bumpy", title: "How bumpy is the ride?", text: "How much this stock swings, so a normal bad week doesn’t surprise you.", without: STOCK },
     { id: "coming", open: "#sf-tab-coming", at: "#sf-panel-coming", title: "What is coming up", text: "The next events that could move the price, and how far they usually do.", without: STOCK },
     { id: "health", open: "#sf-tab-health", at: "#sf-panel-health", title: "Chart health", text: "What the price pattern shows, explained line by line." },

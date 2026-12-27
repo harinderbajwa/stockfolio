@@ -17,6 +17,7 @@ Price data is a saved daily snapshot from Yahoo Finance in `data/prices/` (five 
 | `/signup`, `/login`, `/forgot-password` | signed out | Account creation and sign-in |
 | `/charts` | members | The chart workstation, with "Markets today" on top |
 | `/tip` | members | "Check a tip": enter a stock somebody recommended, and the price they promised, and see what the tip left out. The rules are in `src/lib/chart-rules/tip.js`, with a table of how often a price that far away was reached (measured on past prices, see `TIP_TEST`). The same for everyone; the promised price never leaves the browser. |
+| | | "Did its managers buy shares?" on Tips and on the Company tab of Charts is a plain fact from their reports to the SEC (`src/lib/insiders.ts`), always beside how little it has meant (`INSIDER_TEST`). It needs `SEC_CONTACT` in Vercel and is hidden without it. Never make it a signal: it did not pass our test. |
 | `/account`, `/account/password` | members | Change name or password; connect Robinhood or Schwab and choose the settings; list, pause and delete email alerts and picked prices |
 | `/alerts/unsubscribe` | anyone with the link | Stop one alert from the link in its email |
 | `/admin` | the owner only | Member list, invite by email, suspend/restore, delete, and feature switches |
