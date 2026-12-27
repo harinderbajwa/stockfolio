@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { getFeatures } from "@/lib/features";
+import { hasKey } from "@/lib/research-ai/ask";
+import { Guide, GuideButton } from "@/components/guide";
 import { SideMenu } from "@/components/side-menu";
 import { ThemePicker } from "@/components/theme-picker";
 import { signOut } from "@/app/(auth)/actions";
@@ -9,11 +11,14 @@ import { signOut } from "@/app/(auth)/actions";
 export async function SiteHeader({ theme }: { theme: string }) {
   const user = await getCurrentUser();
   if (user) {
+    const { compare, csv_import, price_levels, research_ai } = await getFeatures(), admin = user.role === "admin";
     return (
+      <>
       <header className="side rail">
         <Link href="/charts" className="brand">Stockfolio</Link>
-        <SideMenu admin={user.role === "admin"} />
+        <SideMenu admin={admin} />
         <div className="sidefoot">
+          {user.agreed && <GuideButton />}
           <ThemePicker initial={theme} />
           <form action={signOut}>
             <button type="submit" title={`Signed in as ${user.email}`}>
@@ -23,6 +28,9 @@ export async function SiteHeader({ theme }: { theme: string }) {
           </form>
         </div>
       </header>
+      {/* After they agreed, because the pages it goes through are closed until then. */}
+      {user.agreed && <Guide kept={user.guide} offered={{ compare, csv_import, price_levels, research_ai: research_ai && hasKey(), admin }} />}
+      </>
     );
   }
   const { signups } = await getFeatures();

@@ -207,7 +207,7 @@ export default async function Home() {
       <section className={styles.close}>
         <div className="wrap">
           <h2>{signups ? "Start with one stock you own" : "Already a member?"}</h2>
-          <p className={styles.lede}>{signups ? `Look up any US stock or ETF. Every $point explains itself, and the technical details are there if you want them.` : "Log in to see how your stocks are doing."}</p>
+          <p className={styles.lede}>{signups ? `Look up any US stock or ETF. Every point explains itself, and the technical details are there if you want them.` : "Log in to see how your stocks are doing."}</p>
           <p className={styles.ctas}>{join}</p>
         </div>
         <Image src={ending} alt="" sizes="100vw" />

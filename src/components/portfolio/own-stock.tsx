@@ -56,7 +56,7 @@ export function OwnStock({ holdings, first }: { holdings: Holding[]; /** nothing
   }
 
   return (
-    <div className={styles.own}>
+    <div className={styles.own} data-guide="own">
       {!first && <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); setNote(null); }}>{open ? "Close" : "Add or change a stock"}</button>}
       {open && (
         <form id={id} ref={form} onSubmit={(e) => void save(e)} noValidate>
@@ -78,7 +78,7 @@ export function OwnStock({ holdings, first }: { holdings: Holding[]; /** nothing
 /** For a member without any stock. */
 export function Empty() {
   return (
-    <div className={`card ${styles.empty}`}>
+    <div className={`card ${styles.empty}`} data-guide="first">
       <p>Add what you own to see it all here, with your plan for each stock.</p>
       <p><Link href="/account#robinhood" className="btn primary">Bring in from Robinhood</Link></p>
       <h2>Or type in a stock</h2>

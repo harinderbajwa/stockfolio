@@ -94,7 +94,7 @@ export function Events({ user, holdFor, today, first }: Props) {
           <>
             <Lead cal={cal} effects={effects} role={plan.role} />
             {(!cal.market || !cal.mine) && <p className="notice">{!cal.market && !cal.mine ? "The event dates" : cal.market ? "Your stocks' report dates" : "US economic reports"} could not be loaded. <button type="button" onClick={retry}>Try again</button></p>}
-            <ol className={styles.days}>
+            <ol className={styles.days} data-guide="events">
               {days.map((d) => (
                 <li key={d} className={styles.day}>
                   <h2><small>{d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : dayName(d, { weekday: "long" })}</small>{dayName(d, { month: "short", day: "numeric" })}</h2>
@@ -130,7 +130,7 @@ function Dates({ span, today, pick }: { span: Span; today: string; pick: (s: Spa
   const next = asSpan(from, to, today), changed = from !== span.from || to !== span.to;
   const min = addDays(today, -BACK), max = addDays(today, AHEAD);
   return (
-    <form className={styles.dates} onSubmit={(e) => { e.preventDefault(); if (next) pick(next); }}>
+    <form className={styles.dates} data-guide="dates" onSubmit={(e) => { e.preventDefault(); if (next) pick(next); }}>
       <div className={styles.presets} role="group" aria-label="Dates to show">
         {PRESETS.map((p) => {
           const s = { from: addDays(today, p.from), to: addDays(today, p.to) };

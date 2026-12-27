@@ -77,6 +77,12 @@ Everyone reads the same research, and each member writes their own plan: why the
 
 **No page says what to do.** Everything in `src/lib/chart-rules/` says what happened, for every member the same. An earlier version of the site had buy, hold and sell wording, for people who own a stock and people who do not. It was removed in December 2026 and is only in the git history. `scripts/check-wording.mjs` runs before every build and stops it when that code comes back, when a member's page uses the charting lessons (`src/app/admin/rules/`, for the owner only), or when a page or email says things like "do not buy" or "wait for a better price". It knows a list of phrases, so it catches the usual wording and not every possible one.
 
+## Guide for new members
+
+Opens by itself once, after a member agreed to the wording, and goes through every feature on the real pages, one step at a time (`src/lib/guide.mjs`, `src/components/guide.tsx`). It leaves out what is switched off for them. Where they stopped is kept in their Supabase user metadata (`guide`), so it goes on there, also on another device. "Guide" in the menu opens it again.
+
+**A new feature for members needs a step in `guide.mjs`.** `npm test` fails when a page in the menu, a tab or a feature switch has none, or when a step points at something that is no longer in the code.
+
 ## Portfolio assistant and research are kept apart
 
 Two parts, on purpose. **Research** (Charts, Events, Scorecard) is the same for everyone. It never asks for or reads how many shares a member has, what they paid or how much money they have. Charts knows only two things about them: their time frame, which picks the charts to read, and, for their own plan, whether they own the stock. The **portfolio assistant** ("Ask about your portfolio" on Portfolio) is a bookkeeper and calculator for the member's own records, and gives no research and no advice.
