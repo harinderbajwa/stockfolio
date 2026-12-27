@@ -310,4 +310,8 @@ To change the film:
 2. Look at a scene: `node scripts/home-film/render.mjs stills /tmp/film plan`
 3. Make the film: `npm run build && bash scripts/home-film/make.sh /tmp/film` (a few minutes; the first run downloads the voice, about 350 MB)
 
+On the page (`src/app/home/film.tsx`) it starts when it is scrolled into view, stops when it is scrolled away, and goes on from there for the rest of the
+browser session. Browsers allow sound only after a click, a tap or a key, so until then it plays silently with captions. The page around it turns dark with
+the scenes `night` and `plan`; when another scene gets a dark picture, add it to `FILM` in `src/app/page.tsx`.
+
 It may be at most 90 seconds long, so a new scene usually replaces or shortens an old one. The still picture before it plays is `src/app/home/film.webp`.

@@ -45,12 +45,12 @@ if (mode === "mix") {
   const starts = SCENES.map((s, i) => Math.round(1000 * (START[i] + s.speakAt)));
   const voices = starts.map((ms, i) => `[${i + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}:all=1[v${i}]`).join(";");
   const clock = (s) => new Date(s * 1000).toISOString().slice(14, 23);
-  const cues = JSON.parse(readFileSync(join(dir, "voice.json"), "utf8")).flatMap((lines, i) => lines.map(([text, a, b]) => `${clock(starts[i] / 1000 + a)} --> ${clock(starts[i] / 1000 + b + .3)}\n${text}\n`));
+  const cues = JSON.parse(readFileSync(join(dir, "voice.json"), "utf8")).flatMap((lines, i) => lines.map(([text, a, b]) => `${clock(starts[i] / 1000 + a)} --> ${clock(starts[i] / 1000 + b + .3)} line:84%\n${text}\n`));
   writeFileSync(join(ROOT, "public/film/home.vtt"), `WEBVTT\n\n${cues.join("\n")}`);
   await run(["-i", join(dir, "film.mp4"), "-i", join(dir, "music.wav"), ...starts.flatMap((_, i) => ["-i", join(dir, `voice-${i + 1}.wav`)]), "-filter_complex",
     `${voices};${starts.map((_, i) => `[v${i}]`).join("")}amix=inputs=${starts.length}:normalize=0,apad=whole_dur=${total},highpass=f=70,loudnorm=I=-17:TP=-2:LRA=9,aresample=48000,asplit[say][key];`
     + `[1:a]aresample=48000,volume=-9dB[low];[low][key]sidechaincompress=threshold=0.02:ratio=5:attack=60:release=700[soft];[say][soft]amix=inputs=2:normalize=0,alimiter=limit=0.75:level=false,afade=t=out:st=${total - 1.6}:d=1.6[a]`,
-    "-map", "0:v", "-map", "[a]", "-t", String(total), "-vf", "scale=1600:-2", "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", join(ROOT, "public/film/home.mp4")]);
+    "-map", "0:v", "-map", "[a]", "-t", String(total), "-vf", "scale=1920:-2:in_color_matrix=bt601:out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", join(ROOT, "public/film/home.mp4")]);
 } else if (mode === "stills") {
   const { browser, page } = await open();
   const some = at.flatMap((x) => { const i = SCENES.findIndex((s) => s.name === x); return i < 0 ? [Number(x)] : [.1, .3, .5, .7, .95].map((v) => START[i] + v * SCENES[i].seconds); });
