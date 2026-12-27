@@ -2,6 +2,8 @@
 // them look again. Pure, so the pages, the emails and the daily job share it. Saved in member_plans,
 // plan_watches and plan_log (supabase/migrations/20261226100000_member_plans.sql).
 
+import { BLANK } from "@/lib/assistant/choices.mjs";
+
 export type WatchKind = "below" | "above" | "sales" | "letter" | "boss" | "ask" | "date";
 export type Watch = { kind: WatchKind; value: string; set_at: string; hit_at: string | null; hit_text: string | null };
 export type Plan = { symbol: string; why: string; then_do: string; emails: boolean; answered_at: string | null; why_at: string; created_at: string };
@@ -32,7 +34,7 @@ export function clean(kind: WatchKind, value: string): string | null {
   if (kind === "sales") return /^-?\d{1,4}(\.\d{1,2})?$/.test(n) ? n : null;
   if (kind === "letter") return /^[CDE]$/.test(v) ? v : null;
   if (kind === "date") return /^20\d\d-[01]\d-[0-3]\d$/.test(v) ? v : null;
-  return v ? v.slice(0, 300) : null;
+  return v && !v.includes(BLANK) ? v.slice(0, 300) : null; // a number they still have to fill in
 }
 
 /** Things that happened since they last answered "Is your reason still true?". */

@@ -110,7 +110,7 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
       : today ? { h: "Noted", t: `You answered “${today.text}”${today.price ? ` at ${usd(today.price)}` : ""}.${item?.then_do.trim() ? ` You wrote that you will: ${item.then_do.trim()}` : ""}` }
         : live.length ? { h: "Nothing to do today", t: `${live.length === 1 ? "What" : `None of the ${live.length} things`} you asked us to watch has ${live.length === 1 ? "not " : ""}happened. ${mails(item, state) ? "We email you when it does." : "We show it here when it does."}` }
           : has ? { h: "Almost there", t: "Add one thing for us to watch. Drag the line on the picture, or pick from the list." }
-            : { h: "Your plan starts here", t: `Say why you want ${name}, and what would make you look again. We never suggest a price or a reason.` };
+            : { h: "Your plan starts here", t: `Say why you want ${name}, and what would make you look again. We never suggest a price.` };
 
   async function answer(a: Answer) {
     setBusy(true);

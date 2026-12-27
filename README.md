@@ -98,7 +98,7 @@ The **Research AI** ("Ask about our research on …" on Charts) explains the new
 
 To switch it on: run `supabase/migrations/20261230000000_research_ai.sql`, make a key in the Claude Console with a monthly spending limit, add it to Vercel as `ANTHROPIC_API_KEY`, have a lawyer look at the wording and behavior, then use the switch in `/admin`. Answers are written by Claude Opus 5.6, which needs Anthropic's normal 30 days of keeping requests, and checked by Claude Haiku 5.5. When a safety filter declines a question by mistake, another Claude model answers it under the same checks.
 
-The **guided journal** on Charts asks up to five fixed questions (`src/lib/assistant/journal.ts`), one at a time, and fills in the member's plan with the answers. It is the same list for everyone. It never comments on an answer, suggests one, fills in a number, or asks about age, income, goals or risk.
+The **guided journal** on Charts asks up to five fixed questions (`src/lib/assistant/journal.ts`), one at a time, and fills in the member's plan with the answers. It is the same list for everyone. Somebody who does not know what to write taps a common answer (`choices.mjs`) and changes it. Those are the same for everyone too, whatever the price or our research says, and include reasons such as "I’m waiting to get back to what I paid". Their first tap only decides what comes first in the next questions. It never comments on an answer, calls one better, fills in a number, or asks about age, income, goals or risk. No AI.
 
 ## Charts page: three levels of detail
 
