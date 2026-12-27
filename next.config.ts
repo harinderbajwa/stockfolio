@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
     "/api/prices/[symbol]": ["./data/prices/**/*"],
     "/api/portfolio/signals": ["./data/prices/**/*"],
     "/api/company/[symbol]": ["./data/company-rating/**/*"],
+    "/api/insiders/[symbol]": ["./data/company-rating/**/*"],
+    "/api/tip/[symbol]": ["./data/company-rating/**/*", "./data/past-cases.json", "./data/prices/**/*"],
     "/api/similar/[symbol]": ["./data/company-rating/**/*", "./data/past-cases.json"],
     "/api/portfolio/inside": ["./data/fund-holdings.json"],
     "/api/about/[symbol]": ["./data/company-rating/**/*"],

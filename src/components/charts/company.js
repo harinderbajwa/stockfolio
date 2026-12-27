@@ -24,6 +24,27 @@ export function mountCompany(place, ctx) {
     paint();
   }
 
+  // What its managers bought is read when somebody looks: the first time it takes a few seconds.
+  const bought = {}; // symbol -> the answer of /api/insiders, 'loading' or 'failed'
+  let seen = false;
+  const watch = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) loadBought(); });
+  watch.observe(place);
+  async function loadBought() {
+    const sym = x?.sym, r = sym && got[sym];
+    if (!r || typeof r !== 'object' || sym in bought && bought[sym] !== 'failed') return;
+    bought[sym] = 'loading';
+    const b = await fetch('/api/insiders/' + encodeURIComponent(sym)).then(a => a.ok ? a.json() : 'failed').catch(() => 'failed');
+    if (disposed) return;
+    bought[sym] = b;
+    paint();
+  }
+  function managers() {
+    const b = bought[x.sym];
+    if (b === null) return '';
+    const [big, text] = b === 'failed' ? ['Not loaded', 'The reports could not be read just now.'] : !b || b === 'loading' ? ['Reading the reports…', ''] : [b.big, b.text];
+    return `<div class="know managers"><h3>Did its managers buy shares?</h3><p class="stance"><b>${esc(big)}</b></p><p>${esc(text)}${b?.url ? ` <a href="${esc(b.url)}" target="_blank" rel="noreferrer">Their reports at the SEC</a>` : ''}</p></div>`;
+  }
+
   const badge = (V, small = '') => `<span class="grade ${V.tone} ${small}" aria-hidden="true">${V.letter}</span>`;
   const scale = V => `<p class="scale" aria-hidden="true">${[...LETTERS].reverse().map(l => `<i class="${l === V.letter ? 'on' : ''}">${l}</i>`).join('')}</p>`;
 
@@ -79,13 +100,14 @@ export function mountCompany(place, ctx) {
     const r = x && got[x.sym], ready = x && r !== undefined && r !== 'loading' && r !== 'failed';
     // A fund has no reports of its own. Until we know that it is a company, a stock we do not follow says nothing.
     const none = !x || x.fund === true || ready && !r && x.fund !== false;
-    const h = none ? '' : r === 'failed' ? '<p class="empty">Could not load the company rating right now.</p>' : !ready ? '<p class="empty">Looking up the company…</p>' : card(r);
+    const h = none ? '' : r === 'failed' ? '<p class="empty">Could not load the company rating right now.</p>' : !ready ? '<p class="empty">Looking up the company…</p>' : card(r) + (r ? managers() : '');
     place.hidden = !h;
     if (h !== shown) {
       const open = !!box.querySelector('details[open]');
       box.innerHTML = shown = h;
       if (open) box.querySelector('details')?.setAttribute('open', '');
     }
+    if (seen) loadBought();
     ctx.onRead(!none && ready ? readCompany(r, today()) : null, none ? null : ready || r === 'failed' ? r : undefined);
   }
   on(place, 'click', e => {
@@ -101,6 +123,6 @@ export function mountCompany(place, ctx) {
      * @param {{ sym: string, fund: boolean | null, newer?: { filed: string } | null } | null} next newer is a report that came out after the letter
      */
     show(next) { x = next; paint(); if (x && x.fund !== true) load(x.sym); },
-    dispose() { disposed = true; },
+    dispose() { disposed = true; watch.disconnect(); },
   };
 }

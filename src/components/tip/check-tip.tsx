@@ -3,18 +3,22 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { NotAdvice } from "@/components/not-advice";
+import { INSIDER_TEST } from "@/lib/chart-rules/insiders";
 import { shortName } from "@/lib/chart-rules/points";
 import { promised, QUESTIONS, TIMES, TIP_TEST, type Card, type Now } from "@/lib/chart-rules/tip";
 import { StockSearch, type Found } from "./stock-search";
 import styles from "./tip.module.css";
 
 type Answer = { symbol: string; name: string; now: Now; cards: Card[] };
+/** What the managers bought. It comes after the rest, because the first look at a company takes a few seconds. */
+type Bought = { big: string; text: string; url: string } | "busy" | "lost" | null;
 const TAG = { look: "Worth a look", good: "Reassuring", unknown: "We don’t know" };
 
 /** "Check a tip": enter a stock somebody recommended, see what the tip left out. Nothing about the member is used or saved. */
 export function CheckTip() {
   const [text, setText] = useState(""), [target, setTarget] = useState(""), [days, setDays] = useState(63);
   const [got, setGot] = useState<Answer | "busy" | null>(null), [wrong, setWrong] = useState("");
+  const [bought, setBought] = useState<Bought>(null);
   const last = useRef(0);
 
   async function check(symbol: string) {
@@ -29,7 +33,10 @@ export function CheckTip() {
     } catch {}
     if (my !== last.current) return; // another stock was asked for since
     setGot(answer);
-    if (!answer) setWrong(problem);
+    if (!answer) return setWrong(problem);
+    setBought("busy");
+    const b: Bought = await fetch(`/api/insiders/${encodeURIComponent(symbol)}`).then((r) => (r.ok ? r.json() : "lost")).catch(() => "lost");
+    if (my === last.current) setBought(b);
   }
 
   /** What was typed can be a ticker or a company's name. */
@@ -70,14 +77,21 @@ export function CheckTip() {
       <div aria-live="polite">
         {got === "busy" && <p className={styles.wait}>Looking it up…</p>}
         {wrong && <p className="notice error">{wrong}</p>}
-        {answer && <Result {...answer} target={price > 0 && isFinite(price) ? price : null} days={days} />}
+        {answer && <Result {...answer} bought={bought} target={price > 0 && isFinite(price) ? price : null} days={days} />}
       </div>
     </main>
   );
 }
 
-function Result({ symbol, name, now, cards, target, days }: Answer & { target: number | null; days: number }) {
-  const all = [promised(now, target, days), ...cards], look = all.filter((c) => c.state === "look").length;
+/** Never "worth a look" or "reassuring": it has meant too little for that. */
+function managers(b: Bought): Card[] {
+  if (!b) return [];
+  const [big, text] = b === "busy" ? ["Reading…", "Going through their reports to the SEC."] : b === "lost" ? ["Not loaded", "It could not be loaded just now."] : [b.big, b.text];
+  return [{ id: "managers", label: "Did its managers buy shares?", big, text, state: b === "lost" ? "unknown" : null, more: typeof b === "object" ? { text: "See the reports", href: b.url } : undefined }];
+}
+
+function Result({ symbol, name, now, cards, bought, target, days }: Answer & { bought: Bought; target: number | null; days: number }) {
+  const all = [promised(now, target, days), ...cards, ...managers(bought)], look = all.filter((c) => c.state === "look").length;
   return (
     <section aria-labelledby="left-out" data-guide="leftout">
       <h2 id="left-out">{shortName(name, symbol)}: {look ? `${look} ${look === 1 ? "thing" : "things"} worth a look` : "nothing stands out"}</h2>
@@ -99,6 +113,7 @@ function Result({ symbol, name, now, cards, target, days }: Answer & { target: n
       <details className={styles.how}>
         <summary>How we work this out</summary>
         <p>The odds of reaching a price are counted, not guessed: how often US stocks moved that far, for their usual swings, from {TIP_TEST.from} to {TIP_TEST.to}. We tried the result on {TIP_TEST.stocks} other stocks, and it was at most {TIP_TEST.off} points off. Companies that have left the market are missing, so the real odds may be a little different.</p>
+        <p>We leave out what managers sold, because they sell for many reasons, such as taxes or a house. The figures on their purchases come from {INSIDER_TEST.from} to {INSIDER_TEST.to}, for the year after each one, next to stocks of a similar size and past half year.</p>
         <p>Everyone who enters this stock sees the same. We don’t use or save anything about you here, and the price you typed stays in your browser.</p>
       </details>
       <NotAdvice />
