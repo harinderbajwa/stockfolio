@@ -97,6 +97,11 @@ export const STEPS = [
     { id: "leftout", at: "[data-guide=leftout]", title: "What they left out", text: "How often such a price was reached, what already happened, and how easily the price can be moved.", without: "This fills in once you check a stock.", instead: "[data-guide=tip]" },
   ]),
 
+  ...on("Test a rule", "/tip/rule", [
+    { id: "rule", at: "[data-guide=rule]", title: "Have a rule of your own?", text: "Such as a sale after every 10% fall. See what it did with a stock, next to simply holding it.", act: "Pick a stock and change one answer." },
+    { id: "ruled", at: "[data-guide=ruled]", title: "Luck, or a good rule?", text: "The same rule on thousands of companies, also those that vanished. One stock alone proves little." },
+  ]),
+
   ...on("Know what is coming", "/events", [
     { id: "events", at: "[data-guide=events]", title: "What is on the calendar", text: "Reports from your companies and the big economic days, with what each did to the direction." },
     { id: "dates", at: "[data-guide=dates]", title: "Pick your days", text: "Look at this week, a month ahead, or back at what has already happened.", act: "Tap another period." },
