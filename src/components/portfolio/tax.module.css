@@ -3,21 +3,25 @@
 .page h2 { margin: 0; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 .head select { height: 44px; }
-.sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 0; }
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0 0; }
 .sums div { padding: 16px; border: 1px solid var(--rule); }
 .sums dt { font-size: 15px; font-weight: 600; }
-.sums dd { margin: 6px 0 0; font: 300 clamp(30px, 4vw, 46px)/1.1 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.sums .bad { border-color: var(--down); }
-.sums .bad dd { color: var(--down); }
+.sums dd { margin: 6px 0 0; font: 300 clamp(26px, 2.8vw, 34px)/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sums dd + dd { margin: 4px 0 0; font: inherit; font-size: 14px; letter-spacing: 0; color: var(--mute); }
+.sums .up dd { color: var(--up); }
+.sums .down dd { color: var(--down); }
+.sums .key { border-color: var(--ink); }
 .today { display: grid; gap: 14px; }
 .today > * { margin: 0; }
-.asks { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.asks { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .asks select { height: 44px; max-width: 100%; }
 .asks small { font-size: 14px; color: var(--mute); }
 .after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; padding: 20px; border: 1px solid var(--ink); }
 .after span { display: block; }
 .after p { margin: 0 0 6px; }
+.after p:empty { display: none; }
 .left { display: block; margin: 4px 0 6px; font: 300 clamp(44px, 6vw, 72px)/1.05 var(--wide); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.change { display: block; margin: 8px 0 10px; font: 300 clamp(26px, 3vw, 36px)/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .pair { margin: 0 0 12px; }
 .pair div + div { margin-top: 10px; }
 .pair dt { font-size: 14px; color: var(--mute); }
@@ -29,7 +33,10 @@
 .pick > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pick button { min-height: 44px; }
 .pick button span { color: var(--mute); }
-.pick button[aria-pressed="true"], .pick button[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.pick .gain span { color: var(--up); }
+.pick .loss span { color: var(--down); }
+.pick .gain[aria-pressed="true"], .pick .gain[aria-pressed="true"]:hover { border-color: var(--up); background: var(--up); color: var(--bg); }
+.pick .loss[aria-pressed="true"], .pick .loss[aria-pressed="true"]:hover { border-color: var(--down); background: var(--down); color: var(--bg); }
 .pick button[aria-pressed="true"] span { color: inherit; }
 .under { max-width: 70ch; margin: 6px 0 12px; color: var(--mute); }
 .clear { margin: 0; font-size: 18px; }
@@ -55,8 +62,9 @@
   .after { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .asks select { width: 100%; }
   .sums { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .sums div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 10px 12px; }
   .sums dd { margin: 0; font-size: 28px; }
+  .sums dd + dd { flex-basis: 100%; }
   .rows a { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 4px; }
   .what { grid-row: 2; grid-column: 1 / -1; }
   .big { max-width: 170px; }

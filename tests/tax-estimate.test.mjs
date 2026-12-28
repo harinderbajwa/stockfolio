@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ifSold, RATES, ratesOf, yearTax } from "../src/lib/tax-estimate.mjs";
+import { ifSold, onSales, RATES, ratesOf, yearTax } from "../src/lib/tax-estimate.mjs";
 
 const near = (a, b, within = 0.01) => assert.ok(Math.abs(a - b) < within, `${a} is not ${b}`);
 const tax = (more) => yearTax({ year: "2026", status: "single", income: 0, short: 0, long: 0, ...more }).tax;
@@ -53,6 +53,14 @@ test("the 3.8% tax counts from $200,000 for a single person", () => {
   const more = (income, long) => tax({ income, long }) - tax({ income });
   near(more(195000, 10000), 1500 + 5000 * 0.038);
   near(more(300000, 10000), 1500 + 380);
+});
+
+test("selling nothing more, and selling at a loss after gains", () => {
+  const year = { year: "2026", status: "single", income: 106100, short: 10000, long: 0 };
+  near(onSales(year).pay, 14512); near(onSales(year).sales, 2200);
+  const r = ifSold([lot("AAA", 100, 100, "2026-02-01", "2027-02-02")], [], () => 20, { ...who, short: 10000 });
+  near(r.tax, -8000 * 0.22);
+  near(onSales({ ...year, short: -5000 }).sales, -660);
 });
 
 test("a year without rates uses the newest before it", () => {
