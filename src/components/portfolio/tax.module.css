@@ -23,6 +23,18 @@
 .after .change { margin: -20px -20px -16px 0; padding: 20px 20px 16px; background: var(--ink); color: var(--bg); }
 .after p { max-width: 80ch; margin: 0 0 6px; }
 .after p:last-child { margin: 0; }
+.after h3 { margin: 4px 0 10px; font-size: 18px; }
+.after .pair { display: block; max-width: 820px; margin: 0 0 10px; }
+.pair div + div { margin-top: 8px; }
+.after .pair dt { font-size: 14px; font-weight: 400; }
+.after .pair dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 2px 0 0; font-size: 24px; }
+.pair b { min-width: 110px; font-weight: 300; text-align: right; }
+.pair i { min-width: 2px; height: 20px; background: var(--ink); }
+.pair .loss i { background: var(--down); }
+.pair .gain i { background: var(--up); }
+.pair .loss b { color: var(--down); }
+.pair .gain b { color: var(--up); }
+.after .sum { margin-bottom: 16px; font-size: 18px; }
 .pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick button { min-height: 44px; }
 .pick button span { color: var(--mute); }

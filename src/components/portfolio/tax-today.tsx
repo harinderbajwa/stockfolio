@@ -67,6 +67,7 @@ export function TaxToday({ tax, price, today, day, picked, pick }: { tax: TaxDat
   const selling = stocks.filter((s) => picked.selling.includes(s)), x = ifSold(tax.lots.filter((l) => selling.includes(l.s)), tax.recent, price, { today, ...me });
   const { sales, pay } = onSales({ year, ...me }), rest = tens(pay), now = tens(sales), after = tens(sales + x.tax), change = after - now, saves = x.tax - x.taxLong;
   const gain = (s: string) => tax.lots.reduce((t, l) => (l.s === s ? t + l.shares * (price(s)! - l.paid) : t), 0);
+  const made = tens(selling.reduce((t, s) => t + gain(s), 0)), left = made - change, most = Math.max(Math.abs(made), Math.abs(change), 1), bar = (v: number) => ({ width: `${(Math.abs(v) / most) * 100}%` });
 
   return (
     <section aria-labelledby="tax-today" className={styles.today}>
@@ -84,6 +85,14 @@ export function TaxToday({ tax, price, today, day, picked, pick }: { tax: TaxDat
               {selling.length > 0 && <div><dt>If you sold {selling.length === 1 ? selling[0] : `these ${selling.length}`}</dt><dd>{signed(after)}</dd></div>}
               {selling.length > 0 && <div className={styles.change}><dt>Difference</dt><dd>{change ? `${usd(Math.abs(change), 0)} ${change < 0 ? "lower" : "higher"}` : "None"}</dd></div>}
             </dl>
+            {selling.length > 0 && <>
+              <h3>{made < 0 ? "The loss" : "The gain"} against the tax</h3>
+              <dl className={styles.pair}>
+                <div className={made < 0 ? styles.loss : styles.gain}><dt>{made < 0 ? "Loss" : "Gain"} on {selling.length === 1 ? selling[0] : `these ${selling.length}`} at today’s price</dt><dd><i aria-hidden="true" style={bar(made)} /><b>{signed(made)}</b></dd></div>
+                <div><dt>{change < 0 ? "Tax you’d save" : "Tax it would add"}</dt><dd><i aria-hidden="true" style={bar(change)} /><b>{usd(Math.abs(change), 0)}</b></dd></div>
+              </dl>
+              <p className={styles.sum}>{left ? <>With the tax counted, you’d be about <b>{usd(Math.abs(left), 0)} {left < 0 ? "down" : "up"}</b> on {selling.length === 1 ? "it" : "them"}.</> : "With the tax counted, you’d be about even."}</p>
+            </>}
             {Math.min(now, after) < 0 && <p>A minus is taken off your income tax.</p>}
             <p><b>Your income tax</b> is separate: about {signed(rest)}{selling.length ? ", the same either way" : ""}. Both together: {selling.length && change ? `${signed(rest + after)} instead of ${signed(rest + now)}` : signed(rest + now)}.</p>
             {selling.length > 0 && <p>You’d get about {about(x.worth)} from the sale.</p>}
