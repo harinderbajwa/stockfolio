@@ -88,11 +88,12 @@
 .sf-charts :is(.pl-hit, .pl-beside)[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
 .sf-charts .pl-hit { left: 86%; padding: 0 9px; transform: translate(-50%, -50%); }
 .pl-hit b { font-size: 17px; }
-.pl-grip .slim { display: none; }
+:is(.pl-grip, .pl-beside) .slim { display: none; }
 .sf-charts .pl-beside { left: 8px; display: flex; align-items: center; gap: 8px; padding: 0 6px; }
 .pl-beside i { width: 22px; border-top: 2.5px dashed currentColor; }
 .pl-tag { position: absolute; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .pl-tag.end { z-index: 1; right: 8px; padding: 0 4px; background: var(--bg); }
+.pl-tag.named { z-index: 1; right: 30%; padding: 0 5px; background: var(--bg); font-size: 13px; font-weight: 600; }
 .pl-tag.from, .pl-tag.soon { bottom: 6px; padding: 0 6px; color: var(--mute); }
 .pl-tag.from { left: 8px; background: var(--bg); }
 .pl-tag.soon { left: 71%; }
@@ -367,8 +368,8 @@
   .pl-tag.soon { left: 70%; padding: 0 0 0 5px; font-size: 13px; }
   .sf-charts .pl-hit { left: 87%; padding: 3px 5px; font-size: 13px; }
   .pl-hit b { display: block; font-size: 16px; }
-  .pl-grip .wide { display: none; }
-  .pl-grip .slim { display: inline; }
+  :is(.pl-grip, .pl-beside) .wide { display: none; }
+  :is(.pl-grip, .pl-beside) .slim { display: inline; }
   .sf-charts .pl-grip.new { left: 27%; }
   .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: -20px; }
   .sf-charts .pl-tiles button { padding: 7px 6px 8px 12px; }

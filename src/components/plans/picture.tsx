@@ -33,7 +33,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, item, stor
     const far = Math.max(tall, now * 0.1), extra = [below, above].filter((v): v is number => v != null && v > Math.min(...own) - far && v < Math.max(...own) + far);
     const beside = like != null && like < Math.max(...own) + far ? market!.line.map((p) => p.v) : [];
     const all = [...own, ...extra, ...beside], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || tall) * 0.13;
-    const top = hi + pad, floor = lo - pad * 1.5;
+    const top = hi + pad * (beside.length ? 1.7 : 1), floor = lo - pad * 1.5;
     return [ride ? Math.min(floor, top - (top - ride.low) / 0.77) : floor, top]; // room for two lines of words under the range
   }
   const [lo, hi] = frozen ?? domain(), y = (v: number) => +(((hi - v) / (hi - lo)) * 100).toFixed(2), f = (v: number) => v.toFixed(2), seen = (v: number | null): v is number => v != null && v > lo && v < hi;
@@ -47,6 +47,10 @@ export function Picture({ sym, name, past, span, now, outlook, about, item, stor
   }
 
   const path = market && like != null && seen(like) ? market.line.filter((p) => p.v > lo && p.v < hi).map((p, i) => `${i ? "L" : "M"}${f(p.at * X)} ${y(p.v)}`).join("") : "";
+
+  // The line's name goes over its end, or under it when the stock did better, clear of the ball.
+  const over = like != null && like >= now, end = path ? market!.line.filter((p) => p.at > 0.78 && p.v > lo && p.v < hi).map((p) => y(p.v)) : [];
+  const named = over ? Math.min(...end, y(now) - 6) : Math.min(Math.max(...end, y(now) + 6), 82);
 
   const usual = now > 60 ? 1 : now > 10 ? 0.5 : 0.05, step = (hi - lo) / usual < 30 ? usual / 10 : usual, tidy = (v: number) => String(+(Math.round(v / step) * step).toFixed(2));
   /** Moves a line. Past today's price it watches the other side, unless that side has its own line. */
@@ -85,10 +89,11 @@ export function Picture({ sym, name, past, span, now, outlook, about, item, stor
   const spot = [73, 3, 21, 39, 55].find((t) => taken.every((k) => t + 14 <= k || t >= k + 16)) ?? 73;
   return (
     <div className="pl-pic" ref={box} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
-      <svg role="img" aria-label={`${name}: ${span.past.toLowerCase()}, now ${usd(now)}${ride ? `, likely between ${about(ride.low)} and ${about(ride.high)} ${span.within}${outlook!.note ? `, ${outlook!.note}` : ""}` : ""}${path ? `. If it had moved like the market since its high: ${about(like!)}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg role="img" aria-label={`${name}: ${span.past.toLowerCase()}, now ${usd(now)}${ride ? `, likely between ${about(ride.low)} and ${about(ride.high)} ${span.within}${outlook!.note ? `, ${outlook!.note}` : ""}` : ""}${path ? `. If it had moved like the S&P 500 since its high: ${about(like!)}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none">
         <path d={side} className="side" /><path d={front} className="front" /><path d={fanSide} className="fanside" /><path d={fan} className="fan" />
         {path && <><path d={path} className="market under" /><path d={path} className="market" /></>}
       </svg>
+      {path && <div className="pl-tag named" style={{ top: `${named}%`, transform: over ? "translateY(-108%)" : "translateY(8%)" }}>S&amp;P 500</div>}
       {ride ? <>
         <div className="pl-tag end" style={{ top: `${y(ride.high)}%`, transform: "translateY(-112%)" }}>Likely high <b>{about(ride.high)}</b></div>
         <div className="pl-tag end" style={{ top: `${y(ride.low)}%`, transform: "translateY(12%)" }}>Likely low <b>{about(ride.low)}</b></div>
@@ -106,7 +111,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, item, stor
         aria-label="Set a price to watch. Drag, or press the up and down arrow keys."><Arrows /><span className="wide">Drag me to a price to watch</span><span className="slim">Price to watch</span></button>}
       <div className="pl-tag soon">{span.name}<span>{outlook?.note.startsWith("with") ? ", report due" : ", up or down"}</span></div>
       {([["above", above], ["below", below]] as const).map(([kind, v]) => v != null && !seen(v) && <div key={kind} className={`pl-tag off ${kind}`}>{kind === "above" ? "↑" : "↓"} Look again {kind} {neat(v)}</div>)}
-      {market && <button type="button" className="pl-beside" style={{ top: `${spot}%` }} aria-expanded={open === "fall"} aria-controls="pl-detail" onClick={() => show("fall")}>{path ? <><i aria-hidden="true" /><span>With the market: <b>{about(like!)}</b></span></> : <span>{market.word}</span>}</button>}
+      {market && <button type="button" className="pl-beside" style={{ top: `${spot}%` }} aria-expanded={open === "fall"} aria-controls="pl-detail" onClick={() => show("fall")}>{path ? <><i aria-hidden="true" /><span><span className="wide">If it moved like the S&amp;P 500</span><span className="slim">Like the S&amp;P 500</span>: <b>{about(like!)}</b></span></> : <span>{market.word}</span>}</button>}
       <div className="pl-tag from">{span.bars || past.length >= span.back * 0.97 ? span.past : `Since ${day(past[0].t)}`}</div>
     </div>
   );
