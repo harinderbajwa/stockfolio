@@ -19,15 +19,21 @@ const shares = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigi
 const list = (names: string[]) => (names.length > 8 ? `${names.slice(0, 8).join(", ")} and ${names.length - 8} more` : names.join(", "));
 const money = (n: number) => usd(n, 0);
 
-export function TaxTab({ quotes }: { quotes: Record<string, Quote> | null }) {
+/** What the member's uploaded trades say about their taxes, and a way to ask again after a failure. */
+export function useTaxAnswer() {
   const [got, setGot] = useState<TaxAnswer | "failed" | null>(null), [tries, setTries] = useState(0);
   useEffect(() => {
     const stop = new AbortController();
     fetch("/api/portfolio/tax", { signal: stop.signal }).then((r) => (r.ok ? r.json() : "failed")).then(setGot).catch(() => { if (!stop.signal.aborted) setGot("failed"); });
     return () => stop.abort();
   }, [tries]);
+  return [got, () => { setGot(null); setTries((n) => n + 1); }] as const;
+}
+
+export function TaxTab({ quotes }: { quotes: Record<string, Quote> | null }) {
+  const [got, again] = useTaxAnswer();
   if (got === null) return <p className="muted" role="status">Going through your trades…</p>;
-  if (got === "failed") return <p className="notice error" role="alert">Could not read your trades. <button type="button" onClick={() => { setGot(null); setTries((n) => n + 1); }}>Try again</button></p>;
+  if (got === "failed") return <p className="notice error" role="alert">Could not read your trades. <button type="button" onClick={again}>Try again</button></p>;
   if (!got.tax) return (
     <div className="card">
       <h2>Two dates that change your taxes</h2>
