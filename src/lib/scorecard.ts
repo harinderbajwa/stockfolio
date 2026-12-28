@@ -4,6 +4,7 @@ import stocks from "../../data/scorecard/stocks.json";
 import { MONTH, readRange, WEEK } from "@/lib/chart-rules/events.js";
 import { QUARTER, readRisk } from "@/lib/chart-rules/risk.js";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
+import { saveFound } from "@/lib/find";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCloses, fetchReportsOf, TtlCache, type Closes } from "@/lib/yahoo";
 
@@ -141,7 +142,9 @@ export async function runScorecard(): Promise<RunResult> {
   if (Date.now() >= market.nextOpen) return done(0, "The market has opened. Ranges are saved after the close.");
   const { error: failed } = await db.from("saved_ranges").upsert(rows, { onConflict: "symbol,made_on,span", ignoreDuplicates: true });
   if (failed) throw new Error(failed.message);
-  return done(rows.length, `Saved ${rows.length} ranges for ${ready.length} stocks.`);
+  // The lists of "Find stocks" for the same day, so that they can be scored with the same results.
+  const lists = await saveFound(day, Object.fromEntries(rows.filter((r) => r.span === QUARTER).map((r) => [r.symbol, r.ride]))).then((n) => (n ? " Saved the lists of Find stocks." : ""), () => " The lists of Find stocks could not be saved.");
+  return done(rows.length, `Saved ${rows.length} ranges for ${ready.length} stocks.${lists}`);
 }
 
 export type Group = {

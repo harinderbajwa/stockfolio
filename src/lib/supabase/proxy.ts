@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/charts", "/portfolio", "/events", "/tip", "/admin", "/account", "/api/prices", "/api/portfolio", "/api/events", "/api/tip", "/api/insiders"];
+const PROTECTED = ["/charts", "/portfolio", "/events", "/find", "/tip", "/admin", "/account", "/api/prices", "/api/portfolio", "/api/events", "/api/find", "/api/tip", "/api/insiders"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 const matches = (path: string, prefixes: string[]) =>

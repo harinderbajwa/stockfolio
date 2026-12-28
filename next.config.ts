@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
     "/api/cron/record": ["./data/company-rating/**/*"],
     "/admin/record": ["./data/company-rating/**/*"],
     "/api/portfolio/ask": ["./data/fund-holdings.json"],
+    "/find": ["./data/company-rating/**/*"],
+    "/api/cron/scorecard": ["./data/company-rating/**/*"],
+    "/admin": ["./data/company-rating/**/*"],
     "/admin/outlooks": ["./data/outlooks/**/*"],
   },
 };
