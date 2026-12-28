@@ -24,6 +24,7 @@ import { mountBadges } from './badges';
 import { mountTabs } from './tabs';
 import { mountMyLists } from './my-lists';
 import { earningsMove, readRisk } from '@/lib/chart-rules/risk';
+import { spanFor } from '@/lib/chart-rules/lose';
 import { readOutlook, SPANS } from '@/lib/chart-rules/outlook';
 
 /**
@@ -736,7 +737,7 @@ export function mountChart(root, features = {}, hold = {}) {
     if (!daily?.length) { means.show(null); return; }
     const x = known(L, role, fr, f, daily, now);
     means.show(basic ? null : { ...x, title: V.title, tone: V.tone });
-    hold.onFacts?.({ ...x, past: pastOf(sym, role.id, daily), outlook: basic ? null : readOutlook(role.id, daily, now, risk.calendar(sym)), name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
+    hold.onFacts?.({ ...x, past: pastOf(sym, role.id, daily), outlook: basic ? null : readOutlook(role.id, daily, now, risk.calendar(sym)), stretch: basic ? null : readOutlook(spanFor(role.id), daily, now, risk.calendar(sym)), name: meta(sym).n, pos, answered: holdings.ready(), basic, own: !!imported[sym], loading: !basic && x.info === undefined });
   }
   async function ladderRead(sym) {
     if (!frameCache[sym]) { ladderPaint = () => {}; hold.onFacts?.(null); }

@@ -133,6 +133,20 @@
 .pl-proof .balls i { box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--mute); border-radius: 50%; }
 .pl-proof .balls .on { border: 0; background: var(--ball); }
 
+/* what could I lose: an amount they type, and two falls */
+.pl-lose { display: grid; grid-template-columns: minmax(210px, 270px) minmax(0, 1fr); gap: 10px 36px; padding: 18px 14px; font-size: 15px; line-height: 1.45; }
+.sf-charts .pl-lose h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
+.pl-lose label { display: flex; align-items: center; gap: 10px; }
+.pl-lose label span { display: flex; align-items: center; flex: 0 1 150px; min-height: 44px; padding-left: 12px; border: 1px solid var(--mute); font-size: 18px; font-weight: 600; }
+.pl-lose label span:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sf-charts .pl-lose input { width: 100%; min-width: 0; min-height: 42px; padding: 0 8px 0 2px; border: 0; outline: 0; background: none; color: var(--ink); font: 600 18px var(--sans); }
+.pl-lose small { display: block; margin-top: 4px; font-size: 14px; color: var(--mute); text-wrap: pretty; }
+.pl-lose dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 14px 28px; margin: 0; }
+.pl-lose dl div { padding-left: 14px; border-left: 3px solid var(--rule); }
+.pl-lose dt { font-weight: 600; }
+.pl-lose dd { margin: 0; }
+.pl-lose dd b { margin-right: 12px; font: 300 34px/1.2 var(--wide); letter-spacing: -.045em; color: var(--down); overflow-wrap: anywhere; }
+
 /* facts that point different ways, two by two */
 .pl-conflict { display: grid; grid-template-columns: minmax(210px, 270px) minmax(0, 1fr); gap: 10px 36px; box-sizing: border-box; padding: 14px; font-size: 15px; line-height: 1.45; }
 .sf-charts .pl-conflict h2 { margin: 0 0 3px; font-size: 20px; line-height: 1.3; }
@@ -316,13 +330,13 @@
 
 @media (max-width: 1020px) {
   .pl-two { grid-template-columns: minmax(0, 1fr); }
-  .pl-plan, .pl-conflict, .pl-past-cases { grid-template-columns: minmax(0, 1fr); }
+  .pl-plan, .pl-lose, .pl-conflict, .pl-past-cases { grid-template-columns: minmax(0, 1fr); }
   .pl-around, .pl-case { grid-column: 1; }
   .pl-years { margin-top: 0; }
   .pl-detail { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 }
 @media (max-width: 860px) {
-  .pl-conflict, .pl-past-cases { padding-inline: 0; }
+  .pl-lose, .pl-conflict, .pl-past-cases { padding-inline: 0; }
   .pl-case { grid-template-columns: minmax(0, 1fr); }
   .pl-case summary, .pl-links a { min-height: 44px; line-height: 44px; }
   .pl-around details { flex-basis: 100%; }

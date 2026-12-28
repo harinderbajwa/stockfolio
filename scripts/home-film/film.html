@@ -42,6 +42,7 @@
 <div class="s" id="s-range"><h2 class="abs" id="t4" style="left:120px;top:90px;font-size:72px">How far may it move?</h2><svg class="layer" id="fan" viewBox="0 0 1920 1080"></svg>
   <div class="abs" id="hi" style="right:120px;top:300px;text-align:right;font-size:32px">Likely high<br><b class="w" style="font-size:76px">$62</b></div>
   <div class="abs" id="lo" style="right:120px;top:842px;text-align:right;font-size:32px">Likely low<br><b class="w" style="font-size:76px">$47</b></div>
+  <div class="abs" id="thou" style="left:1096px;top:890px;font-size:32px">$1,000 would lose<br><b class="w" style="font-size:76px;color:var(--down)">$130</b></div>
   <p class="fine" style="bottom:auto;top:190px">Made-up company and figures</p></div>
 <div class="s night" id="s-plan" style="background:#0c1f1a">
   <h2 class="abs" id="q1" style="left:120px;top:110px;font-size:72px">Why do you want Harbor Foods?</h2>
@@ -151,7 +152,7 @@ const DRAW = {
     rise("t4", t, .1); way(t, [[0, 170, 398, 46], [1.1, NOW[0], NOW[1], 40]]);
     for (const r of $("fan").children) if (r.at < 1040) { const v = p(t, .2 + r.at / 1600, .9 + r.at / 1600, out), y = past(r.at); r.setAttribute("y", mix(1080, y, v)); r.setAttribute("height", 1080 - y); }
     fan.forEach((r, i) => { const v = p(t, 1.4 + i * .035, 2.1 + i * .035, out), w = Math.sqrt((i + 1) / fan.length), h = 26 + 210 * w; r.setAttribute("y", NOW[1] - h * v); r.setAttribute("height", 2 * h * v); r.style.opacity = v * .85; });
-    rise("hi", t, 2.6); rise("lo", t, 2.9);
+    rise("hi", t, 2.6); rise("lo", t, 2.9); rise("thou", t, 3.5);
   },
   plan: (t, n) => { // the plan: tap, drag, mail
     const two = n * .3, mail = n * .66; $("s-plan").style.clipPath = `circle(${p(t, 0, .9) * 2200}px at ${NOW[0]}px ${NOW[1]}px)`;
