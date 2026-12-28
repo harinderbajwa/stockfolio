@@ -1,6 +1,7 @@
 import "server-only";
 import type { Company, Series } from "@/lib/market";
 import type { Past } from "@/lib/results";
+import { nightPrice } from "@/lib/night.mjs";
 import { latestExtended, type Extended } from "@/lib/session";
 
 // Server-side helpers for Yahoo Finance's public chart, spark and search endpoints.
@@ -133,7 +134,7 @@ export async function fetchPast(sym: string): Promise<Past> {
 export type Quote = { s: string; price: number; prev: number | null; /** when that price was made, in seconds since 1970 */ at: number | null; /** the market is open now */ open: boolean; /** an ETF, which already spreads money over many companies */ fund: boolean; /** latest trade outside regular hours, while the market is closed */ ext: Extended | null; /** lowest price of that trading day, and when the day began */ low: { price: number; since: number } | null };
 
 /**
- * Latest regular price, previous close and any later pre-market or after-hours price, for up
+ * Latest regular price, previous close and any later pre-market, after-hours or overnight price, for up
  * to 20 symbols in one request. The 5 minute candles are there for the last of these: they
  * say when the trade was made, which Yahoo's own summary fields do not.
  */
@@ -145,11 +146,13 @@ export async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
     const res = r?.response?.[0], m = res?.meta;
     if (!m || typeof m.regularMarketPrice !== "number") continue;
     const hours = m.currentTradingPeriod?.regular;
+    const ext = m.hasPrePostMarketData && m.regularMarketTime
+      ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, hours, now) : null;
+    const night = m.hasPrePostMarketData ? nightPrice(m.fulldayPrice, m.regularMarketPrice, ext?.price ?? null, now, m.currentTradingPeriod?.pre?.start) : null;
     out.push({
       s: r.symbol, price: m.regularMarketPrice, prev: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null, fund: m.instrumentType === "ETF",
       at: m.regularMarketTime ?? null, open: !!hours && now >= hours.start && now < hours.end,
-      ext: m.hasPrePostMarketData && m.regularMarketTime
-        ? latestExtended(res.timestamp ?? [], res.indicators?.quote?.[0]?.close ?? [], m.regularMarketTime, hours, now) : null,
+      ext: night == null ? ext : { price: night, at: null, session: "night" },
       low: typeof m.regularMarketDayLow === "number" && hours && hours.start <= (m.regularMarketTime ?? 0) ? { price: m.regularMarketDayLow, since: hours.start } : null,
     });
   }

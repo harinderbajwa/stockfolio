@@ -67,7 +67,7 @@ export function PortfolioPlans(props: Props) {
           <p className={base.worth}><span>Worth today</span><b>{!quotes ? "…" : totals.worth ? usd(totals.worth, 0) : "–"}</b></p>
           <Money label="Since you bought" value={totals.gain} part={totals.gainPct} />
           <Money label="Latest trading day" value={totals.day} part={totals.dayPct} />
-          {outside && <Money label={`${SESSION_NAMES[outside.session]}, ${extendedTime(outside.at)}`} value={outside.change} part={outside.part} />}
+          {outside && <Money label={`${SESSION_NAMES[outside.session]}${outside.at == null ? "" : `, ${extendedTime(outside.at)}`}`} value={outside.change} part={outside.part} />}
         </div>}
       </section>
 

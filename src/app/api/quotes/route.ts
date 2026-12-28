@@ -3,8 +3,8 @@ import { getQuotes } from "@/lib/quotes";
 import { createClient } from "@/lib/supabase/server";
 import { TICKER_RE } from "@/lib/yahoo";
 
-// Latest price and previous close, plus any pre-market or after-hours price while the market
-// is closed: /api/quotes?s=AAPL,MSFT (at most 100). Prices come from Yahoo Finance and may
+// Latest price and previous close, plus any pre-market, after-hours or overnight price while the
+// market is closed: /api/quotes?s=AAPL,MSFT (at most 100). Prices come from Yahoo Finance and may
 // be delayed.
 export async function GET(req: NextRequest) {
   const supabase = await createClient();

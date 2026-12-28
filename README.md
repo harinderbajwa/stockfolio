@@ -289,7 +289,7 @@ src/app/admin/               Admin area
 src/app/api/prices/[symbol]/ Daily prices for signed-in users (Yahoo, else the snapshot)
 src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
-src/app/api/quotes/          Latest prices, with pre-market and after-hours
+src/app/api/quotes/          Latest prices, with pre-market, after-hours and overnight
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
 src/app/api/cron/changes/    The morning email when something changed (needs CRON_SECRET)
@@ -303,6 +303,7 @@ src/lib/brokers/             Schwab, SnapTrade, helper keys, checks on imported 
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/session.ts           Pre-market and after-hours prices
+src/lib/night.mjs            Overnight prices, 9 PM to 4 AM ET (tests/night.test.mjs)
 src/lib/quotes.ts            Latest prices, shared by all members
 src/lib/live-quotes.ts       Keeps the prices on a page current
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches
