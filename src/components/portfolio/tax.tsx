@@ -6,6 +6,7 @@ import type { TaxAnswer } from "@/app/api/portfolio/tax/route";
 import type { Quote } from "@/lib/portfolio";
 import { countdown, daysTo, lastDay, trapped, type Blocked, type Buy, type TaxDates } from "@/lib/tax-dates.mjs";
 import { chart, usd } from "./portfolio";
+import { TaxToday } from "./tax-today";
 import styles from "./tax.module.css";
 
 // "Tax dates" on Portfolio: what this year's sales come to, where the 30-day rule blocks a loss, and which shares are
@@ -41,7 +42,7 @@ export function TaxTab({ quotes }: { quotes: Record<string, Quote> | null }) {
 function Dates({ got, tax, quotes }: { got: TaxAnswer; tax: TaxDates; quotes: Record<string, Quote> | null }) {
   const today = got.today, now = today.slice(0, 4), years = Object.keys(tax.years).sort(), before = String(Number(now) - 1);
   const [year, setYear] = useState(!tax.years[now] && tax.years[before] ? before : now); // in January, last year is still the one to file
-  const y = tax.years[year] ?? { gains: 0, losses: 0, blocked: 0, unknown: [] }, last = lastDay(Number(now));
+  const y = tax.years[year] ?? { gains: 0, losses: 0, blocked: 0, unknown: [] as string[] }, last = lastDay(Number(now));
   const price = (s: string) => quotes?.[s]?.price ?? null;
   const caught = trapped(tax, price, got.today).filter((t) => t.loss >= 1), open = tax.open.filter((o) => o.loss >= 1), blocked = tax.blocked.filter((b) => b.day.startsWith(year) && b.later + b.gone >= 1);
   const next = countdown(tax.lots, got.today);
@@ -49,7 +50,8 @@ function Dates({ got, tax, quotes }: { got: TaxAnswer; tax: TaxDates; quotes: Re
     y.unknown.length && `${list(y.unknown)}: sold in ${year}, but we don’t know what was paid`, got.off.length && `${list(got.off)}: switched off on your account page`].filter(Boolean);
 
   return (
-    <div className={styles.page} data-part="Tax dates">
+    <div className={styles.page} data-part="Taxes">
+      <TaxToday tax={tax} price={price} today={today} day={(d) => day(d, today)} />
       <section aria-labelledby="tax-year">
         <div className={styles.head}>
           <h2 id="tax-year">Your sales in {year}</h2>

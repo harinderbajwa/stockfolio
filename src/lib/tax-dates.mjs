@@ -35,7 +35,7 @@ export function yearOn(bought) {
  * @typedef {{ s: string, day: string, loss: number, free: string }} Open a loss that counts for now, and the first day a purchase no longer touches it
  * @typedef {{ s: string, account: string, shares: number, paid: number, from: string, year: string }} Lot shares still held in a taxable account. paid: per share, with blocked losses added. year: see yearOn
  * @typedef {{ s: string, shares: number, free: string } & Buy} Recent shares bought in the last 30 days that have not blocked a loss yet
- * @typedef {{ gains: number, losses: number, blocked: number, unknown: string[] }} Year
+ * @typedef {{ gains: number, losses: number, blocked: number, short: number, long: number, unknown: string[] }} Year short, long: gains less losses that count, of shares held up to a year and for longer
  * @typedef {{ years: Record<string, Year>, blocked: Blocked[], open: Open[], lots: Lot[], recent: Recent[], undated: string[] }} TaxDates undated: held, but the price or the day of a purchase is not in the report
  */
 
@@ -46,7 +46,7 @@ export function readTaxDates(accounts, today) {
   const byStock = new Map();
   /** @type {TaxDates} */
   const out = { years: {}, blocked: [], open: [], lots: [], recent: [], undated: [] };
-  const year = (/** @type {string} */ d) => (out.years[d.slice(0, 4)] ??= { gains: 0, losses: 0, blocked: 0, unknown: [] });
+  const year = (/** @type {string} */ d) => (out.years[d.slice(0, 4)] ??= { gains: 0, losses: 0, blocked: 0, short: 0, long: 0, unknown: [] });
   const undated = new Set();
   for (const a of accounts) for (const p of a.pieces) {
     if (p.paid == null) { // came without a price, such as from another broker: not a purchase on that day either
@@ -67,13 +67,13 @@ export function readTaxDates(accounts, today) {
     /** @type {Map<string, Blocked>} */
     const rows = new Map();
     while (sales.length) {
-      const sale = /** @type {Part} */ (sales.shift()), day = /** @type {string} */ (sale.to), got = /** @type {number} */ (sale.got), y = year(day);
+      const sale = /** @type {Part} */ (sales.shift()), day = /** @type {string} */ (sale.to), got = /** @type {number} */ (sale.got), y = year(day), term = day >= yearOn(sale.counted) ? "long" : "short";
       const each = sale.paid - got;
       if (sale.blocked?.row.day.startsWith(day.slice(0, 4))) { // that loss is part of this sale now
         const back = sale.blocked.each * sale.shares;
         y.blocked -= back; sale.blocked.row.later -= back;
       }
-      if (each <= 0) { y.gains -= each * sale.shares; continue; }
+      if (each <= 0) { y.gains -= each * sale.shares; y[term] -= each * sale.shares; continue; }
       let left = sale.shares;
       const first = later(day, -WINDOW), last = later(day, WINDOW);
       for (let i = 0; i < parts.length && left > DUST; i++) {
@@ -100,6 +100,7 @@ export function readTaxDates(accounts, today) {
       }
       if (left <= DUST) continue;
       y.losses += each * left;
+      y[term] -= each * left;
       if (last < today) continue;
       const open = out.open.find((o) => o.s === s);
       if (!open) out.open.push({ s, day, loss: each * left, free: later(last, 1) });
