@@ -28,7 +28,9 @@
 .ways dt input { width: 92px; height: 40px; margin-left: 2px; padding: 0 8px; }
 .ways dd { margin: 4px 0 0; font: 300 clamp(26px, 2.6vw, 34px)/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .ways dd + dd { font: inherit; font-size: 15px; letter-spacing: 0; color: var(--mute); }
-.ways dd b { font-weight: 600; color: var(--ink); }
+.ways dd b { font-weight: inherit; white-space: nowrap; }
+.ways dd i { font-size: .6em; font-style: normal; vertical-align: .2em; }
+.ways dd + dd b { font-weight: 600; }
 .ways ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
 .ways p { margin: 0; font-size: 14px; color: var(--mute); }
 .fine { max-width: 80ch; font-size: 14px; color: var(--mute); }
@@ -39,4 +41,5 @@
   .ways { padding: 16px; }
   .ways dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .ways dt input { width: 76px; }
+  .ways dd { font-size: 22px; } /* room for the arrow and a six-digit loss */
 }
