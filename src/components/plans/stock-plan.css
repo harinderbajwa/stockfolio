@@ -365,8 +365,8 @@
   .pl-pic { height: 250px; margin-inline: -20px; }
   .sf-charts .pl-behind .link { min-height: 44px; }
   .pl-tag.soon { left: 70%; padding: 0 0 0 5px; font-size: 13px; }
-  .sf-charts .pl-hit { left: 85%; padding: 3px 6px; font-size: 13px; }
-  .pl-hit b { display: block; }
+  .sf-charts .pl-hit { left: 87%; padding: 3px 5px; font-size: 13px; }
+  .pl-hit b { display: block; font-size: 16px; }
   .pl-grip .wide { display: none; }
   .pl-grip .slim { display: inline; }
   .sf-charts .pl-grip.new { left: 27%; }

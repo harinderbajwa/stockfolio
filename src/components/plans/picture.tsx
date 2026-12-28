@@ -92,7 +92,7 @@ export function Picture({ sym, name, past, span, now, outlook, about, item, stor
       {ride ? <>
         <div className="pl-tag end" style={{ top: `${y(ride.high)}%`, transform: "translateY(-112%)" }}>Likely high <b>{about(ride.high)}</b></div>
         <div className="pl-tag end" style={{ top: `${y(ride.low)}%`, transform: "translateY(12%)" }}>Likely low <b>{about(ride.low)}</b></div>
-        <button type="button" className="pl-hit" style={{ top: `${(y(ride.high) + y(ride.low)) / 2}%` }} aria-expanded={open === "range"} aria-controls="pl-detail" onClick={() => show("range")}><b>{outlook!.inside}%</b> right in tests</button>
+        <button type="button" className="pl-hit" style={{ top: `${(y(ride.high) + y(ride.low)) / 2}%` }} aria-expanded={open === "range"} aria-controls="pl-detail" onClick={() => show("range")}><b>{outlook!.inside}% chance</b> in this range</button>
       </> : <div className="pl-norange">{outlook?.why || "We have no tested range for this one."}</div>}
       <div className="ball pl-ball" style={{ left: `${X}%`, top: `${y(now)}%` }} />
       {([["above", above], ["below", below]] as const).map(([kind, v]) => seen(v) && (
