@@ -31,6 +31,8 @@
 .ways dd b { font-weight: inherit; white-space: nowrap; }
 .ways dd i { font-size: .6em; font-style: normal; vertical-align: .2em; }
 .ways dd + dd b { font-weight: 600; }
+.ways dl + div { margin-bottom: 16px; }
+.ways .add { min-height: 0; padding: 0; border: 0; background: none; color: var(--slate); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ways ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
 .ways p { margin: 0; font-size: 14px; color: var(--mute); }
 .fine { max-width: 80ch; font-size: 14px; color: var(--mute); }
