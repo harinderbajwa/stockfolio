@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { answersOf, EVERY, GROWTH_TEST, namesOf, pick, QUESTIONS, salesInDoubt } from "../src/lib/chart-rules/find.js";
+import { answersOf, catchesOf, EVERY, GROWTH_TEST, namesOf, pick, priceOf, QUESTIONS, salesInDoubt, shareOf, WANTS } from "../src/lib/chart-rules/find.js";
 
 const bit = (id) => QUESTIONS.find((q) => q.id === id).bit;
 const today = "2027-01-10";
@@ -50,4 +50,18 @@ test("questions have their own bit, and the growth figure is what the data says"
   const rows = JSON.parse(readFileSync(new URL("../data/growth-odds.json", import.meta.url))).years["1"];
   const again = (from) => { const r = Object.entries(rows).filter(([k]) => k.length === 1 && k >= from).map(([, x]) => x); return Math.round(r.reduce((t, x) => t + x.share[10] * x.cases, 0) / r.reduce((t, x) => t + x.cases, 0) / 10); };
   assert.deepEqual([again("3"), again("0")], [GROWTH_TEST.again, GROWTH_TEST.all]);
+});
+
+test("every want has its cost, and every stock its catches", () => {
+  const s = (yes, known = EVERY) => ({ s: "X", name: "X", yes, known });
+  const [calm, growing, price, strong] = ["calm", "growing", "price", "strong"].map(bit);
+  assert.deepEqual(WANTS.map((q) => q.bit), [calm, growing, price, strong]);
+  assert.deepEqual(catchesOf(s(EVERY & ~calm)).map((q) => q.id), ["calm"]);
+  assert.deepEqual(catchesOf(s(calm, calm | price)).map((q) => q.id), ["price"]); // what we can't tell is not a catch
+  // of four growing stocks one is calm, and all are strong; of the four others all are calm
+  const all = [s(growing | strong | calm), s(growing | strong), s(growing | strong), s(growing | strong), ...Array(4).fill(s(calm | strong))];
+  const cost = priceOf(all, growing);
+  assert.deepEqual([cost.q.id, cost.here, cost.all], ["calm", 25, 63]);
+  assert.equal(priceOf([s(EVERY)], growing), null);
+  assert.equal(shareOf([s(0, 0)], calm), null);
 });

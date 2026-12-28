@@ -64,7 +64,7 @@
   <h1 class="abs" id="n7" style="left:1080px;top:170px;font-size:150px"></h1><p class="abs" id="m7" style="left:1088px;top:350px;width:700px;font-size:34px;color:var(--mute)">prices ended inside our range.<br>We show you the misses too.</p>
   <h2 class="abs" id="x7" style="left:1088px;top:580px;font-size:54px">We don’t trade for you.</h2><h2 class="abs" id="y7" style="left:1088px;top:680px;font-size:54px">We never sell your data.</h2>
   <p class="fine" style="left:1088px">Test on past prices: 320 US stocks, 1995 to 2026, three months ahead</p></div>
-<div class="s" id="s-list"><h2 class="abs" id="t9" style="left:220px;top:104px;font-size:76px">What matters to you?</h2><div id="wants"></div>
+<div class="s" id="s-list"><h2 class="abs" id="t9" style="left:220px;top:104px;font-size:76px">What do you want most?</h2><h2 class="abs" id="k9" style="left:120px;top:480px;font-size:44px">What can’t you live with?</h2><div id="wants"></div>
   <h1 class="abs" id="n9" style="left:120px;top:720px;font-size:190px"></h1><h2 class="abs" id="m9" style="left:600px;top:812px;font-size:54px;color:var(--mute)">large US stocks</h2><p class="fine" style="left:auto;right:120px">Made-up figures</p></div>
 <div class="s" id="s-noise"><div id="tabs"></div><div class="abs" id="odds" style="left:0;right:0;top:250px;text-align:center"><p style="font-size:36px;color:var(--mute)">Reaching $65 within 3 months</p><h1 style="font-size:150px;margin:14px 0 20px">About 1 in 13</h1><p style="font-size:26px;color:var(--mute)">Made-up company and figures</p></div><h2 class="abs" id="h8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">The homework is done.<br>Your plan is watched for you.</h2><h2 class="abs" id="g8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">Think of the last time<br>you sold in a panic.</h2><h1 class="abs" id="a8" style="left:0;right:0;top:300px;text-align:center;font-size:92px">What would a clear head<br>have been worth?</h1></div>
 <div class="s" id="s-home"><img class="abs" id="hills" style="left:-77px;top:0;height:1080px;transform-origin:1380px 623px" src="LANDSCAPE">
@@ -117,12 +117,12 @@ for (let i = 0; i < 260; i++) {
 // 8
 const missed = new Set([3, 11, 17, 24, 26, 33, 38, 41, 49, 52, 58, 63, 67, 74, 79, 85, 88, 96]);
 for (let i = 0; i < 100; i++) { const e = document.createElement("div"); e.className = "abs" + (missed.has(i) ? "" : " ballskin"); e.style.cssText = `left:${120 + (i % 10) * 84}px;top:${120 + Math.floor(i / 10) * 84}px;width:60px;height:60px;border-radius:50%;${missed.has(i) ? "border:4px solid var(--down)" : ""}`; $("hundred").append(e); }
-// the list: six wishes, three of them get a tick
-["A calm ride", "A strong company", "Growing sales", "Making money", "More cash than debt", "A low price for its profit"].forEach((h, i) => {
-  const e = document.createElement("div"); e.className = "tile"; e.style.cssText = `left:${120 + (i % 3) * 570}px;top:${270 + Math.floor(i / 3) * 200}px;width:540px;height:170px;border:3px solid var(--rule)`; e.innerHTML = `<b style="font-size:40px;width:400px;margin:14px 0">${h}</b><i style="position:absolute;right:28px;top:40px;width:48px;height:48px;border:3px solid var(--mute);background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 32px Text">✓</i>`; $("wants").append(e);
+// the list: four wishes, one of them picked, and three catches, two of them taken out
+["A calm ride", "Growing sales", "A low price", "A strong company", "Bumpy ride", "Losing money", "A lot of debt"].forEach((h, i) => {
+  const want = i < 4, e = document.createElement("div"); e.className = "tile"; e.style.cssText = `left:${120 + (want ? i * 425 : (i - 4) * 425)}px;top:${want ? 270 : 560}px;width:405px;height:${want ? 170 : 100}px;border:3px solid var(--rule)`;
+  e.innerHTML = `<b style="font-size:${want ? 40 : 32}px;width:${want ? 330 : 360}px;margin:${want ? 14 : 4}px 0">${h}</b>`; $("wants").append(e);
 });
-/** The tiles that get a tick, when, and how many stocks are left. */
-const TICKS = [[1, 1.5, 187], [2, 2.15, 74], [4, 2.8, 21]];
+const TICKS = [[1, 1.5, 187], [4, 2.8, 74], [6, 3.5, 21]];
 // 9
 ["Have you heard about Harbor Foods?", "My cousin is already in", "It will hit $65, trust me", "Tell nobody", "Everyone is talking about it", "Hurry, before Monday", "It can only go up", "The next big thing", "I know somebody who knows", "Last chance"].forEach((h, i) => {
   const e = document.createElement("div"); e.className = "tab"; const [x, y] = [[90, 70], [620, 40], [1180, 90], [60, 560], [560, 600], [1210, 580], [330, 300], [930, 330], [1230, 330], [640, 320]][i];
@@ -183,9 +183,13 @@ const DRAW = {
     way(t, [[0, 960, 620, 70], [.75, 150, 150, 30]]);
     const c = p(t, .7, 3.2, (v) => v); rise("n7", t, .7); $("n7").textContent = `${Math.round(82 * c)} in 100`; rise("m7", t, 1.6); rise("x7", t, n * .53); rise("y7", t, n * .68);
   },
-  list: (t) => { // tap what matters, and the number of stocks shrinks
-    ball(150, 150, 30); rise("t9", t, .15); rise("n9", t, .7); rise("m9", t, .8);
-    [...$("wants").children].forEach((e, i) => { const v = p(t, .3 + i * .07, .8 + i * .07, out), on = p(t, ...(TICKS.filter((k) => k[0] === i).map((k) => [k[1], k[1] + .2])[0] ?? [99, 100])); e.style.opacity = v; e.style.transform = `translateY(${40 * (1 - v)}px) scale(${1 - .03 * Math.sin(Math.PI * on)})`; e.style.borderColor = on > .5 ? "var(--ink)" : "var(--rule)"; e.lastChild.style.background = on > .5 ? "var(--ink)" : "transparent"; e.lastChild.style.color = on > .5 ? "var(--bg)" : "transparent"; });
+  list: (t) => { // pick what you want most, take out what you can't live with, and the number of stocks shrinks
+    ball(150, 150, 30); rise("t9", t, .15); rise("n9", t, .7); rise("m9", t, .8); rise("k9", t, 1.6);
+    [...$("wants").children].forEach((e, i) => {
+      const from = i < 4 ? .3 + i * .07 : 1.7 + i * .07, v = p(t, from, from + .5, out), tick = TICKS.find((k) => k[0] === i), on = tick ? p(t, tick[1], tick[1] + .2) : 0;
+      e.style.opacity = v; e.style.transform = `translateY(${40 * (1 - v)}px) scale(${1 - .03 * Math.sin(Math.PI * on)})`;
+      e.style.background = on > .5 ? "var(--ink)" : ""; e.style.color = on > .5 ? "var(--bg)" : ""; e.style.borderColor = on > .5 ? "var(--ink)" : "var(--rule)"; e.style.textDecoration = on > .5 && i > 3 ? "line-through" : "";
+    });
     let left = 503; for (const [, at, to] of TICKS) left = mix(left, to, p(t, at, at + .5, out)); $("n9").textContent = Math.round(left);
   },
   noise: (t, n) => { // a hot tip, what it left out, and the noise goes away

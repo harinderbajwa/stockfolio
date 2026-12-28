@@ -8,7 +8,7 @@ const PAGES = [
   { href: "/portfolio", name: "Portfolio", icon: <path d="M4 4h9v9H4zM16 4h4v9h-4zM4 16h4v4H4zM11 16h9v4h-9z" /> },
   { href: "/charts", name: "Charts", icon: <><path d="M3 17l5-5 3 3 6-8" /><circle cx="19" cy="5.5" r="2.4" /></> },
   { href: "/events", name: "Events", icon: <><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" /><circle cx="15" cy="15.5" r="1.8" /></> },
-  { href: "/find", name: "Find", icon: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></> },
+  { href: "/find", name: "Find", icon: <><circle className="full" cx="10.5" cy="10.5" r="8.4" /><path d="M16.8 16.8L21.5 21.5" strokeWidth="2.6" /><path className="cut" d="M7 14v-3M10.5 14V8.8M14 14V6.4" /></> },
   { href: "/tip", name: "Tips", icon: <><path d="M4 5h16v11h-8l-4.5 4V16H4z" /><path d="M10 9a2 2 0 1 1 2.8 1.8c-.5.2-.8.5-.8 1.2M12 13.7v.1" /></> },
   { href: "/scorecard", name: "Score", icon: <><circle cx="12" cy="12" r="8.5" /><path d="M8 12.2l2.8 2.8L16 9.5" /></> },
   { href: "/account", name: "Account", icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></> },
