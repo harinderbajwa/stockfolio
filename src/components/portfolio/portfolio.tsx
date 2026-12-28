@@ -9,7 +9,7 @@ import { shareWords } from "@/lib/chart-rules/position";
 import type { RoleId } from "@/lib/hold";
 import { watchQuotes } from "@/lib/live-quotes";
 import { heldFor, outsideHours, sumUp, treemap, type History, type Holding, type Line, type Quote, type StockSignal, type Tone, type Totals } from "@/lib/portfolio";
-import { extendedTime, SESSION_NAMES } from "@/lib/session";
+import { extendedTime, extendedWhen, SESSION_NAMES } from "@/lib/session";
 import styles from "./portfolio.module.css";
 
 // The parts of the portfolio page (plans.tsx puts them together): the prices and totals, the map and the list of
@@ -129,7 +129,7 @@ export function FinePrint({ outside }: { outside: boolean }) {
       <details className={styles.fine}>
         <summary>About these numbers</summary>
         Stocks and ETFs only, without cash or options, so totals can differ from your broker&apos;s. Prices update every 15 seconds while the market is open, and may be delayed.
-        {" "}{outside && "Worth and gains use the last regular price. Pre-market and after-hours prices are shown apart, because few shares trade then. "}
+        {" "}{outside && "Worth and gains use the last regular price. Pre-market, after-hours and overnight prices are shown apart, because few shares trade then. Overnight prices come without a time and can be hours old. "}
         The direction of a stock comes from its price only.
       </details>
     </>
@@ -224,7 +224,7 @@ function StockRow({ l, s, q, quoted, since, top }: { l: Line; s?: StockSignal | 
         <span className={styles.worth}>
           {l.worth != null ? <><b>{usd(l.worth)}</b><span className={styles.meter} title={`${partOf(l.part!)} of your money`}><i style={{ width: `${(l.part! / top) * 100}%` }} /></span></>
             : quoted && <small>{l.shares ? "No price" : "Add your shares"}</small>}
-          {ext && <small className={styles.ext} title={`${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
+          {ext && <small className={styles.ext} title={ext.at == null ? extendedWhen(ext) : `${SESSION_NAMES[ext.session]} at ${extendedTime(ext.at)}`}>{SESSION_NAMES[ext.session]} {usd(ext.price, 2)} <span className={side(moved)}>{pct(moved)}</span></small>}
         </span>
         <span className={styles.gain}>{l.gainPct != null && <><b className={side(l.gainPct)}><i aria-hidden="true">{arrow(l.gainPct)}</i> {pct(l.gainPct)}</b>{l.gain != null && <small>{change(l.gain)}</small>}</>}</span>
         <span className={styles.signal}>

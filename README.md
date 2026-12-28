@@ -226,7 +226,7 @@ Robinhood lets people pick which shares to sell, and the report does not say whi
 
 After an upload the member lands on `/portfolio`, which adds up everything they own (typed or imported) and shows the direction of each stock. It uses the same prices, rules and wording as Charts, for the holding time saved with their account ("My time frame", kept in the Supabase user metadata as `hold_for`, so it needs no migration). Time held and profit on sold stocks come only from an uploaded report.
 
-**The picture follows the time frame** (`src/lib/chart-rules/outlook.js`). "Within a day" shows the past week and the next trading day, "Days to weeks" three months and the next month, "1 to 6 months" a year and the next three months, "6 months or more" five years and the next year. Every range uses the formula of the public scorecard, and `OUTLOOK_TEST` holds what tests on past prices showed for the day and the year. The day and the month need to know whether an earnings report is due; without that answer there is no range. It says how far a price may move, never which way. The chart below starts with the same period (`showRole` in `chart-engine.js`) and keeps another one the member picks until the time frame changes. Periods with fewer than 8 candles are not offered. On the main view it also marks the good and warning signs of "Chart health" with numbers (`drawSigns` in `chart-engine.js`, `badges.js`): a finding in `engine.js` carries a `mark` with its candle and lines, and one without a place, such as the market, is only in the list below. Two dashed lines show the nearest prices where buyers and sellers stepped in before (`levels.js`); like the shapes, they explain and never count.
+**The picture follows the time frame** (`src/lib/chart-rules/outlook.js`). "Within a day" shows the past week and the next trading day, "Days to weeks" three months and the next month, "1 to 6 months" a year and the next three months, "6 months or more" five years and the next year. Every range uses the formula of the public scorecard, and `OUTLOOK_TEST` holds what tests on past prices showed for the day and the year. The day and the month need to know whether an earnings report is due; without that answer there is no range. It says how far a price may move, never which way. The percentage on the range is how often it held in those tests (`outlook.inside`); a tap opens the details. The dashed line shows where the price would be if it had moved like the S&P 500 since its high (`asMarket` in `decide.js`); its label opens that comparison. Both used to be tiles below the picture, and saved research records still hold them as points. The chart below starts with the same period (`showRole` in `chart-engine.js`) and keeps another one the member picks until the time frame changes. Periods with fewer than 8 candles are not offered. On the main view it also marks the good and warning signs of "Chart health" with numbers (`drawSigns` in `chart-engine.js`, `badges.js`): a finding in `engine.js` carries a `mark` with its candle and lines, and one without a place, such as the market, is only in the list below. Two dashed lines show the nearest prices where buyers and sellers stepped in before (`levels.js`); like the shapes, they explain and never count.
 
 **SnapTrade, not in use for now.** The code is kept (`src/lib/brokers/snaptrade.ts`), stays out of the page until its keys are set, and nothing else depends on it. To use it, create a [SnapTrade](https://snaptrade.com) account with a **commercial** API key, add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY` in Vercel, and redeploy. The free plan covers 5 connections, and SnapTrade must approve the site before real members can connect.
 
@@ -289,7 +289,7 @@ src/app/admin/               Admin area
 src/app/api/prices/[symbol]/ Daily prices for signed-in users (Yahoo, else the snapshot)
 src/app/api/bars/[symbol]/   Intraday candles from Yahoo
 src/app/api/search/          Ticker and company-name search (US stocks and ETFs)
-src/app/api/quotes/          Latest prices, with pre-market and after-hours
+src/app/api/quotes/          Latest prices, with pre-market, after-hours and overnight
 src/app/api/cron/alerts/     Scheduled alert job (needs CRON_SECRET)
 src/app/api/cron/weekly/     The weekly email (needs CRON_SECRET)
 src/app/api/cron/changes/    The morning email when something changed (needs CRON_SECRET)
@@ -303,6 +303,7 @@ src/lib/brokers/             Schwab, SnapTrade, helper keys, checks on imported 
 public/stockfolio-helper.mjs The helper members run on their own computer
 src/lib/alerts/              When to check, when to email, the email itself
 src/lib/session.ts           Pre-market and after-hours prices
+src/lib/night.mjs            Overnight prices, 9 PM to 4 AM ET (tests/night.test.mjs)
 src/lib/quotes.ts            Latest prices, shared by all members
 src/lib/live-quotes.ts       Keeps the prices on a page current
 src/lib/yahoo.ts             Yahoo Finance fetch helpers and caches

@@ -11,7 +11,7 @@ import { factVerdict } from '@/lib/chart-rules/facts';
 import { findLevels } from '@/lib/chart-rules/levels';
 import { findShape } from '@/lib/chart-rules/shapes';
 import { compareDrop } from '@/lib/chart-rules/decide';
-import { extendedTime, SESSION_NAMES } from '@/lib/session';
+import { extendedWhen, SESSION_NAMES } from '@/lib/session';
 import { watchQuotes } from '@/lib/live-quotes';
 import { mountWatchlists } from './watchlists';
 import { mountHoldings } from './holdings';
@@ -581,14 +581,14 @@ export function mountChart(root, features = {}, hold = {}) {
     if (viewChanged) render(true); else ladderRead(s);
   }
 
-  /** The latest pre-market or after-hours price, under the regular one. Our research never uses it. */
+  /** The latest pre-market, after-hours or overnight price, under the regular one. Our research never uses it. */
   function paintExtended() {
     const s = S.sym, el = $('ext'), q = imported[s] ? null : quotes[s];
     el.hidden = !q?.ext;
     if (!q?.ext) return;
-    const { price, at, session } = q.ext, ch = price / q.price - 1;
+    const { price, session } = q.ext, ch = price / q.price - 1;
     el.innerHTML = `${SESSION_NAMES[session]} <b>${esc(money(price, s))}</b> <span class="${ch >= 0 ? 'pos' : 'neg'}">${change(ch)}</span>`;
-    el.title = `${extendedTime(at)}, against the ${money(q.price, s)} close. Not used in our research.`;
+    el.title = `${extendedWhen(q.ext)}${session === 'night' ? '. Compared with' : ', against'} the ${money(q.price, s)} close. Not used in our research.`;
   }
 
   let factsPaint = () => {};

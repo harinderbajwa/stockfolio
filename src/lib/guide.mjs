@@ -32,7 +32,7 @@ export const STEPS = [
     { id: "find", at: ".topline .combo", title: "Start with one stock", text: "Everything on this page is about the stock you pick here.", act: "Type a company you own or are curious about." },
     { id: "time", at: ".topline .holdpick", title: "Your time frame", text: "A day and ten years are different questions. The research and the picture follow your answer.", act: "Tap how long you plan to hold." },
     { id: "direction", at: ".pl-gist", title: "The short answer", text: "Where the price has been heading, in a word. It describes the stock. The decision stays yours." },
-    { id: "picture", at: ".pl-pic", title: "How far it may move", text: "The past on the left. On the right, the likely high and low for your time frame." },
+    { id: "picture", at: ".pl-pic", title: "How far it may move", text: "The past on the left. On the right, the likely high and low for your time frame.", act: "Tap the chance to see how we tested it." },
     { id: "points", at: ".pl-tiles", title: "The reasons", text: "One tile for each reason behind the answer. No jargon needed.", act: "Tap a tile to see its numbers and how we tested it." },
     { id: "lose", at: ".pl-lose", title: "What could I lose?", text: "What a bad stretch, and its worst fall so far, would do to an amount you type.", act: "Type an amount you have in mind.", without: STOCK },
     { id: "record", at: ".pl-saved", title: "What we said before", text: "We save our research with a date and never change it, so you can check us later.", act: "Tap the date to open an older record.", without: "Our first saved record for this stock is still to come." },

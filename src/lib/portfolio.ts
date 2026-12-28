@@ -27,13 +27,13 @@ export type Line = Holding & {
 export type Totals = { worth: number; gain: number | null; gainPct: number | null; day: number | null; dayPct: number | null; /** stocks left out of the gain, as the price paid is not known */ unpaid: number; /** stocks left out of every total */ unpriced: number };
 
 /**
- * What everything has gained or lost since the last close, from pre-market or after-hours
+ * What everything has gained or lost since the last close, from pre-market, after-hours or overnight
  * trades. Only the newest session counts; a stock without a trade in it has not moved.
  */
-export function outsideHours(lines: Line[], quotes: Record<string, Quote>): { session: Session; at: number; change: number; part: number } | null {
+export function outsideHours(lines: Line[], quotes: Record<string, Quote>): { session: Session; at: number | null; change: number; part: number } | null {
   const traded = lines.flatMap((l) => { const ext = quotes[l.s]?.ext; return ext && l.worth != null ? [{ l, ext }] : []; });
   if (!traded.length) return null;
-  const last = traded.reduce((a, b) => (b.ext.at > a.ext.at ? b : a)).ext;
+  const last = traded.reduce((a, b) => ((b.ext.at ?? Infinity) > (a.ext.at ?? Infinity) ? b : a)).ext;
   const change = traded.filter((x) => x.ext.session === last.session).reduce((t, { l, ext }) => t + l.shares! * (ext.price - quotes[l.s].price), 0);
   return { session: last.session, at: last.at, change, part: change / lines.reduce((t, l) => t + (l.worth ?? 0), 0) };
 }
