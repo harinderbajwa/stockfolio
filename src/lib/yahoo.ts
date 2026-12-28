@@ -188,9 +188,9 @@ export async function fetchCloses(symbols: string[]): Promise<Map<string, Closes
   return out;
 }
 
-/** Two years of daily prices for up to 20 symbols of any kind, up to and with the latest price. */
-export async function fetchTrends(symbols: string[]): Promise<Map<string, Series>> {
-  const body = await getJson(`${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=2y&interval=1d`);
+/** Daily prices, two years unless asked otherwise, for up to 20 symbols of any kind, up to and with the latest price. */
+export async function fetchTrends(symbols: string[], range: "2y" | "6mo" = "2y"): Promise<Map<string, Series>> {
+  const body = await getJson(`${BASE}/v7/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=${range}&interval=1d`);
   if (!Array.isArray(body?.spark?.result)) throw new Error("no prices");
   const out = new Map<string, Series>(), now = Date.now() / 1000;
   for (const r of body.spark.result) {

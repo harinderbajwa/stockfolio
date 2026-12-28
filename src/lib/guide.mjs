@@ -63,7 +63,7 @@ export const STEPS = [
     { id: "lines", needs: "price_levels", open: "#sf-tab-yours", at: "[data-el=draw]", title: "Your price lines", text: "Mark any price that matters to you. The line stays on your chart." },
     { id: "star", at: "[data-el=star]", title: "Save it for later", text: "The star puts a stock on a watchlist.", act: "Tap the star if you want to follow this one." },
     { id: "lists", at: ".mylists", title: "Your lists", text: "Everything you own and everything you follow, one tap away on this page." },
-    { id: "markets", at: "[data-part=\"Markets today\"]", title: "Markets today", text: "The market and each industry at a glance, and why they moved. It tells you if your stock moved alone.", act: "Tap any of them for the reason." },
+    { id: "markets", at: "[data-part=\"Markets today\"]", title: "Markets today", text: "How the market and each industry moved, and why. And whether most stocks rose with it, or just a few.", act: "Tap any of them for the reason." },
   ]),
 
   ...on("See all you own", "/portfolio", [
