@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
-import { EVERY, namesOf, pick, QUESTIONS, type Stock } from "@/lib/chart-rules/find";
-import { RIDES } from "@/lib/chart-rules/risk";
+import { catchesOf, EVERY, namesOf, pick, priceOf, QUESTIONS, WANTS, type Stock } from "@/lib/chart-rules/find";
 import type { FoundScore } from "@/lib/find";
 import styles from "./find.module.css";
 
@@ -18,46 +17,69 @@ const day = (d: number) => new Date(d).toLocaleDateString("en-US", { month: "lon
 /** About when three months of trading days are over. */
 const over = (first: string) => Date.parse(first) + 92 * 86_400_000;
 
-/** "Find stocks": tap what matters, get every stock it is true for. The same for everyone, in the order of the alphabet. */
-export function FindStocks({ stocks, rides, saved }: { stocks: Stock[]; rides: boolean; saved: { weeks: number; first: string | null } | null }) {
-  // What was tapped is in the address, so that the way back from a stock keeps the list.
-  const ask = Number(useSearchParams().get("ask")), want = Number.isInteger(ask) && ask > 0 && ask <= EVERY ? ask : 0;
-  const [all, setAll] = useState(false);
-  const { list, unknown } = pick(stocks, want), asked = QUESTIONS.filter((q) => want & q.bit);
+/** A small picture for each want. */
+const ART: Record<string, React.ReactNode> = {
+  calm: <path d="M2 24c10-7 16-7 26 0s16 7 26 0" />,
+  growing: <path d="M5 42V31M18 42V24M31 42V15M44 42V5" strokeWidth="8" />,
+  price: <><path d="M5 7h20l27 21-16 17L5 24z" /><circle cx="15" cy="15" r="3" /></>,
+  strong: <path d="M28 4l20 7v13c0 11-8 18-20 22C16 42 8 35 8 24V11zM18 24l7 7 13-14" />,
+};
 
-  function tap(bit: number) {
-    const next = want ^ bit;
+/**
+ * "Find stocks": no stock has everything, so they pick what they want most, and then which catches they can't live with. The same for
+ * everyone, in the order of the alphabet.
+ */
+export function FindStocks({ stocks, rides, saved }: { stocks: Stock[]; rides: boolean; saved: { weeks: number; first: string | null } | null }) {
+  // The choice is in the address, so that the way back from a stock keeps the list: what they want most, and all they ask for.
+  const query = useSearchParams(), asked = Number(query.get("ask")), top = WANTS.find((q) => q.id === query.get("want")) ?? null;
+  const want = top ? top.bit | (Number.isInteger(asked) && asked > 0 && asked <= EVERY ? asked : 0) : 0;
+  const [all, setAll] = useState(false);
+  const { list, unknown } = pick(stocks, want), perfect = pick(stocks, EVERY).list.length;
+
+  function go(id: string | null, ask: number) {
     setAll(false);
-    history.replaceState(null, "", next ? `?ask=${next}` : location.pathname);
+    history.replaceState(null, "", id ? `?want=${id}&ask=${ask}` : location.pathname);
   }
 
   return (
     <main className={`wrap ${styles.page}`}>
-      <h1>Find stocks</h1>
-      <p className={styles.intro}>Tap what matters to you.</p>
+      <h1>Every stock has a catch</h1>
+      <p className={styles.intro}>
+        {rides && <>Of {stocks.length} large US stocks, <b>{perfect || "none"}</b> {perfect === 1 ? "is" : "are"} calm, strong, growing, profitable, low in price and rich in cash. </>}So what do you want most?
+      </p>
 
-      <div className={styles.asks} role="group" aria-label="What matters to you" data-guide="ask">
-        {QUESTIONS.map((q) => (
-          <button key={q.id} type="button" aria-pressed={!!(want & q.bit)} disabled={q.id === "calm" && !rides} onClick={() => tap(q.bit)}>
-            <b>{q.name}</b><span>{q.id === "calm" && !rides ? "Not loaded just now" : q.text}</span>
-          </button>
-        ))}
+      <div className={styles.asks} role="group" aria-label="What you want most" data-guide="ask">
+        {WANTS.map((q) => {
+          const off = q.id === "calm" && !rides, cost = off ? null : priceOf(stocks, q.bit);
+          return (
+            <button key={q.id} type="button" aria-pressed={top === q} disabled={off} onClick={() => (top === q ? go(null, 0) : go(q.id, q.bit))}>
+              <svg viewBox="0 0 56 48" aria-hidden="true">{ART[q.id]}</svg>
+              <b>{q.name}</b><span>{off ? "Not loaded just now" : q.text}</span>
+              {cost && <em><strong>The catch</strong> Only {cost.here} in 100 {cost.q.few}, against {cost.all} of all stocks.</em>}
+            </button>
+          );
+        })}
       </div>
 
       <section className={styles.found} data-guide="found" aria-label="The list">
-        <p className={styles.count} aria-live="polite"><b>{list.length}</b> of {stocks.length} large US stocks{want ? "" : ". Tap above to narrow it down"}</p>
-        {want > 0 && (
+        {top && (
           <>
-            {list.length === 0 && <p>None has all of it. Tap one off again.</p>}
+            <div className={styles.without} role="group" aria-label="What you can’t live with">
+              <h2>What can’t you live with?</h2>
+              {QUESTIONS.filter((q) => q !== top && (rides || q.id !== "calm")).map((q) => {
+                const on = !!(want & q.bit), fewer = list.length - pick(stocks, want | q.bit).list.length;
+                return <button key={q.id} type="button" aria-pressed={on} disabled={!on && !fewer} onClick={() => go(top.id, want ^ q.bit)}>{q.catch}{on ? <i>out</i> : <i>−{fewer}</i>}</button>;
+              })}
+            </div>
+            <p className={styles.count} aria-live="polite"><b>{list.length}</b> of {stocks.length} stocks{list.length > 0 && ", each with its catch"}</p>
+            {list.length === 0 && <p>Nothing is left. Tap one catch again to live with it.</p>}
             {list.length > 0 && (
               <ul className={styles.list}>
                 {(all ? list : list.slice(0, FEW)).map((x) => (
                   <li key={x.s}>
                     <Link href={`/charts#${encodeURIComponent(x.s)}`} prefetch={false}>
                       <span className={styles.who}><b>{x.name}</b><small>{x.s}{x.about && ` · ${x.about}`}</small></span>
-                      <span><small>Ride</small>{x.ride === null ? "–" : RIDES[x.ride].name}</span>
-                      <span><small>Letter</small>{x.letter ?? "–"}</span>
-                      <span><small>Sales</small>{x.growth === null ? "–" : pct(x.growth)}</span>
+                      <span className={styles.but}>{said(x)}</span>
                     </Link>
                   </li>
                 ))}
@@ -69,11 +91,11 @@ export function FindStocks({ stocks, rides, saved }: { stocks: Stock[]; rides: b
         )}
       </section>
 
-      {want > 0 && (
+      {top && (
         <section className={styles.meant}>
           <h2>What it has meant</h2>
           <ul>
-            {asked.map((q) => <li key={q.id}><b>{q.name}</b><span>{q.meant ?? "We have not tested this one."}</span></li>)}
+            {QUESTIONS.filter((q) => want & q.bit).map((q) => <li key={q.id}><b>{q.name}</b><span>{q.meant ?? "We have not tested this one."}</span></li>)}
           </ul>
           <p>None of this has been shown to make a price go up. A list is a place to start reading.</p>
           {saved && <Later key={want} want={want} saved={saved} />}
@@ -82,6 +104,13 @@ export function FindStocks({ stocks, rides, saved }: { stocks: Stock[]; rides: b
       <NotAdvice />
     </main>
   );
+}
+
+/** "Very bumpy ride, more debt than cash". */
+function said(x: Stock) {
+  const words = catchesOf(x).map((q) => (q.id === "calm" && x.ride === 3 ? "Very bumpy ride" : q.id === "strong" && x.letter ? `Letter ${x.letter}` : q.catch));
+  const more = x.known === EVERY ? "" : words.length ? " (as far as we can tell)" : "None that we can tell";
+  return words.map((w, i) => (i && !w.startsWith("Letter") ? w[0].toLowerCase() + w.slice(1) : i ? `l${w.slice(1)}` : w)).join(", ") + more || "None of these";
 }
 
 /** How the earlier lists with these answers did, once three months are over. */

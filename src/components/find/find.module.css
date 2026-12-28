@@ -1,25 +1,37 @@
 /* "Find stocks". Colors come from the theme (src/app/themes.css). */
 .page { padding-top: 26px; padding-bottom: 40px; }
 .page h1 { margin: 0; }
-.intro { margin: 6px 0 18px; color: var(--mute); }
+.intro { max-width: 60ch; margin: 8px 0 20px; font-size: 17px; }
 
-.asks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.asks button { position: relative; display: flex; flex-direction: column; height: auto; min-height: 84px; padding: 14px 48px 14px 16px; text-align: left; }
-.asks b { display: block; font: 300 20px/1.25 var(--wide); letter-spacing: -.02em; }
-.asks span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--mute); }
-.asks button::after { content: ""; position: absolute; right: 16px; top: 17px; width: 20px; height: 20px; border: 1px solid var(--mute); }
-.asks button:hover:not(:disabled) { background: var(--panel); }
-.asks button[aria-pressed="true"] { background: var(--panel); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.asks button[aria-pressed="true"]::after { content: "✓"; display: grid; place-items: center; border-color: var(--ink); background: var(--ink); color: var(--bg); font-size: 14px; }
+.asks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.asks button { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 18px 16px 14px; text-align: left; }
+.asks svg { width: 56px; height: 48px; margin-bottom: 14px; overflow: visible; fill: none; stroke: var(--up); stroke-width: 4; stroke-linejoin: round; }
+.asks b { font: 300 21px/1.2 var(--wide); letter-spacing: -.02em; }
+.asks span { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--mute); }
+.asks em { width: 100%; margin-top: auto; font-size: 14px; font-style: normal; line-height: 1.4; }
+.asks em strong { display: block; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); font-weight: 600; color: var(--down); }
+.asks button:hover:not(:disabled, [aria-pressed="true"]) { background: var(--panel); }
+.asks button[aria-pressed="true"], .asks button[aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.asks button[aria-pressed="true"] :is(span, strong) { color: inherit; }
+.asks button[aria-pressed="true"] svg { stroke: currentColor; }
 .asks button:disabled { opacity: .55; cursor: default; }
+
+.without { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+.without h2 { width: 100%; margin: 0 0 4px; font-size: 22px; }
+.without button { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.without i { margin-left: 8px; font-style: normal; font-variant-numeric: tabular-nums; color: var(--mute); }
+.without button[aria-pressed="true"], .without button[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); text-decoration: line-through; }
+.without button[aria-pressed="true"] i { display: inline-block; color: inherit; }
+.without button:disabled { opacity: .55; cursor: default; }
 
 .found { margin-top: 26px; }
 .count { margin: 0 0 14px; font-size: 18px; }
 .count b { margin-right: 4px; font: 300 46px/1 var(--wide); letter-spacing: -.03em; }
 .list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
-.list a { display: grid; grid-template-columns: minmax(0, 1fr) 120px 70px 80px; align-items: center; gap: 16px; min-height: 58px; padding: 8px 12px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 15px; text-decoration: none; }
+.list a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 16px; min-height: 58px; padding: 8px 12px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 15px; text-decoration: none; }
 .list a:hover { background: var(--panel); }
 .list small { display: block; font-size: 13px; color: var(--mute); }
+.but { color: var(--ink); }
 .who b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .more { margin-top: 14px; }
 .page .small { margin: 12px 0 0; font-size: 14px; color: var(--mute); }
@@ -38,9 +50,9 @@
 @media (max-width: 760px) {
   .asks { grid-template-columns: 1fr 1fr; gap: 8px; }
   .asks button { padding: 12px 12px 12px 14px; }
-  .asks b { padding-right: 28px; font-size: 17px; }
-  .asks button::after { right: 12px; top: 13px; }
-  .list a { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 4px; }
+  .asks svg { width: 42px; height: 36px; margin-bottom: 10px; }
+  .asks b { font-size: 17px; }
+  .list a { grid-template-columns: minmax(0, 1fr); gap: 4px 12px; padding: 12px 4px; }
   .who { grid-column: 1 / -1; }
   .meant li { grid-template-columns: 1fr; }
 }

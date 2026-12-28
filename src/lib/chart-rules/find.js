@@ -1,5 +1,6 @@
-// "Find stocks": six plain questions about each stock of the scorecard. The same answers give everyone the same list, in
-// the order of the alphabet: never ranked, and never worded as stocks to own. Pure functions, no I/O.
+// "Find stocks": six plain questions about each stock of the scorecard. Nobody would say no to any of them, and hardly any stock has
+// them all, so the page asks for a choice: the one thing somebody wants most, and then the catches they can't live with. The same
+// choice gives everyone the same list, in the order of the alphabet: never ranked, and never worded as stocks to own. Pure, no I/O.
 
 import { COMPANY_TEST } from './company.js';
 import { RIDES } from './risk.js';
@@ -19,16 +20,17 @@ export const GROWTH_TEST = { again: 55, all: 37 };
 
 /**
  * `bit` marks the answer in the saved lists: never use one again for another question.
+ * `few` ends "Only 11 in 100 ...", and `catch` is what a no is called beside a stock.
  * `meant` is what the answer has meant in the past, from our own tests. Null: not tested.
- * @type {{ id: string, bit: number, name: string, text: string, meant: string | null }[]}
+ * @type {{ id: string, bit: number, name: string, text: string, few: string, catch: string, meant: string | null }[]}
  */
 export const QUESTIONS = [
-  { id: 'calm', bit: 1, name: 'A calm ride', text: 'Small price moves from day to day', meant: `Between ${RIDES[0].odds} and ${RIDES[1].odds} such stocks fell 20% or more within six months. Of the very bumpy ones, ${RIDES[3].odds}.` },
-  { id: 'strong', bit: 2, name: 'A strong company', text: 'Our letter A or B, against similar companies', meant: `About ${Math.round(COMPANY_TEST.failedA[0])} in 100 with an A were in deep trouble within two years. With an E, ${Math.round(COMPANY_TEST.failedE[0])} to ${Math.round(COMPANY_TEST.failedE[1])} in 100.` },
-  { id: 'growing', bit: 4, name: 'Growing sales', text: 'Up 10% or more in a year', meant: `${GROWTH_TEST.again} in 100 grew that much again the next year. Of all companies, ${GROWTH_TEST.all} in 100.` },
-  { id: 'profit', bit: 8, name: 'Making money', text: 'A profit over the last four quarters', meant: null },
-  { id: 'cash', bit: 16, name: 'More cash than debt', text: 'Enough to pay back all it borrowed', meant: null },
-  { id: 'price', bit: 32, name: 'A low price for its profit', text: 'Lower than for most similar companies', meant: null },
+  { id: 'calm', bit: 1, name: 'A calm ride', text: 'Small price moves from day to day', few: 'have a calm ride', catch: 'Bumpy ride', meant: `Between ${RIDES[0].odds} and ${RIDES[1].odds} such stocks fell 20% or more within six months. Of the very bumpy ones, ${RIDES[3].odds}.` },
+  { id: 'strong', bit: 2, name: 'A strong company', text: 'Our letter A or B, against similar companies', few: 'are strong companies', catch: 'Not a strong company', meant: `About ${Math.round(COMPANY_TEST.failedA[0])} in 100 with an A were in deep trouble within two years. With an E, ${Math.round(COMPANY_TEST.failedE[0])} to ${Math.round(COMPANY_TEST.failedE[1])} in 100.` },
+  { id: 'growing', bit: 4, name: 'Growing sales', text: 'Up 10% or more in a year', few: 'have growing sales', catch: 'Little growth', meant: `${GROWTH_TEST.again} in 100 grew that much again the next year. Of all companies, ${GROWTH_TEST.all} in 100.` },
+  { id: 'profit', bit: 8, name: 'Making money', text: 'A profit over the last four quarters', few: 'make money', catch: 'Losing money', meant: null },
+  { id: 'cash', bit: 16, name: 'More cash than debt', text: 'Enough to pay back all it borrowed', few: 'have more cash than debt', catch: 'More debt than cash', meant: null },
+  { id: 'price', bit: 32, name: 'A low price for its profit', text: 'Lower than for most similar companies', few: 'have a low price', catch: 'Not a low price', meant: null },
 ];
 export const EVERY = QUESTIONS.reduce((t, q) => t | q.bit, 0);
 
@@ -81,6 +83,29 @@ export function pick(stocks, want) {
     list: stocks.filter(x => (x.yes & want) === want),
     unknown: stocks.filter(x => (x.yes & want) !== want && ((x.yes | (EVERY & ~x.known)) & want) === want).length,
   };
+}
+
+/** What somebody can want most. Making money is left to the catches, because nearly every large company does. */
+export const WANTS = ['calm', 'growing', 'price', 'strong'].flatMap(id => QUESTIONS.filter(q => q.id === id));
+
+/** What speaks against a stock: every question with a no. What we can't tell is left out. @param {Stock} x */
+export const catchesOf = x => QUESTIONS.filter(q => x.known & q.bit && !(x.yes & q.bit));
+
+/** How many in 100 have it, of those we can tell. @param {Stock[]} stocks @param {number} bit */
+export function shareOf(stocks, bit) {
+  const known = stocks.filter(x => x.known & bit);
+  return known.length ? Math.round(known.filter(x => x.yes & bit).length / known.length * 100) : null;
+}
+
+/**
+ * What somebody gives up with a want: the other want that is rarest among these stocks, next to all of them. Counted from today's answers.
+ * @param {Stock[]} stocks @param {number} bit
+ * @returns {{ q: typeof QUESTIONS[number], here: number, all: number } | null}
+ */
+export function priceOf(stocks, bit) {
+  const group = pick(stocks, bit).list;
+  const others = WANTS.filter(q => q.bit !== bit).map(q => ({ q, here: shareOf(group, q.bit), all: shareOf(stocks, q.bit) })).filter(x => x.here !== null && x.all && x.here < x.all);
+  return others.sort((a, b) => a.here / a.all - b.here / b.all)[0] ?? null;
 }
 
 /** "A calm ride and growing sales". */

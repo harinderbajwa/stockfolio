@@ -80,8 +80,8 @@ export const STEPS = [
   ]),
 
   ...on("Find stocks", "/find", [
-    { id: "ask6", at: "[data-guide=ask]", title: "No stock in mind yet?", text: "Tap what matters to you, such as a calm ride or growing sales.", act: "Tap one or two." },
-    { id: "found", at: "[data-guide=found]", title: "Your list", text: "Every large US stock it is true for, from A to Z. Tap one to open it. Below it: what it has meant in the past." },
+    { id: "ask6", at: "[data-guide=ask]", title: "No stock in mind yet?", text: "No stock has it all. Pick what you want most, and see what it costs you.", act: "Tap one." },
+    { id: "found", at: "[data-guide=found]", title: "Your list", text: "Every stock with its catch. Take out the catches you can’t live with, and tap a stock to open it." },
   ]),
 
   ...on("Check a tip", "/tip", [
