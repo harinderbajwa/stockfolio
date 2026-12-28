@@ -31,6 +31,12 @@ export const RIDES = [
  */
 export const RISK_TEST = { stocks: 320, from: 1995, to: 2026, inside: 82, crash: 73 };
 
+/**
+ * How often stocks fell that far when a crash came within the six months: 495 US stocks, month ends August 2019 to February 2020.
+ * It was 77, 74, 72 and 76% from calm to very bumpy, so one figure does for all.
+ */
+export const CRASH = { odds: '3 in 4', stocks: 495 };
+
 /** The average squared daily move around its mean, over the last `n` days. */
 function variance(moves, n) {
   const a = moves.slice(-n), mean = a.reduce((t, x) => t + x, 0) / a.length;
