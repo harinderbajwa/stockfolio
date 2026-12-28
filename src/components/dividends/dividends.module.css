@@ -62,7 +62,35 @@
 .months b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .months i { display: block; margin: 4px 0 6px; background: var(--up); min-height: 1px; }
 
+.top { margin-top: 34px; }
+.top > p { margin: 0 0 12px; color: var(--mute); }
+.top ol { margin: 0; padding: 0; list-style: none; }
+.top li { display: grid; grid-template-columns: minmax(0, 220px) 150px minmax(0, 1fr); align-items: center; gap: 6px 20px; min-height: 64px; padding: 8px 0; font-size: 15px; }
+.top small { display: block; font-size: 13px; color: var(--mute); }
+.top input { width: 90px; height: 44px; padding: 0 10px; border: 1px solid var(--ink); border-radius: 0; background: var(--bg); color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.top label:focus-within { outline: none; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 130px; align-items: center; gap: 2px 14px; }
+.bar > i { position: relative; height: 30px; background: var(--panel); }
+.bar i i { display: block; height: 100%; background: var(--up); transition: width .25s; }
+.bar em { position: absolute; inset-block: -4px; width: 3px; margin-left: -1px; background: var(--ink); }
+.bar b { font: 300 24px/1.2 var(--wide); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bar small { grid-column: 1 / -1; }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 10px; }
+.try p { margin: 0; }
+.leans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 24px 0 0; }
+.leans div { padding: 16px; border: 1px solid var(--rule); }
+.leans dt { font-size: 15px; font-weight: 600; }
+.leans dd { margin: 0; font-size: 14px; color: var(--mute); }
+.leans dt + dd { margin-top: 6px; font: 300 32px/1.15 var(--wide); letter-spacing: -.03em; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { .bar i i { transition: none; } }
 @media (max-width: 760px) {
+  .top li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .top input { width: 76px; }
+  .top li > .bar { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 126px; }
+  .leans { gap: 8px; }
+  .leans div { padding: 12px; }
+  .leans dt + dd { font-size: 26px; }
   .groups { grid-template-columns: 1fr 1fr; gap: 8px; }
   .groups button { padding: 12px; }
   .groups b { font-size: 32px; }
