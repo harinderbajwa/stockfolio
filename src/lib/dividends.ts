@@ -1,9 +1,10 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import stocks from "../../data/scorecard/stocks.json";
-import { readPay, signsOf, type Payer } from "@/lib/chart-rules/dividend.js";
+import { readPay, signsOf, type Payer, type Peer } from "@/lib/chart-rules/dividend.js";
 import { getCompanyFigures, getCompanyRating } from "@/lib/company-rating";
 import { nyToday } from "@/lib/events";
+import { about, getRides } from "@/lib/find";
 import { inTurn } from "@/lib/in-turn";
 import { fetchChart } from "@/lib/yahoo";
 
@@ -11,6 +12,8 @@ import { fetchChart } from "@/lib/yahoo";
 
 const STOCKS = stocks as [string, string][];
 const PART = 8, TOO_OLD = 120; // stocks loaded together, and days after which a company's figures are too old, as for its letter
+
+const KINDS: Record<string, string> = { bank: "Banks", insurer: "Insurers", reit: "Property" };
 
 type Paid = { s: string; name: string; price: number; paid: [string, number][] };
 async function load(s: string): Promise<Paid | null> {
@@ -44,8 +47,12 @@ export async function getPayers(symbols: string[]): Promise<{ payers: Payer[]; f
   return { payers: (await Promise.all(got.flatMap((x) => (x ? [payer(x, today)] : [])))).filter((x) => x !== null), failed };
 }
 
-/** The dividend payers among the stocks of the scorecard, in the order of the alphabet. */
+/** The dividend payers among the stocks of the scorecard, in the order of the alphabet, with what it takes to find those alike. */
 export async function getDividendList() {
-  const names = new Map(STOCKS), { payers, failed } = await getPayers(STOCKS.map(([s]) => s));
-  return { payers: payers.map((x) => ({ ...x, name: names.get(x.s) ?? x.name })).sort((a, b) => a.name.localeCompare(b.name, "en")), of: STOCKS.length, failed: failed.length };
+  const names = new Map(STOCKS), [{ payers, failed }, rides] = await Promise.all([getPayers(STOCKS.map(([s]) => s)), getRides().catch((): Record<string, number> => ({}))]);
+  const full: Peer[] = await Promise.all(payers.map(async (x) => {
+    const rating = await getCompanyRating(x.s).catch(() => null), industry = rating?.industry;
+    return { ...x, name: names.get(x.s) ?? x.name, about: KINDS[rating?.kind ?? ""] ?? (industry ? about(industry.replace(/, (larger|smaller) half$/, "")) : ""), ride: rides[x.s] ?? null };
+  }));
+  return { payers: full.sort((a, b) => a.name.localeCompare(b.name, "en")), of: STOCKS.length, failed: failed.length };
 }
