@@ -28,7 +28,7 @@ const SOON = 90;
 const money = (v: number) => usd(v, 0), minus = (v: number) => `−${money(v)}`;
 const pct = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: v < 0.0995 ? 1 : 0 })}%`;
 /** An estimate, so to the nearest ten once it is large enough. */
-const about = (v: number) => money(v < 100 ? v : Math.round(v / 10) * 10);
+const tens = (v: number) => (v < 100 ? Math.round(v) : Math.round(v / 10) * 10), about = (v: number) => money(tens(v));
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 const shares = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : 0 })} ${n === 1 ? "share" : "shares"}`;
 const names = (all: Loss[]) => all.map((x) => x.s).join(", ");
@@ -110,7 +110,7 @@ function Boxes({ list, ask, open, onOpen }: { list: Loss[]; ask: Question; open:
   );
 }
 
-/** What a sale at today's price locks in, and what is left of the loss after the tax it saves this year. */
+/** What a sale at today's price locks in, and what is left of the loss after the tax it saves this year. The three figures shown add up. */
 function Sale({ name, lost, tax, cash }: { name: string; lost: number; tax: number | null; cash: number }) {
   const back = <dd>{money(cash)} back in cash</dd>;
   if (lost < 1) return <div><dt>{name}</dt><dd><b className="pos"><i aria-hidden="true">▲</i> {money(-lost)}</b></dd>{back}<dd>Gain on the oldest shares</dd></div>;
@@ -118,7 +118,7 @@ function Sale({ name, lost, tax, cash }: { name: string; lost: number; tax: numb
     <div>
       <dt>{name}</dt><dd><b className="neg"><i aria-hidden="true">▼</i> {minus(lost)}</b></dd>
       {back}
-      <dd>{tax == null ? "Tax savings not counted" : tax < 1 ? "No tax savings this year" : <><b className="neg">{about(lost - tax)} loss</b> after {about(tax)} tax savings</>}</dd>
+      <dd>{tax == null ? "Tax savings not counted" : tax < 1 ? "No tax savings this year" : <><b className="neg">{money(Math.round(lost) - tens(tax))} loss</b> after {about(tax)} tax savings</>}</dd>
     </div>
   );
 }
