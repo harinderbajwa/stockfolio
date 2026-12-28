@@ -17,7 +17,9 @@
 .after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; padding: 20px; border: 1px solid var(--ink); }
 .after span { display: block; }
 .after p { margin: 0 0 6px; }
+.after p:empty { display: none; }
 .left { display: block; margin: 4px 0 6px; font: 300 clamp(44px, 6vw, 72px)/1.05 var(--wide); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.change { display: block; margin: 8px 0 10px; font: 300 clamp(26px, 3vw, 36px)/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .pair { margin: 0 0 12px; }
 .pair div + div { margin-top: 10px; }
 .pair dt { font-size: 14px; color: var(--mute); }

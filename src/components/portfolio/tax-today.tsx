@@ -25,7 +25,7 @@ export function TaxToday({ tax, price, today, day }: { tax: TaxDates; price: (s:
   if (!all.length) return null;
   const without = new Set(picked.without), lots = tax.lots.filter((l) => !without.has(l.s)), y = tax.years[today.slice(0, 4)] ?? { short: 0, long: 0 }, ready = status !== "" && income > 0;
   const x = ifSold(lots, tax.recent, price, { today, status: status || "single", income, short: y.short, long: y.long });
-  const left = x.worth - x.tax, saves = x.tax - x.taxLong, most = Math.max(x.tax, x.taxLong), some = stocks.some((s) => !without.has(s));
+  const saves = x.tax - x.taxLong, most = Math.max(x.tax, x.taxLong), some = stocks.some((s) => !without.has(s));
   const gain = (s: string) => tax.lots.reduce((t, l) => (l.s === s ? t + l.shares * (price(s)! - l.paid) : t), 0);
   const bar = (v: number) => ({ width: `${(Math.max(0, v) / most) * 100}%` });
 
@@ -43,21 +43,25 @@ export function TaxToday({ tax, price, today, day }: { tax: TaxDates; price: (s:
         </select>
         <small>Not saved, and never leaves your browser.</small>
       </div>
-      {!stocks.length ? <p className={styles.under}>Loading prices…</p> : !ready ? <p className={styles.under}>Worth {usd(x.worth, 0)} today. Two answers show about how much of it is yours after tax.</p> : !some ? <p className={styles.under}>Pick at least one stock.</p> : (
+      {!stocks.length ? <p className={styles.under}>Loading prices…</p> : !ready ? <p className={styles.under}>Worth {usd(x.worth, 0)} today. Two answers show about what the sale would do to your tax.</p> : !some ? <p className={styles.under}>Pick at least one stock.</p> : (
         <div className={styles.after} aria-live="polite">
           <div>
-            <span>Yours after tax, about</span>
-            <b className={styles.left}>{about(left)}</b>
-            <span>{x.tax >= 1 ? `${usd(x.worth, 0)} less about ${about(x.tax)} in federal tax. State tax may come on top.` : x.tax <= -1 ? `${usd(x.worth, 0)}, and about ${about(x.tax)} off this year’s federal tax` : `${usd(x.worth, 0)}, with no federal tax on the sale`}</span>
+            <span>You’d get about</span>
+            <b className={styles.left}>{about(x.worth)}</b>
+            {x.tax >= 1 && <span>About <b>{about(x.worth - x.tax)}</b> of it is yours after federal tax.</span>}
+            {x.tax <= -1 && <span>From the sale. The lower tax is not cash: it shows on your tax return.</span>}
           </div>
           <div>
-            {x.all && saves >= 1 && most >= 1 ? (
+            <span>Your {today.slice(0, 4)} federal tax</span>
+            <b className={styles.change}>{Math.abs(x.tax) < 1 ? "No change" : `About ${about(x.tax)} ${x.tax > 0 ? "higher" : "lower"}`}</b>
+            {x.tax <= -1 && <p>{y.short + y.long > 0 ? "The losses here cancel gains you already took this year." : "A loss takes a little off the tax on your other income."} This holds only if none of these is bought again within 30 days, in any account.</p>}
+            {x.all && saves >= 1 && x.tax >= 1 ? (
               <dl className={styles.pair}>
-                <div><dt>Tax today</dt><dd><i aria-hidden="true" style={bar(x.tax)} /><b>{x.tax < 0 ? "−" : ""}{about(x.tax)}</b></dd></div>
+                <div><dt>Sold today</dt><dd><i aria-hidden="true" style={bar(x.tax)} /><b>{about(x.tax)}</b></dd></div>
                 <div><dt>All held over a year</dt><dd><i aria-hidden="true" style={bar(x.taxLong)} /><b>{x.taxLong < 0 ? "−" : ""}{about(x.taxLong)}</b></dd></div>
               </dl>
-            ) : <p>{x.all ? "The one-year mark makes no difference here." : "All of these have passed one year."}</p>}
-            {x.all && saves >= 1 && <p>About {about(saves)} apart, at the same price. The last share passes one year on {day(x.all)}. The price can move by more than that before then.</p>}
+            ) : <p>{x.all ? saves >= 1 ? "" : "Holding them for over a year would not change this, at today’s prices." : "All of these have passed one year."}</p>}
+            {x.all && saves >= 1 && <p>{x.tax >= 1 ? `About ${about(saves)} apart` : `Held for over a year, it would be about ${about(saves)} lower still`}, at the same price. The last share passes one year on {day(x.all)}. The price can move by more than that before then.</p>}
             {x.over >= 1 && <p>About {about(x.over)} of losses would be left for later years.</p>}
             {x.blocked >= 1 && <p>Not counted: {about(x.blocked)} of losses, blocked by a purchase in your IRA.</p>}
           </div>
