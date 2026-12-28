@@ -184,13 +184,13 @@ function plainRatio(ratio: number): boolean {
  * The price is null when some of the shares left came without one. `check` lists stocks that do not add up, usually
  * because the report starts after the first buy, or that had an event we cannot read; those are left out of `owned` and `sales`.
  */
-export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: Owned[]; sales: Sale[]; check: string[]; pieces: Piece[] } {
+export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: Owned[]; sales: Sale[]; check: string[]; pieces: Piece[]; splits: { symbol: string; date: string; ratio: number }[] } {
   const bySymbol = new Map<string, Trade[]>();
   for (const t of trades) {
     const list = bySymbol.get(t.symbol);
     if (list) list.push(t); else bySymbol.set(t.symbol, [t]);
   }
-  const owned: Owned[] = [], sales: Sale[] = [], check: string[] = [], pieces: Piece[] = [];
+  const owned: Owned[] = [], sales: Sale[] = [], check: string[] = [], pieces: Piece[] = [], splits: { symbol: string; date: string; ratio: number }[] = [];
   for (const [symbol, list] of [...bySymbol].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const lots: { shares: number; price: number | null; /** the price before any average corrects it */ first: number | null; from: string; auto: boolean }[] = [];
     const sold: Sale[] = [], left: Piece[] = [];
@@ -227,6 +227,7 @@ export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: O
         // comes a day or two later, which happens when some shares were bought just before it.
         if (plainRatio(ratio)) {
           for (const l of lots) { l.shares *= ratio; if (l.price) l.price /= ratio; if (l.first) l.first /= ratio; }
+          splits.push({ symbol, date: d, ratio });
           dust = dust * Math.max(1, ratio) + ROUNDED;
           part = { from: "", change: 0 };
         } else part = { from: part.from || d, change };
@@ -276,7 +277,7 @@ export function ownedFrom(trades: Trade[], averages: Average[] = []): { owned: O
       estimated: estimated || !priced,
     });
   }
-  return { owned, sales, check, pieces };
+  return { owned, sales, check, pieces, splits };
 }
 
 /** Trades as the short rows sent to the server: [date, symbol, kind, shares, price, auto]. */
