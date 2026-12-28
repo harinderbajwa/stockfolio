@@ -3,6 +3,11 @@
 .page h1 { margin: 0; }
 .intro { max-width: 60ch; margin: 8px 0 20px; font-size: 17px; }
 
+.ways { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.ways a { display: flex; align-items: center; min-height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--mute); font-size: 16px; text-decoration: none; }
+.ways a:hover { color: var(--ink); }
+.ways a[aria-current] { border-color: var(--up); color: var(--ink); font-weight: 600; }
+
 .asks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .asks button { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 18px 16px 14px; text-align: left; }
 .asks svg { width: 56px; height: 48px; margin-bottom: 14px; overflow: visible; fill: none; stroke: var(--up); stroke-width: 4; stroke-linejoin: round; }

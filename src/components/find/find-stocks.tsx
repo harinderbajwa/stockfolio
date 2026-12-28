@@ -7,6 +7,7 @@ import { NotAdvice } from "@/components/not-advice";
 import { catchesOf, EVERY, namesOf, pick, priceOf, QUESTIONS, WANTS, type Stock } from "@/lib/chart-rules/find";
 import type { FoundScore } from "@/lib/find";
 import styles from "./find.module.css";
+import { Ways } from "./ways";
 
 /** Rows shown before "Show all". */
 const FEW = 25;
@@ -43,6 +44,7 @@ export function FindStocks({ stocks, rides, saved }: { stocks: Stock[]; rides: b
 
   return (
     <main className={`wrap ${styles.page}`}>
+      <Ways open="stocks" />
       <h1>Every stock has a catch</h1>
       <p className={styles.intro}>
         {rides && <>Of {stocks.length} large US stocks, <b>{perfect || "none"}</b> {perfect === 1 ? "is" : "are"} calm, strong, growing, profitable, low in price and rich in cash. </>}So what do you want most?

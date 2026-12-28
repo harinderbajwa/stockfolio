@@ -64,9 +64,9 @@
   <h1 class="abs" id="n7" style="left:1080px;top:170px;font-size:150px"></h1><p class="abs" id="m7" style="left:1088px;top:350px;width:700px;font-size:34px;color:var(--mute)">prices ended inside our range.<br>We show you the misses too.</p>
   <h2 class="abs" id="x7" style="left:1088px;top:580px;font-size:54px">We don’t trade for you.</h2><h2 class="abs" id="y7" style="left:1088px;top:680px;font-size:54px">We never sell your data.</h2>
   <p class="fine" style="left:1088px">Test on past prices: 320 US stocks, 1995 to 2026, three months ahead</p></div>
-<div class="s" id="s-list"><h2 class="abs" id="t9" style="left:220px;top:104px;font-size:76px">What do you want most?</h2><h2 class="abs" id="k9" style="left:120px;top:480px;font-size:44px">What can’t you live with?</h2><div id="wants"></div>
-  <h1 class="abs" id="n9" style="left:120px;top:720px;font-size:190px"></h1><h2 class="abs" id="m9" style="left:600px;top:812px;font-size:54px;color:var(--mute)">large US stocks</h2><p class="fine" style="left:auto;right:120px">Made-up figures</p></div>
-<div class="s" id="s-noise"><div id="tabs"></div><div class="abs" id="odds" style="left:0;right:0;top:250px;text-align:center"><p style="font-size:36px;color:var(--mute)">Reaching $65 within 3 months</p><h1 style="font-size:150px;margin:14px 0 20px">About 1 in 13</h1><p style="font-size:26px;color:var(--mute)">Made-up company and figures</p></div><h2 class="abs" id="h8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">The homework is done.<br>Your plan is watched for you.</h2><h2 class="abs" id="g8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">Think of the last time<br>you sold in a panic.</h2><h1 class="abs" id="a8" style="left:0;right:0;top:300px;text-align:center;font-size:92px">What would a clear head<br>have been worth?</h1></div>
+<div class="s" id="s-list"><h2 class="abs" id="t9" style="left:220px;top:104px;font-size:76px">What do you want most?</h2><h2 class="abs" id="k9" style="left:120px;top:480px;font-size:44px">What can’t you live with?</h2><div id="wants"></div><h2 class="abs" id="u9" style="left:220px;top:104px;font-size:76px">Or stocks that pay you</h2><p class="abs" id="v9" style="left:120px;top:290px;font-size:36px;color:var(--mute)">Dividends that were cut within a year</p><div id="payers"></div>
+  <h1 class="abs" id="n9" style="left:120px;top:720px;font-size:190px"></h1><h2 class="abs" id="m9" style="left:600px;top:812px;font-size:54px;color:var(--mute)">large US stocks</h2><p class="fine" id="f9" style="left:auto;right:120px">Made-up figures</p></div>
+<div class="s" id="s-noise"><div id="tabs"></div><div class="abs" id="odds" style="left:0;right:0;top:250px;text-align:center"><p style="font-size:36px;color:var(--mute)">Reaching $65 within 3 months</p><h1 style="font-size:150px;margin:14px 0 20px">About 1 in 13</h1><p style="font-size:26px;color:var(--mute)">Made-up company and figures</p></div><h2 class="abs" id="g8" style="left:0;right:0;top:300px;text-align:center;font-size:72px">Think of the last time<br>you sold in a panic.</h2><h1 class="abs" id="a8" style="left:0;right:0;top:300px;text-align:center;font-size:92px">What would a clear head<br>have been worth?</h1></div>
 <div class="s" id="s-home"><img class="abs" id="hills" style="left:-77px;top:0;height:1080px;transform-origin:1380px 623px" src="LANDSCAPE">
   <p class="abs w" id="name" style="left:120px;top:100px;font-size:46px;font-weight:400">Stockfolio</p><h1 class="abs" id="a9" style="left:116px;top:190px;font-size:112px">Know your stocks.<br>Keep to your own plan.</h1>
   <p class="fine" style="bottom:auto;top:478px">For information only. Not investment advice.</p></div>
@@ -122,7 +122,12 @@ for (let i = 0; i < 100; i++) { const e = document.createElement("div"); e.class
   const want = i < 4, e = document.createElement("div"); e.className = "tile"; e.style.cssText = `left:${120 + (want ? i * 425 : (i - 4) * 425)}px;top:${want ? 270 : 560}px;width:405px;height:${want ? 170 : 100}px;border:3px solid var(--rule)`;
   e.innerHTML = `<b style="font-size:${want ? 40 : 32}px;width:${want ? 330 : 360}px;margin:${want ? 14 : 4}px 0">${h}</b>`; $("wants").append(e);
 });
-const TICKS = [[1, 1.5, 187], [4, 2.8, 74], [6, 3.5, 21]];
+const TICKS = [[1, 1.2, 187], [4, 1.9, 74], [6, 2.4, 21]];
+// then the dividends: how often they were cut, by the number of warning signs (DIVIDEND_TEST)
+[["No warning sign", "1 in 45", 2.2], ["1 warning sign", "1 in 15", 6.8], ["2 warning signs", "1 in 5", 18.2], ["3 or more", "1 in 3", 32.4]].forEach(([h, o, c], i) => {
+  const e = document.createElement("div"); e.className = "tile"; e.dataset.cut = c; e.style.cssText = `left:${120 + i * 425}px;top:380px;width:405px;height:290px;border:3px solid var(--rule)`;
+  e.innerHTML = `<p style="font-size:30px">${h}</p><b style="font-size:80px;margin:26px 0 24px;color:var(--down)">${o}</b><div style="height:14px;background:var(--rule)"><div style="height:100%;background:var(--down)"></div></div>`; $("payers").append(e);
+});
 // 9
 ["Have you heard about Harbor Foods?", "My cousin is already in", "It will hit $65, trust me", "Tell nobody", "Everyone is talking about it", "Hurry, before Monday", "It can only go up", "The next big thing", "I know somebody who knows", "Last chance"].forEach((h, i) => {
   const e = document.createElement("div"); e.className = "tab"; const [x, y] = [[90, 70], [620, 40], [1180, 90], [60, 560], [560, 600], [1210, 580], [330, 300], [930, 330], [1230, 330], [640, 320]][i];
@@ -184,19 +189,24 @@ const DRAW = {
     const c = p(t, .7, 3.2, (v) => v); rise("n7", t, .7); $("n7").textContent = `${Math.round(82 * c)} in 100`; rise("m7", t, 1.6); rise("x7", t, n * .53); rise("y7", t, n * .68);
   },
   list: (t) => { // pick what you want most, take out what you can't live with, and the number of stocks shrinks
-    ball(150, 150, 30); rise("t9", t, .15); rise("n9", t, .7); rise("m9", t, .8); rise("k9", t, 1.6);
+    ball(150, 150, 30); rise("t9", t, .15); rise("n9", t, .7); rise("m9", t, .8); rise("k9", t, 1.3);
+    const gone = 1 - p(t, 3, 3.3);
     [...$("wants").children].forEach((e, i) => {
-      const from = i < 4 ? .3 + i * .07 : 1.7 + i * .07, v = p(t, from, from + .5, out), tick = TICKS.find((k) => k[0] === i), on = tick ? p(t, tick[1], tick[1] + .2) : 0;
+      const from = i < 4 ? .3 + i * .07 : 1.2 + i * .07, v = p(t, from, from + .5, out) * gone, tick = TICKS.find((k) => k[0] === i), on = tick ? p(t, tick[1], tick[1] + .2) : 0;
       e.style.opacity = v; e.style.transform = `translateY(${40 * (1 - v)}px) scale(${1 - .03 * Math.sin(Math.PI * on)})`;
       e.style.background = on > .5 ? "var(--ink)" : ""; e.style.color = on > .5 ? "var(--bg)" : ""; e.style.borderColor = on > .5 ? "var(--ink)" : "var(--rule)"; e.style.textDecoration = on > .5 && i > 3 ? "line-through" : "";
     });
     let left = 503; for (const [, at, to] of TICKS) left = mix(left, to, p(t, at, at + .5, out)); $("n9").textContent = Math.round(left);
+    $("f9").textContent = t < 3.3 ? "Made-up figures" : "8,277 past cases of US companies, 2013 to 2025";
+    if (t > 3) for (const id of ["t9", "k9", "n9", "m9"]) look(id, gone);
+    rise("u9", t, 3.3); rise("v9", t, 3.6);
+    [...$("payers").children].forEach((e, i) => { const at = 3.7 + i * .5, v = p(t, at, at + .5, out); e.style.opacity = v; e.style.transform = `translateY(${40 * (1 - v)}px)`; e.querySelector("div div").style.width = `${e.dataset.cut * p(t, at + .3, at + 1.1, out)}%`; });
   },
   noise: (t, n) => { // a hot tip, what it left out, and the noise goes away
     const shut = 1.35; [...$("tabs").children].forEach((e, i) => { const a = p(t, i * .09, i * .09 + .35, out), z = p(t, shut + (9 - i) * .11, shut + (9 - i) * .11 + .3); e.style.opacity = a * (1 - z); e.style.transform = `scale(${mix(.86, 1, a) - .12 * z}) rotate(${(i % 2 ? 1 : -1) * (i % 3)}deg)`; });
     way(t, [[0, 150, 150, 30], [.1, 960, 760, 30], [2.9, 960, 760, 30], [3.9, 960, 760, 80]]); $("ball").style.opacity = t < .12 ? 1 - t / .12 : p(t, 2.8, 3.3);
     const swap = (id, a, b) => { rise(id, t, a); if (t > b - .3) look(id, 1 - p(t, b - .3, b)); };
-    swap("odds", shut + .85, 4.6); swap("h8", 4.5, n * .55); swap("g8", n * .56, n * .74); rise("a8", t, n * .75, .9);
+    swap("odds", shut + .85, 4.4); swap("g8", 4.4, n * .67); rise("a8", t, n * .68, .9);
   },
   home: (t, n) => { // home
     $("s-home").style.opacity = p(t, .75, 1.7); way(t, [[0, 960, 760, 80], [.95, 1303, 623, 52]]); $("ball").style.opacity = 1 - p(t, 1.6, 1.9);

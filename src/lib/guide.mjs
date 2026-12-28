@@ -75,6 +75,7 @@ export const STEPS = [
     { id: "decided", open: "#tab-decided", at: "#panel-decided", title: "Right or just lucky?", text: "Look back at each decision and what came of it. Past trades can be replayed too.", without: OWN, instead: FIRST },
     { id: "map", open: "#tab-map", at: "#panel-map", title: "Where your money really is", text: "What you own through your funds, and which stocks move together.", without: OWN, instead: FIRST },
     { id: "all", open: "#tab-all", at: "#panel-all", title: "Every stock you own", text: "Worth, gain and direction for each one, in the order you like.", without: OWN, instead: FIRST },
+    { id: "paid", open: "#tab-paid", at: "#panel-paid", title: "What your stocks pay you", text: "What each stock pays you next and about when, and which ones show signs of being cut.", without: OWN, instead: FIRST },
     { id: "rough", open: "#tab-rough", at: "#panel-rough", title: "How rough could it get?", text: "What a market fall could cost you in dollars. Better to know before it happens.", without: OWN, instead: FIRST },
     { id: "did", open: "#tab-did", at: "#panel-did", title: "How did I do?", text: "Your trades against simply holding the S&P 500, and the habits that cost you.", without: OWN, instead: FIRST },
   ]),
@@ -82,6 +83,11 @@ export const STEPS = [
   ...on("Find stocks", "/find", [
     { id: "ask6", at: "[data-guide=ask]", title: "No stock in mind yet?", text: "No stock has it all. Pick what you want most, and see what it costs you.", act: "Tap one." },
     { id: "found", at: "[data-guide=found]", title: "Your list", text: "Every stock with its catch. Take out the catches you can’t live with, and tap a stock to open it." },
+  ]),
+
+  ...on("Find dividends", "/find/dividends", [
+    { id: "signs", at: "[data-guide=signs]", title: "Get paid by your stocks", text: "What an amount would pay you in a year, and how often dividends like that were cut.", act: "Tap a box to see its stocks." },
+    { id: "payers", at: "[data-guide=payers]", title: "Who pays, and how safely", text: "Every stock with its yearly payment and its warning signs. Tap one for its last payments." },
   ]),
 
   ...on("Check a tip", "/tip", [
