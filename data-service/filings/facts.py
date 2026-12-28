@@ -57,6 +57,59 @@ def add(figures, note=""):
     return Figure(sum(f.value for f in figures), status, [p for f in figures for p in f.parts], note or "; ".join(f.note for f in figures if f.note))
 
 
+def telling(amount):
+    """Whether two equal amounts are unlikely to be a coincidence."""
+    return len(str(abs(int(amount))).strip("0")) >= 3
+
+
+def larger_than_before(row, rows, year):
+    """Whether an amount filed for the last quarter is larger than that of the nine months before it, so that it can only be the year's."""
+    before = [r["val"] for r in rows if r["start"] == year[0] and abs(day(r["end"]) + 1 - day(row["start"])) <= 3]
+    return bool(before) and abs(row["val"]) > abs(before[-1]) and row["val"] * before[-1] > 0
+
+
+def years_filed_as_quarters(rows):
+    """{(accession, first day, last day) of a quarter: (first day, last day) of the year it really is}.
+
+    Some annual reports give the year's amounts for its last quarter. It shows when lines filed for both have the same
+    amount: all of them, and at least one larger than the nine months before."""
+    reports, labels = {}, {}
+    for r in rows:
+        labels.setdefault(r["label"], []).append(r)
+        if r["form"].startswith("10-K"):
+            reports.setdefault((r["accn"], r["end"]), {}).setdefault(r["start"], {})[r["label"]] = r
+    found = {}
+    for (accession, end), periods in reports.items():
+        years = [s for s in periods if 345 <= day(end) - day(s) <= 380]
+        for start in [s for s in periods if 80 <= day(end) - day(s) <= 100]:
+            for year in years:
+                both = [(r, periods[year][label]) for label, r in periods[start].items() if label in periods[year] and r["val"]]
+                if both and all(a["val"] == b["val"] for a, b in both) and any(
+                    telling(a["val"]) and larger_than_before(a, labels[a["label"]], (year, end)) for a, _ in both
+                ):
+                    found[accession, start, end] = (year, end)
+    return found
+
+
+def quarters_filed_as_years(rows):
+    """{(accession, label, first day, last day)} of amounts given for a year that are only those of its first quarter.
+
+    The report shows last year's first quarter next to this year's, with the wrong last day. One line could be a corrected
+    amount, so two lines have to show it. `rows` are in the order of filing."""
+    filed, found = {}, {}
+    for r in rows:
+        known = filed.setdefault(r["label"], {})
+        period, length = (r["start"], r["end"]), day(r["end"]) - day(r["start"])
+        year = known.get(period)
+        if 345 <= length <= 380 and year and telling(r["val"]) and r["val"] * year > 0 and abs(r["val"]) < 0.7 * abs(year) and any(
+            start == r["start"] and 80 <= day(end) - day(start) <= 100 and value == r["val"] for (start, end), value in known.items()
+        ):
+            found.setdefault((r["accn"], *period), set()).add(r["label"])
+        else:
+            known[period] = r["val"]
+    return {(accession, label, *period) for (accession, *period), labels in found.items() if len(labels) > 1 for label in labels}
+
+
 class Facts:
     """The facts of one company that were public on one day."""
 
@@ -67,6 +120,7 @@ class Facts:
         self._flows = {}
         self._history = {}
         self._balances = {}
+        self._years = self._parts = None  # periods filed wrongly, looked for when first needed
 
     def _rows(self, family, label, unit):
         rows = family.get(label, {}).get("units", {}).get(unit, [])
@@ -74,23 +128,42 @@ class Facts:
         return sorted(keep, key=lambda r: r["filed"])
 
     def flows(self, label, unit="USD"):
-        """{(first day, last day): Fact}; a later filing replaces an earlier one."""
+        """{(first day, last day): Fact}; a later filing replaces an earlier one. Amounts filed for the wrong period are set right."""
         key = (label, unit)
         if key not in self._flows:
             self._flows[key] = {
                 (day(r["start"]), day(r["end"])): Fact(label, unit, day(r["start"]), day(r["end"]), r["val"], r["form"], r["filed"], r["accn"])
-                for r in self._rows(self.labels, label, unit) if "start" in r
+                for r in self._periods(label, unit)
             }
         return self._flows[key]
+
+    def _periods(self, label, unit):
+        """The amounts of a label for a period, oldest filing first, without those filed for the wrong period."""
+        rows = [r for r in self._rows(self.labels, label, unit) if "start" in r]
+        if unit != "USD":
+            return rows
+        if self._years is None:
+            everything = [{**r, "label": name} for name in self.labels for r in self._rows(self.labels, name, "USD") if "start" in r]
+            self._years, self._parts = years_filed_as_quarters(everything), quarters_filed_as_years(everything)
+        kept = []
+        for r in rows:
+            year = self._years.get((r["accn"], r["start"], r["end"]))
+            if year:
+                if any(o["accn"] == r["accn"] and (o["start"], o["end"]) == year for o in rows) or not larger_than_before(r, rows, year):
+                    continue  # the year is there as well, or this one amount may be of the quarter
+                r = {**r, "start": year[0]}
+            if (r["accn"], label, r["start"], r["end"]) in self._parts:
+                continue
+            kept.append(r)
+        return kept
 
     def history(self, label, unit="USD"):
         """{(first day, last day): [(filed, amount), ...]}: every version of a period, oldest first."""
         key = (label, unit)
         if key not in self._history:
             found = {}
-            for r in self._rows(self.labels, label, unit):
-                if "start" in r:
-                    found.setdefault((day(r["start"]), day(r["end"])), []).append((r["filed"], r["val"]))
+            for r in self._periods(label, unit):
+                found.setdefault((day(r["start"]), day(r["end"])), []).append((r["filed"], r["val"]))
             self._history[key] = found
         return self._history[key]
 
