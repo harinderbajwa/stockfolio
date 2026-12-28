@@ -134,8 +134,8 @@ function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string 
           <dd>{amount === null ? "?" : `+${pct(riseAfter(x, amount))}`}</dd>
           <dd>{amount === null ? "Enter an amount" : <>to break even, with {money(x.worth + amount)} at risk</>}</dd>
         </div>
-        <div><dt>Selling half</dt><dd>{minus(x.lost / 2)}</dd><dd>becomes final, {money(x.worth / 2)} is free to use</dd></div>
-        <div><dt>Selling all</dt><dd>{minus(x.lost)}</dd><dd>becomes final, {money(x.worth)} is free to use{x.tax != null && x.tax >= 1 && <>. <b>About {about(x.tax)} less tax</b></>}</dd></div>
+        <div><dt>Selling half</dt><dd>{minus(x.lost / 2)}</dd><dd>loss locked in, {money(x.worth / 2)} back in cash</dd></div>
+        <div><dt>Selling all</dt><dd>{minus(x.lost)}</dd><dd>loss locked in, {money(x.worth)} back in cash{x.tax != null && x.tax >= 1 && <>. <b>About {about(x.tax)} less tax</b></>}</dd></div>
       </dl>
       {notes.length > 0 && <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       <p>What each one does, not what to do. Selling at a loss and adding within 30 days can block the loss for tax.</p>
