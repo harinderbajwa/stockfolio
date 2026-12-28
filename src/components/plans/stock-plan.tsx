@@ -22,6 +22,7 @@ import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
 import { day, offered, part, WatchRow, type Can } from "./watch-row";
 import { Journal } from "./journal";
+import { CouldLose } from "./lose";
 import "./stock-plan.css";
 
 // One stock on one screen. Light: our research, the same for every member. Dark: their own plan, in their
@@ -80,6 +81,7 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
           )}
         </div>
       </section>
+      <CouldLose x={x} />
       {askAi && !x.basic && <AskResearch sym={x.sym} name={x.fundItself ? x.sym : shortName(x.name, x.sym)} />}
       <Conflict x={x} />
       <SimilarPast x={x} />
