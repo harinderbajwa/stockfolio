@@ -80,7 +80,7 @@ export function PortfolioPlans(props: Props) {
         { id: "map", name: "Map", says: "And what moves together" },
         { id: "all", name: "All stocks", says: count(lines.length) },
         { id: "paid", name: "Dividends", says: "What your stocks pay you" },
-        { id: "tax", name: "Tax dates", says: "One year, and 30 days" },
+        { id: "tax", name: "Taxes", says: "What is yours after tax" },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
         { id: "did", name: "How did I do?", says: "Against the S&P 500" },
       ]} />

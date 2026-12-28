@@ -9,6 +9,28 @@
 .sums dd { margin: 6px 0 0; font: 300 clamp(30px, 4vw, 46px)/1.1 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .sums .bad { border-color: var(--down); }
 .sums .bad dd { color: var(--down); }
+.today { display: grid; gap: 14px; }
+.today > * { margin: 0; }
+.asks { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.asks select { height: 44px; max-width: 100%; }
+.asks small { font-size: 14px; color: var(--mute); }
+.after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; padding: 20px; border: 1px solid var(--ink); }
+.after span { display: block; }
+.after p { margin: 0 0 6px; }
+.left { display: block; margin: 4px 0 6px; font: 300 clamp(44px, 6vw, 72px)/1.05 var(--wide); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.pair { margin: 0 0 12px; }
+.pair div + div { margin-top: 10px; }
+.pair dt { font-size: 14px; color: var(--mute); }
+.pair dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 2px 0 0; }
+.pair i { min-width: 2px; height: 22px; background: var(--mute); }
+.pair b { min-width: 84px; text-align: right; font: 300 22px/1.2 var(--wide); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pick summary { cursor: pointer; font-weight: 600; }
+.pick summary small { font-weight: 400; color: var(--mute); }
+.pick > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pick button { min-height: 44px; }
+.pick button span { color: var(--mute); }
+.pick button[aria-pressed="true"], .pick button[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.pick button[aria-pressed="true"] span { color: inherit; }
 .under { max-width: 70ch; margin: 6px 0 12px; color: var(--mute); }
 .clear { margin: 0; font-size: 18px; }
 
@@ -30,6 +52,8 @@
 
 @media (max-width: 760px) {
   .page { gap: 28px; }
+  .after { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .asks select { width: 100%; }
   .sums { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; }
   .sums dd { margin: 0; font-size: 28px; }

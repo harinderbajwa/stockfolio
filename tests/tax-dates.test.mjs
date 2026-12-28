@@ -49,6 +49,11 @@ test("a blocked loss comes back when the new shares are sold, with the time held
   assert.equal(held.lots[0].year, "2026-12-11"); // 182 days before June 10 is Dec 10
 });
 
+test("a year is split into shares held up to a year and for longer", () => {
+  const y = read([piece("2025-06-10", "2026-06-10", 10, 5, 9), piece("2025-06-09", "2026-06-10", 10, 5, 9), piece("2026-01-10", "2026-06-10", 10, 12, 9)]).years[2026];
+  assert.deepEqual([y.short, y.long, y.gains, y.losses], [10, 40, 80, 30]);
+});
+
 test("one purchase blocks one loss only", () => {
   const r = read([piece("2025-01-10", "2026-06-10", 10, 10, 7), piece("2025-01-11", "2026-06-12", 10, 10, 7), piece("2026-06-20", null, 10, 8)]);
   near(r.years[2026].blocked, 30); near(r.years[2026].losses, 30);
