@@ -22,8 +22,8 @@ const ONE_OFF = 1.8, CUT = 0.9;
  */
 export function readPay(all, today) {
   const list = all.filter(([d]) => d <= today && d > back(today, 5 * 365));
-  // the usual amount around a payment, so that an old one is not held against today's
-  const usual = list.filter(([d, v]) => v <= ONE_OFF * middle(list.filter(([o]) => Math.abs(days(o, d)) <= 400).map(([, a]) => a)));
+  // the usual amount around a payment, so that an old one is not held against today's; one as large as its neighbour is a raise, not a one-off
+  const usual = list.filter(([d, v], i) => [list[i - 1], list[i + 1]].some((p) => p && Math.abs(p[1] / v - 1) < 0.1) || v <= ONE_OFF * middle(list.filter(([o]) => Math.abs(days(o, d)) <= 400).map(([, a]) => a)));
   if (usual.length < 2) return null;
   const gaps = usual.slice(-9).map(([d], i, a) => i ? days(a[i - 1][0], d) : 0).slice(1), gap = middle(gaps);
   const [times, apart] = RHYTHM.reduce((best, r) => Math.abs(Math.log(gap / r[1])) < Math.abs(Math.log(gap / best[1])) ? r : best);
@@ -58,11 +58,11 @@ export function signsOf(pay, { price, shares, profit, free }) {
 }
 
 /**
- * How many in 100 were cut by 10% or more, or stopped, within a year, by the number of signs: 0, 1, 2, and 3 or more. 8,240 cases of ordinary US
- * companies on each June 30 of 2013 to 2025 (2013-2018: 1.8, 4.8, 13, 43; 2019-2025: 3.0, 8.7, 23, 31). Companies gone since are missing.
+ * How many in 100 were cut by 10% or more, or stopped, within a year, by the number of signs: 0, 1, 2, and 3 or more. 8,277 cases of ordinary US
+ * companies on each June 30 of 2013 to 2025 (2013-2018: 1.5, 4.3, 13, 39; 2019-2025: 2.7, 8.5, 22, 30). Companies gone since are missing.
  * Banks, insurers and property companies pay by other rules and were not tested. Measure again after changing readPay or a sign.
  */
-export const DIVIDEND_TEST = { from: 2013, to: 2025, cases: 8240, cut: [2.5, 7, 19, 34], odds: ['1 in 40', '1 in 14', '1 in 5', '1 in 3'], high: 31, rest: 4 };
+export const DIVIDEND_TEST = { from: 2013, to: 2025, cases: 8277, cut: [2.2, 6.8, 18.2, 32.4], odds: ['1 in 45', '1 in 15', '1 in 5', '1 in 3'], high: 31, rest: 3 };
 
 /**
  * @typedef {{ s: string, name: string, pay: Pay, price: number, usual: boolean, signs: string[], unknown: string[] }} Payer
@@ -80,4 +80,16 @@ export function byMonth(pay) {
   const out = Array(12).fill(0), sum = pay.pays.reduce((t, [, v]) => t + v, 0);
   for (const [d, v] of pay.pays) out[Number(d.slice(5, 7)) - 1] += v / sum * pay.yearly;
   return out;
+}
+
+/** How close `nextPay` came in the past: cases, and of 100 how many dates within a week and how many amounts within a tenth (stopped ones count as misses). */
+export const NEXT_TEST = { from: 2013, to: 2025, cases: 17781, date: 89, amount: 89 };
+/**
+ * About when a share has to be owned for the next payment, and about how much it pays, if it goes on as before: the day of the same payment
+ * a year ago (for a monthly one, a month after the last), and the last amount. Null for one payment a year that jumps about. It is not an announced date.
+ * @param {Pay} pay @returns {{ day: string, amount: number } | null}
+ */
+export function nextPay(pay) {
+  if (pay.times === 1 && pay.varies) return null;
+  return { day: pay.times === 12 ? back(pay.lastDay, -30) : back(pay.pays[0][0], -364), amount: pay.last };
 }

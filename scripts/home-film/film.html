@@ -124,7 +124,7 @@ for (let i = 0; i < 100; i++) { const e = document.createElement("div"); e.class
 });
 const TICKS = [[1, 1.2, 187], [4, 1.9, 74], [6, 2.4, 21]];
 // then the dividends: how often they were cut, by the number of warning signs (DIVIDEND_TEST)
-[["No warning sign", "1 in 40", 2.5], ["1 warning sign", "1 in 14", 7], ["2 warning signs", "1 in 5", 19], ["3 or more", "1 in 3", 34]].forEach(([h, o, c], i) => {
+[["No warning sign", "1 in 45", 2.2], ["1 warning sign", "1 in 15", 6.8], ["2 warning signs", "1 in 5", 18.2], ["3 or more", "1 in 3", 32.4]].forEach(([h, o, c], i) => {
   const e = document.createElement("div"); e.className = "tile"; e.dataset.cut = c; e.style.cssText = `left:${120 + i * 425}px;top:380px;width:405px;height:290px;border:3px solid var(--rule)`;
   e.innerHTML = `<p style="font-size:30px">${h}</p><b style="font-size:80px;margin:26px 0 24px;color:var(--down)">${o}</b><div style="height:14px;background:var(--rule)"><div style="height:100%;background:var(--down)"></div></div>`; $("payers").append(e);
 });
@@ -197,7 +197,7 @@ const DRAW = {
       e.style.background = on > .5 ? "var(--ink)" : ""; e.style.color = on > .5 ? "var(--bg)" : ""; e.style.borderColor = on > .5 ? "var(--ink)" : "var(--rule)"; e.style.textDecoration = on > .5 && i > 3 ? "line-through" : "";
     });
     let left = 503; for (const [, at, to] of TICKS) left = mix(left, to, p(t, at, at + .5, out)); $("n9").textContent = Math.round(left);
-    $("f9").textContent = t < 3.3 ? "Made-up figures" : "8,240 past cases of US companies, 2013 to 2025";
+    $("f9").textContent = t < 3.3 ? "Made-up figures" : "8,277 past cases of US companies, 2013 to 2025";
     if (t > 3) for (const id of ["t9", "k9", "n9", "m9"]) look(id, gone);
     rise("u9", t, 3.3); rise("v9", t, 3.6);
     [...$("payers").children].forEach((e, i) => { const at = 3.7 + i * .5, v = p(t, at, at + .5, out); e.style.opacity = v; e.style.transform = `translateY(${40 * (1 - v)}px)`; e.querySelector("div div").style.width = `${e.dataset.cut * p(t, at + .3, at + 1.1, out)}%`; });

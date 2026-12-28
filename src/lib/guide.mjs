@@ -75,7 +75,7 @@ export const STEPS = [
     { id: "decided", open: "#tab-decided", at: "#panel-decided", title: "Right or just lucky?", text: "Look back at each decision and what came of it. Past trades can be replayed too.", without: OWN, instead: FIRST },
     { id: "map", open: "#tab-map", at: "#panel-map", title: "Where your money really is", text: "What you own through your funds, and which stocks move together.", without: OWN, instead: FIRST },
     { id: "all", open: "#tab-all", at: "#panel-all", title: "Every stock you own", text: "Worth, gain and direction for each one, in the order you like.", without: OWN, instead: FIRST },
-    { id: "paid", open: "#tab-paid", at: "#panel-paid", title: "What your stocks pay you", text: "Your dividends month by month, and which ones show signs of being cut.", without: OWN, instead: FIRST },
+    { id: "paid", open: "#tab-paid", at: "#panel-paid", title: "What your stocks pay you", text: "What each stock pays you next and about when, and which ones show signs of being cut.", without: OWN, instead: FIRST },
     { id: "rough", open: "#tab-rough", at: "#panel-rough", title: "How rough could it get?", text: "What a market fall could cost you in dollars. Better to know before it happens.", without: OWN, instead: FIRST },
     { id: "did", open: "#tab-did", at: "#panel-did", title: "How did I do?", text: "Your trades against simply holding the S&P 500, and the habits that cost you.", without: OWN, instead: FIRST },
   ]),

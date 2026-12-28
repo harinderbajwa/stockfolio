@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { byMonth, DIVIDEND_TEST, groupOf, readPay, signsOf } from "../src/lib/chart-rules/dividend.js";
+import { byMonth, nextPay, DIVIDEND_TEST, groupOf, readPay, signsOf } from "../src/lib/chart-rules/dividend.js";
 
 // Made-up payments: every three months, from `from` on.
 const every = (amounts, from = "2023-03-10", months = 3) => amounts.map((v, i) => { const d = new Date(`${from}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + i * months); return [d.toISOString().slice(0, 10), v]; });
@@ -51,7 +51,7 @@ test("the signs, and what can't be told is not a sign", () => {
 test("the odds are for ordinary companies only", () => {
   assert.equal(groupOf({ usual: false, signs: [] }), null);
   assert.equal(groupOf({ usual: true, signs: ["profit", "cash", "high", "before"] }), 3);
-  DIVIDEND_TEST.odds.forEach((o, i) => assert.ok(Math.abs(100 / Number(o.split(" ").at(-1)) - DIVIDEND_TEST.cut[i]) < 1.1, o));
+  DIVIDEND_TEST.odds.forEach((o, i) => assert.equal(o, `1 in ${Math.round(100 / DIVIDEND_TEST.cut[i])}`));
 });
 
 test("the months add up to the yearly amount", () => {
@@ -64,4 +64,16 @@ test("one payment a year that jumps about counts as varying, a steady one does n
   const yearly = (list) => list.map((v, i) => [`${2027 - list.length + i}-09-02`, v]);
   assert.equal(readPay(yearly([35, 75, 90]), today).varies, true);
   assert.equal(readPay(yearly([1, 1.1, 1.2]), today).varies, false);
+});
+
+test("the next payment is due about when it came a year ago, at the last amount", () => {
+  const quarterly = readPay(["03", "06", "09", "12"].flatMap((m) => [2025, 2026].map((y) => [`${y}-${m}-10`, y === 2026 && m === "12" ? 0.55 : 0.5])).sort(), today);
+  assert.deepEqual(nextPay(quarterly), { day: "2027-03-09", amount: 0.55 });
+  assert.equal(nextPay(readPay([["2024-09-02", 35], ["2025-09-02", 75], ["2026-09-02", 90]], today)), null);
+});
+
+test("a dividend raised many times over is not taken for one-offs", () => {
+  const p = readPay([["2025-09-11", 0.01], ["2025-12-04", 0.01], ["2026-03-11", 0.01], ["2026-06-04", 0.25], ["2026-09-10", 0.25], ["2026-12-02", 0.25]], today);
+  assert.deepEqual([p.pays.length, p.last, p.lastDay, p.extra], [4, 0.25, "2026-12-02", false]);
+  assert.equal(nextPay(p).day, "2027-03-10");
 });
