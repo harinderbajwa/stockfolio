@@ -28,5 +28,26 @@ export function compareDrop(stock, market, role, group = null) {
   return { since: high.t, stock: drop, market: m, kind, group: beside && { fund: group.fund, name: group.name, tested: group.tested, ...beside } };
 }
 
+/**
+ * Where the price would be if, from the stock's high, it had moved like the market: the line on the picture at the top of
+ * Charts. Ends at the same market move as compareDrop, so the line and the details behind it always agree.
+ * @param {{ t: string, c: number }[]} past the prices in the picture, oldest first; a day can come more than once
+ * @param {{ t: string, c: number }[]} stock daily candles, oldest first
+ * @param {{ t: string, c: number }[]} market
+ * @param {{ since: string, market: number }} drop what compareDrop found
+ * @returns {{ at: number, v: number }[]} at: how far along the picture, from 0 to 1
+ */
+export function asMarket(past, stock, market, drop) {
+  const high = stock.find(b => b.t === drop.since)?.c, from = market.findLast(b => b.t <= drop.since)?.c;
+  if (!high || !from || !past.length) return [];
+  const out = [];
+  past.forEach((b, i) => {
+    if (b.t < drop.since || past[i + 1]?.t === b.t || i === past.length - 1) return;
+    const then = market.findLast(m => m.t <= b.t);
+    if (then) out.push({ at: (i + 1) / past.length, v: high * then.c / from });
+  });
+  return [...out, { at: 1, v: high * (1 + drop.market) }];
+}
+
 /** Whole days from one "2026-01-31" to another. */
 export const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

@@ -82,6 +82,15 @@
 .pl-pic .side { fill: color-mix(in srgb, var(--slate) 17%, var(--bg)); }
 .pl-pic .fan { fill: var(--slate); fill-opacity: .36; }
 .pl-pic .fanside { fill: var(--ink); fill-opacity: .1; }
+.pl-pic .market { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.pl-pic .market.under { stroke: var(--bg); stroke-width: 6; stroke-dasharray: none; }
+.sf-charts :is(.pl-hit, .pl-beside) { position: absolute; z-index: 1; min-height: 32px; border: 0; background: var(--bg); color: var(--ink); font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.sf-charts :is(.pl-hit, .pl-beside)[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+.sf-charts .pl-hit { left: 86%; padding: 0 9px; transform: translate(-50%, -50%); }
+.pl-hit b { font-size: 17px; }
+.pl-grip .slim { display: none; }
+.sf-charts .pl-beside { left: 8px; display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.pl-beside i { width: 22px; border-top: 2.5px dashed currentColor; }
 .pl-tag { position: absolute; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .pl-tag.end { z-index: 1; right: 8px; padding: 0 4px; background: var(--bg); }
 .pl-tag.from, .pl-tag.soon { bottom: 6px; padding: 0 6px; color: var(--mute); }
@@ -90,7 +99,7 @@
 @media (max-width: 1240px) { .pl-tag.soon span, .pl-tiles svg { display: none; } }
 .pl-tag.off { left: 8px; padding: 0 6px; background: var(--bg); font-weight: 600; }
 .pl-tag.off.above { top: 6px; }
-.pl-tag.off.below { bottom: 30px; }
+.pl-tag.off.below { bottom: 68px; }
 .pl-norange { position: absolute; left: 73%; right: 2%; top: 14px; font-size: 14px; color: var(--mute); }
 .pl-line { position: absolute; left: 0; right: 0; border-top: 2px solid var(--ink); pointer-events: none; }
 .pl-pic .pl-ball { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-shadow: 0 8px 14px rgb(0 0 0 / .3); pointer-events: none; }
@@ -356,7 +365,12 @@
   .pl-pic { height: 250px; margin-inline: -20px; }
   .sf-charts .pl-behind .link { min-height: 44px; }
   .pl-tag.soon { left: 70%; padding: 0 0 0 5px; font-size: 13px; }
-  .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: -20px; }
+  .sf-charts .pl-hit { left: 85%; padding: 3px 6px; font-size: 13px; }
+  .pl-hit b { display: block; }
+  .pl-grip .wide { display: none; }
+  .pl-grip .slim { display: inline; }
+  .sf-charts .pl-grip.new { left: 27%; }
+  .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: -20px; }
   .sf-charts .pl-tiles button { padding: 7px 6px 8px 12px; }
   .pl-tiles b { font-size: 15px; }
   .pl-item { flex-wrap: wrap; min-height: 48px; }
