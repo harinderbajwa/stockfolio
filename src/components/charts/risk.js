@@ -5,7 +5,7 @@
 // /api/economic.
 import { daysBetween } from '@/lib/chart-rules/decide';
 import { EVENT_TEST, MONTH, readRange, WEEK } from '@/lib/chart-rules/events';
-import { earningsMove, readRisk, RIDES, RISK_TEST } from '@/lib/chart-rules/risk';
+import { CRASH, earningsMove, readRisk, RIDES, RISK_TEST } from '@/lib/chart-rules/risk';
 
 const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -44,7 +44,7 @@ export function mountRisk(box, soon, ctx) {
 
   function rideBlock(r) {
     return `<div class="art ground" style="--pic: var(--ride-${r.step + 1})" aria-hidden="true"></div><div class="ridewords"><p class="stance"><b>${r.ride.name}</b></p><div class="ride" aria-hidden="true">${RIDES.map((_, i) => `<i class="${i <= r.step ? 'on' : ''}"></i>`).join('')}</div>`
-      + `<p class="lead1">${x.fund === false ? `About ${r.ride.odds} stocks like this fell 20% or more within six months.` : 'This is how much the price has jumped around over the past year.'}</p></div>`;
+      + `<p class="lead1">${x.fund === false ? `About ${r.ride.odds} stocks like this fell 20% or more within six months. When the crash of March 2020 came, it was about ${CRASH.odds}, however calm the stock.` : 'This is how much the price has jumped around over the past year.'}</p></div>`;
   }
   /** The prices for each time, as a table with a bar for each. The bars share one scale, so they widen from today's price. */
   function rangeBlock(r) {
@@ -110,7 +110,7 @@ export function mountRisk(box, soon, ctx) {
     const h = !r ? '' : rideBlock(r) + rangeBlock(r)
       + `<details><summary>How we know</summary><p>We tested the three-month range on ${T.stocks} US stocks, ${T.from} to ${T.to}. The price was inside it ${T.inside}% of the time. In the 2008 crash it was ${T.crash}%.</p>`
       + `<p>We tested the shorter ranges on ${E.stocks} large US stocks, ${E.from} to ${E.to}. In weeks with an earnings report the price was inside ${E.week.report}% of the time. Without counting the report it would have been ${E.before}%. In 2008 it was ${E.crash}%.</p>`
-      + '<p>The ranges say how far the price may move, not which way. Bumpy stocks can also rise fast. Companies that failed are missing from our tests, so big falls are likely a bit more common than shown.</p></details>';
+      + `<p>For the crash of 2020 we looked at ${CRASH.stocks} US stocks at each month end from August 2019 to February 2020.</p><p>The ranges say how far the price may move, not which way. Bumpy stocks can also rise fast. Companies that failed are missing from our tests, so big falls are likely a bit more common than shown.</p></details>`;
     if (h !== shown) fill(box, shown = h);
     const e = x && earningsBlock(), c = !x ? '' : (e ? `<div>${e}</div>` : '') + `<div>${economicBlock()}</div>`;
     if (c !== soonShown) fill(soon, soonShown = c);
