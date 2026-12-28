@@ -7,6 +7,7 @@ import { INSIDER_TEST } from "@/lib/chart-rules/insiders";
 import { shortName } from "@/lib/chart-rules/points";
 import { promised, QUESTIONS, TIMES, TIP_TEST, type Card, type Now } from "@/lib/chart-rules/tip";
 import { StockSearch, type Found } from "./stock-search";
+import { TipWays } from "./ways";
 import styles from "./tip.module.css";
 
 type Answer = { symbol: string; name: string; now: Now; cards: Card[] };
@@ -56,6 +57,7 @@ export function CheckTip() {
   const answer = got !== "busy" ? got : null, price = Number(target.replace(/[$,\s]/g, ""));
   return (
     <main className={`wrap ${styles.page}`}>
+      <TipWays open="tip" />
       <h1>Check a tip</h1>
       <p className={styles.intro}>Somebody told you about a stock? See what they left out.</p>
 
