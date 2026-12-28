@@ -14,6 +14,7 @@ import { extendedTime, SESSION_NAMES } from "@/lib/session";
 import { arrow, change, chart, count, Failed, FinePrint, pct, side, Sold, Spark, StockMap, Stocks, Uncounted, usd, usePortfolio, type Props, type Signal } from "./portfolio";
 import { Ask } from "./ask";
 import { Decisions, useDecisions } from "./decisions";
+import { Dividends } from "./dividends";
 import { Results } from "./results";
 import { Part } from "./basis";
 import { Moments } from "./moments";
@@ -31,7 +32,7 @@ import styles from "./plans.module.css";
 // Portfolio: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
-const TABS = ["since", "plans", "decided", "map", "all", "rough", "did"] as const;
+const TABS = ["since", "plans", "decided", "map", "all", "paid", "rough", "did"] as const;
 
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
@@ -77,6 +78,7 @@ export function PortfolioPlans(props: Props) {
         { id: "decided", name: "Your decisions", says: back.got === null ? "Loading…" : back.ready ? `${back.ready} to look back on` : back.count ? `${back.count} saved` : "Right or lucky?" },
         { id: "map", name: "Map", says: "And what moves together" },
         { id: "all", name: "All stocks", says: count(lines.length) },
+        { id: "paid", name: "Dividends", says: "What your stocks pay you" },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
         { id: "did", name: "How did I do?", says: "Against the S&P 500" },
       ]} />
@@ -92,6 +94,7 @@ export function PortfolioPlans(props: Props) {
       {panel("decided", <><Part kind="recorded"><Decisions got={back.got} again={back.again} said={back.said} told={back.told} store={store} /></Part><OlderTrades /><Moments /></>)}
       {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap lines={lines} signal={signal} onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <><OwnStock holdings={holdings} />{lines.length > 0 && <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />}</>)}
+      {panel("paid", <Dividends lines={lines} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
       {panel("did", <><Results inside />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
       <FinePrint outside={!!outside} />

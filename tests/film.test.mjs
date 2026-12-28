@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { DIVIDEND_TEST } from "../src/lib/chart-rules/dividend.js";
 import { RISK_TEST } from "../src/lib/chart-rules/risk.js";
 import { STEPS } from "../src/lib/guide.mjs";
 
@@ -29,5 +30,7 @@ test("figures in the film are the ones we measured", () => {
   const film = read("scripts/home-film/film.html");
   assert.ok(film.includes(`Math.round(${RISK_TEST.inside} * c)} in 100`));
   assert.equal(film.match(/const missed = new Set\(\[([^\]]+)\]/)[1].split(",").length, 100 - RISK_TEST.inside);
+  DIVIDEND_TEST.odds.forEach((o, i) => assert.ok(film.includes(`"${o}", ${DIVIDEND_TEST.cut[i]}]`), o));
+  assert.ok(film.includes(`${DIVIDEND_TEST.cases.toLocaleString("en-US")} past cases of US companies, ${DIVIDEND_TEST.from} to ${DIVIDEND_TEST.to}`));
   assert.ok(film.includes(`${RISK_TEST.stocks} US stocks, ${RISK_TEST.from} to ${RISK_TEST.to}`));
 });

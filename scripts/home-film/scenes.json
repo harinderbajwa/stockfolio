@@ -24,11 +24,11 @@
     { "name": "ranges", "seconds": 8.3, "speakAt": 0.7,
       "say": ["We publish how often our ranges hold. Misses included.", "We don't trade for you. And we never sell your data."],
       "shows": ["score", "data", "broker"] },
-    { "name": "list", "seconds": 5.2, "speakAt": 0.4,
-      "say": ["No stock in mind? Every stock has a catch. Pick one you can live with."],
-      "shows": ["ask6", "found"] },
-    { "name": "noise", "seconds": 13.6, "speakAt": 0.8,
-      "say": ["Heard a hot tip? See what it left out, before you decide.", "The homework is done, and your plan is watched for you.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
+    { "name": "list", "seconds": 8.6, "speakAt": 0.4,
+      "say": ["No stock in mind? Every stock has a catch.", "Or start with those that pay you, and see how often such dividends were cut."],
+      "shows": ["ask6", "found", "signs", "payers"] },
+    { "name": "noise", "seconds": 10.2, "speakAt": 0.8,
+      "say": ["Heard a hot tip? See what it left out, before you decide.", "Think of the last time you sold in a panic.", "What would a clear head have been worth?"],
       "shows": ["tip", "leftout"] },
     { "name": "home", "seconds": 6.8, "speakAt": 1,
       "say": ["Stockfolio.", "Know your stocks. Keep to your own plan."],
@@ -38,6 +38,6 @@
     "Small helps inside a page, too fine for a film": ["time", "chart", "tools", "compare", "import", "means", "health", "numbers", "yours", "lines", "star", "lists", "lookup", "dates", "alerts", "details", "colors"],
     "Not for visitors": ["hello", "admin", "done"],
     "Not on for members yet: bring it into the film when it is": ["askai"],
-    "Good, but the film is long enough: first in line when a scene is replaced": ["record", "conflict", "coming", "markets", "add", "worth", "ask", "since", "decided", "all", "did", "events", "weekly"]
+    "Good, but the film is long enough: first in line when a scene is replaced": ["record", "conflict", "coming", "markets", "add", "worth", "ask", "since", "decided", "all", "paid", "did", "events", "weekly"]
   }
 }
