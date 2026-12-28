@@ -1,0 +1,42 @@
+/* Losses on Portfolio. Colors come from the theme (src/app/themes.css). */
+.page { display: grid; gap: 16px; }
+.page h2, .page h3 { margin: 0; }
+.under { margin: 4px 0 0; color: var(--mute); }
+.clear { margin: 0; font-size: 18px; }
+.asks { display: flex; flex-wrap: wrap; gap: 8px; }
+.asks button, .small button { flex-shrink: 0; min-height: 44px; white-space: nowrap; }
+.asks button[aria-pressed="true"], .small button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+
+.map { position: relative; }
+.map .box { position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 0; padding: 10px 12px; overflow: hidden; border: 0; text-align: left; line-height: 1.25; font-size: 15px; font-weight: 400; color: var(--ink); background: color-mix(in srgb, var(--down) var(--shade), var(--bg)); }
+.map .deep { color: var(--bg); }
+.box > * { white-space: nowrap; }
+.box span { font-weight: 600; }
+.box b { margin: 2px 0; font: 300 26px/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.box small { font-size: 14px; }
+.map .tight { padding: 6px 7px; font-size: 13px; }
+.tight b { font: 600 15px/1.2 var(--sans); letter-spacing: 0; }
+.map .box[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 1; }
+.small { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.page .key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin: 8px 0 0; font-size: 14px; color: var(--mute); }
+
+.ways { padding: 20px; background: var(--panel); }
+.ways h3 { font-size: 20px; }
+.ways dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 16px 0; }
+.ways dl > div { padding-top: 10px; border-top: 2px solid var(--ink); }
+.ways dt { display: flex; align-items: center; min-height: 40px; font-size: 15px; font-weight: 600; }
+.ways dt input { width: 92px; height: 40px; margin-left: 2px; padding: 0 8px; }
+.ways dd { margin: 4px 0 0; font: 300 clamp(26px, 2.6vw, 34px)/1.15 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ways dd + dd { font: inherit; font-size: 15px; letter-spacing: 0; color: var(--mute); }
+.ways dd b { font-weight: 600; color: var(--ink); }
+.ways ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
+.ways p { margin: 0; font-size: 14px; color: var(--mute); }
+.fine { max-width: 80ch; font-size: 14px; color: var(--mute); }
+.fine summary { cursor: pointer; }
+
+@media (max-width: 760px) {
+  .asks { flex-wrap: nowrap; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scrollbar-width: none; }
+  .ways { padding: 16px; }
+  .ways dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ways dt input { width: 76px; }
+}

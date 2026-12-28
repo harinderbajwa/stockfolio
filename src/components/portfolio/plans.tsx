@@ -15,6 +15,7 @@ import { arrow, change, chart, count, Failed, FinePrint, pct, side, Sold, Spark,
 import { Ask } from "./ask";
 import { Decisions, useDecisions } from "./decisions";
 import { Dividends } from "./dividends";
+import { Losses } from "./losses";
 import { Results } from "./results";
 import { Part } from "./basis";
 import { Moments } from "./moments";
@@ -33,7 +34,7 @@ import styles from "./plans.module.css";
 // Portfolio: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
-const TABS = ["since", "plans", "decided", "map", "all", "paid", "tax", "rough", "did"] as const;
+const TABS = ["since", "plans", "decided", "map", "all", "paid", "loss", "tax", "rough", "did"] as const;
 
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
@@ -48,7 +49,7 @@ export function PortfolioPlans(props: Props) {
   const wrong = problem && <p className="notice">{problem.text} <Link href={`/account#${problem.at}`}>Fix it</Link></p>;
   if (!list.length) return <main className={`wrap ${page.page} ${base.page}`}>{top}{wrong}<Empty /></main>;
 
-  const by = (k: Stand) => list.filter((x) => x.stand === k), looks = toLookAt([...owned], state.items), look = by("look"), quiet = by("quiet"), ready = state.ready;
+  const by = (k: Stand) => list.filter((x) => x.stand === k), looks = toLookAt([...owned], state.items), look = by("look"), quiet = by("quiet"), below = lines.filter((l) => l.gain != null && l.gain <= -1).length, ready = state.ready;
   const panel = (id: (typeof TABS)[number], children: ReactNode) => tab === id && <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className={base.panel}>{children}</div>;
   return (
     <main className={`wrap sf-new ${page.page} ${base.page}`}>
@@ -80,6 +81,7 @@ export function PortfolioPlans(props: Props) {
         { id: "map", name: "Map", says: "And what moves together" },
         { id: "all", name: "All stocks", says: count(lines.length) },
         { id: "paid", name: "Dividends", says: "What your stocks pay you" },
+        { id: "loss", name: "Losses", says: !quotes ? "Loading…" : below ? `${below} below what you paid` : "Below what you paid" },
         { id: "tax", name: "Taxes", says: "If you sold today" },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
         { id: "did", name: "How did I do?", says: "Against the S&P 500" },
@@ -97,6 +99,7 @@ export function PortfolioPlans(props: Props) {
       {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap lines={lines} signal={signal} onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <><OwnStock holdings={holdings} />{lines.length > 0 && <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />}</>)}
       {panel("paid", <Dividends lines={lines} />)}
+      {panel("loss", <Losses lines={lines} quotes={quotes} />)}
       {panel("tax", <TaxTab quotes={quotes} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
       {panel("did", <><Results inside />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
