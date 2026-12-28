@@ -16,6 +16,7 @@ export type Snapshot = {
   /** what went wrong with the last save */ problem: string;
   /** false when this site does not send emails; null until we know */ email: boolean | null;
   /** the database keeps how sure they were; false until the decision reviews migration has been run */ reviews: boolean;
+  /** a plan can wait for everything at once; false until its migration has been run */ combine: boolean;
 };
 /** What is kept beside each line of the record. */
 export type Moment = { price: number | null; owned: boolean | null; hold_for: string | null };
@@ -36,7 +37,7 @@ export function createPlanStore() {
   let client: ReturnType<typeof createClient> | undefined; // made on first use, so not while the server renders the page
   const from = (table: string) => (client ??= createClient()).from(table);
   const listeners = new Set<() => void>();
-  let state: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null, reviews: true };
+  let state: Snapshot = { ready: false, broken: "", items: {}, save: "", problem: "", email: null, reviews: true, combine: true };
   let started = false, line: Promise<unknown> = Promise.resolve();
   const onServer = new Set<string>(), dirty = new Set<string>(), timers = new Map<string, ReturnType<typeof setTimeout>>(), logs = new Map<string, Promise<void>>();
 
@@ -44,8 +45,14 @@ export function createPlanStore() {
   const change = (sym: string, fn: (i: Item) => Item) => set({ items: { ...state.items, [sym]: fn(state.items[sym] ?? blank(sym)) } });
 
   async function load() {
+    const read = async () => {
+      const cols = "symbol, why, then_do, emails, answered_at, why_at, created_at", got = await from("member_plans").select(`${cols}, together`).order("symbol");
+      if (got.error?.code !== "42703") return got;
+      set({ combine: false });
+      return from("member_plans").select(cols).order("symbol");
+    };
     const [plans, watches] = await Promise.all([
-      from("member_plans").select("symbol, why, then_do, emails, answered_at, why_at, created_at").order("symbol"),
+      read(),
       from("plan_watches").select("symbol, kind, value, set_at, hit_at, hit_text").limit(1000),
     ]);
     const error = plans.error ?? watches.error;
@@ -70,7 +77,7 @@ export function createPlanStore() {
     dirty.delete(sym);
     set({ save: "saving", problem: "" });
     const fail = (e: { code?: string; message: string }) => { dirty.add(sym); set({ save: "failed", problem: e.code === "P0001" ? e.message : "Not saved. We try again with your next change." }); return false; };
-    const plan = await from("member_plans").upsert({ symbol: sym, why: item.why, then_do: item.then_do, emails: item.emails }, { onConflict: "user_id,symbol" }).select("why_at, created_at").single();
+    const plan = await from("member_plans").upsert({ symbol: sym, why: item.why, then_do: item.then_do, emails: item.emails, ...(state.combine ? { together: !!item.together } : {}) }, { onConflict: "user_id,symbol" }).select("why_at, created_at").single();
     if (plan.error) return fail(plan.error);
     onServer.add(sym);
     // A row that is empty or makes no sense is not watched, so the old value may not stay behind.
@@ -112,6 +119,12 @@ export function createPlanStore() {
       void fetch("/api/alerts/status").then((r) => (r.ok ? r.json() : null)).then((r) => set({ email: r?.email ?? null })).catch(() => {});
     },
     edit(sym: string, patch: Partial<Pick<Plan, "why" | "then_do" | "emails">>) { change(sym, (i) => ({ ...i, ...patch })); later(sym); },
+    /** Whether everything has to be true at once. Either way it starts fresh, as in the database. */
+    combine(sym: string, together: boolean) {
+      if (!!state.items[sym]?.together === together) return;
+      change(sym, (i) => ({ ...i, together, rows: i.rows.map((r) => ({ ...r, set_at: new Date().toISOString(), hit_at: null, hit_text: null })) }));
+      later(sym);
+    },
     /** Sets the value of one thing to watch, adding it when it is new. A new value starts fresh. */
     watch(sym: string, kind: WatchKind, value: string) {
       removed.get(sym)?.delete(kind);

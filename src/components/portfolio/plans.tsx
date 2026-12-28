@@ -131,7 +131,7 @@ function Group({ k, list, signal }: { k: Stand; list: Card[]; signal: Signal }) 
                   <span className={base.fig}>{l?.worth != null ? usd(l.worth) : l ? "" : "Not owned"}{l?.gainPct != null && <small className={side(l.gainPct)}>{arrow(l.gainPct)} {pct(l.gainPct)}</small>}</span></span>
                 {k === "look" && <span className={styles.hit}>{fresh(item, rows).map((r) => r.hit_text).join(" ")}</span>}
                 {why && <span className={styles.why}>“{why}”</span>}
-                {k === "quiet" && <small>We watch for: {waitsFor(rows)}</small>}
+                {k === "quiet" && <small>We watch for: {waitsFor(rows, item?.together)}</small>}
                 {k === "none" && <small>{item ? "Nothing to watch yet" : "Write a plan"} ›</small>}
               </Link>
             </li>

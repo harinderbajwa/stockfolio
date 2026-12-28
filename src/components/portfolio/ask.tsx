@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
+import { clean } from "@/lib/plans";
 import type { PlanStore, Snapshot } from "@/components/plans/plan-store";
 import { EXAMPLES, type Answer } from "@/lib/assistant/answer";
 import { chart } from "./portfolio";
@@ -73,13 +74,15 @@ function Card({ got, ask, close, state, store }: { got: Got; ask: (q: string) =>
 }
 
 function Confirm({ of: c, state, store }: { of: NonNullable<Answer["confirm"]>; state: Snapshot; store: PlanStore }) {
-  const [set, setSet] = useState(false), item = state.items[c.stock], saved = item?.rows.some((r) => r.kind === c.kind && r.saved === c.value), mail = state.email !== false && item?.emails !== false;
+  const [set, setSet] = useState(false), item = state.items[c.stock], saved = item?.rows.some((r) => r.kind === c.kind && r.saved === c.value), mail = state.email !== false && item?.emails !== false,
+    joins = !!item?.together && item.rows.some((r) => r.kind !== c.kind && clean(r.kind, r.value) !== null), when = joins ? "when everything in this plan is true at once" : "when it happens";
   if (state.broken) return <p className="notice error">{state.broken}</p>;
-  if (saved) return <p className={styles.done} role="status">✓ Set. {mail ? "We email you when it happens." : "We show it here when it happens."} <Link href={chart(c.stock)} prefetch={false}>See or change it</Link></p>;
+  if (saved) return <p className={styles.done} role="status">✓ Set. {mail ? "We email you" : "We show it here"} {when}. <Link href={chart(c.stock)} prefetch={false}>See or change it</Link></p>;
   if (set && state.save === "failed") return <p className="notice error">{state.problem}</p>;
   return (
     <div className={styles.confirm}>
       {c.old && <p>{c.old}</p>}
+      {joins && <p>Your plan waits until all its conditions are true, so this one counts together with them.</p>}
       <button type="button" className="btn primary" disabled={!state.ready || set} onClick={() => { setSet(true); store.watch(c.stock, c.kind, c.value); }}>{set ? "Saving…" : mail ? "Yes, email me" : "Yes, watch it"}</button>
       <small>{c.text}. Nothing is set until you press this.</small>
     </div>

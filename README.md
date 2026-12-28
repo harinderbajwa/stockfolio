@@ -63,7 +63,7 @@ The full text, the short line and their version are in `src/lib/terms.ts`. Peopl
 
 ## Plans members write
 
-Everyone reads the same research, and each member writes their own plan: why they want to own a stock, what they will do when something happens, and what we should watch (a price, sales growth, the company letter, a change of managers, their own question at each report, a date). The site never suggests a price or a reason and never says what to do. Run `supabase/migrations/20261226100000_member_plans.sql` to switch it on. Until it is run, Charts says that plans are not set up yet.
+Everyone reads the same research, and each member writes their own plan: why they want to own a stock, what they will do when something happens, and what we should watch (a price, sales growth, the company letter, a change of managers, their own question at each report, a date). The site never suggests a price or a reason and never says what to do. Run `supabase/migrations/20261226100000_member_plans.sql` to switch it on. Until it is run, Charts says that plans are not set up yet. With `20270102000000_combined_watches.sql` a plan can also wait until everything it watches is true at the same close, and watch for faster sales or a fall of the S&P 500; until it is run, the site hides both. Whether one thing is true now is decided in `src/lib/watching.mjs`, for the page and the daily check alike.
 
 - **Charts**: `PlanPage` and the rest of `src/components/plans/`. `chart-engine.js` still does the work and hands what it knows to `onFacts`. The wording is in `src/lib/chart-rules/points.js` (the gist and the tiles), `facts.js` (what the chart did) and `means.js` (every reason).
 - **Portfolio**: `src/components/portfolio/plans.tsx`.

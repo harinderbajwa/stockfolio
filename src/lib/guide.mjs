@@ -43,7 +43,7 @@ export const STEPS = [
 
   ...on("Write your plan", "/charts", [
     { id: "journal", at: ".pl-plan", title: "Why do you want it?", text: "Five short questions, with common answers to tap. On a bad day, this is what you will want to read.", act: "Answer the first one now." },
-    { id: "watch", at: ".pl-watch, .pl-plan", title: "What would change your mind?", text: "Pick a price, a date or a company event. We check it every day, so you don’t have to.", act: "Question 3 asks for it. Choose one thing." },
+    { id: "watch", at: ".pl-watch, .pl-plan", title: "What would change your mind?", text: "Pick a price, a date or a company event, or several at once. We check every day, so you don’t have to.", act: "Question 3 asks for it. Choose one thing." },
     { id: "drag", at: ".pl-pic", title: "Or drag a line", text: "Set a price to watch right on the picture. You hear from us when the price gets there.", act: "Drag the line up or down." },
     { id: "decide", at: ".pl-plan", title: "Keep a record", text: "Your reasons and decisions are saved with the day and the price. Only you can see them." },
   ]),

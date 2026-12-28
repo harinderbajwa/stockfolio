@@ -5,6 +5,7 @@
 import { factVerdict } from './facts.js';
 import { inRange } from './outlook.js';
 import { figureRows, readMeans, valueFigures } from './means.js';
+import { belowHigh } from '../watching.mjs';
 
 /** @typedef {'good' | 'look' | 'unknown'} State */
 /** @typedef {{ id: string, label: string, tile: string, state: State, head: string, text: string, used: [string, string][], rule: string, test: string,
@@ -104,6 +105,7 @@ export function watchable(x) {
   return {
     sales: company && v?.growth != null && f && figureRows(f, x.now).length ? v.growth * 100 : null,
     letter: company ? x.rating?.letter ?? null : null,
+    market: x.market?.length && x.sym !== 'SPY' ? belowHigh(x.market) : null,
     boss: company && !!x.info?.filings, ask: company, next: x.next ?? null,
   };
 }

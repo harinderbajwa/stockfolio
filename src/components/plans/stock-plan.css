@@ -312,7 +312,7 @@
 .pl-item :is(input, select) { min-width: 0; min-height: 32px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--soft); background: none; color: inherit; font-size: 16px; font-weight: 600; }
 .pl-item select option { color: var(--ink); background: var(--bg); }
 .pl-item :is(.w-below, .w-above) { width: 78px; margin-left: -5px; }
-.pl-item .w-sales { width: 48px; }
+.pl-item :is(.w-sales, .w-grows, .w-market) { width: 48px; }
 .pl-item .w-date { width: 150px; }
 .pl-item .w-ask { flex: 1; }
 :is(.pl-item .w-date, .pl-journal input[type="date"])::-webkit-calendar-picker-indicator { background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 3h14v12H1zM4 1h2v3H4zM10 1h2v3h-2zM3 7h10v6H3z' fill-rule='evenodd'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 3h14v12H1zM4 1h2v3H4zM10 1h2v3h-2zM3 7h10v6H3z' fill-rule='evenodd'/%3E%3C/svg%3E") center / 14px no-repeat; }
@@ -320,6 +320,10 @@
 .sf-charts .pl-item small.hot { color: inherit; font-weight: 600; }
 .sf-charts .pl-plan .pl-item button { flex: none; min-width: 30px; min-height: 34px; padding: 0; border: 0; font-size: 18px; }
 .pl-watch .pl-chips { margin: 10px 0 6px; }
+.pl-any { display: flex; flex-wrap: wrap; margin-top: 10px; }
+.sf-charts .pl-plan .pl-any button { min-height: 36px; padding: 0 12px; }
+.sf-charts .pl-plan .pl-any button + button { margin-left: -1px; }
+.sf-charts .pl-plan .pl-any button[aria-pressed="true"] { border-color: var(--bg); background: var(--bg); color: var(--ink); font-weight: 600; }
 /* the guided journal: one question at a time */
 .pl-journal > div { max-width: 720px; min-height: 236px; gap: 10px; }
 .sf-charts .pl-plan.pl-journal h2 { font-size: 27px; outline: none; }
@@ -376,5 +380,5 @@
   .pl-tiles b { font-size: 15px; }
   .pl-item { flex-wrap: wrap; min-height: 48px; }
   .pl-item .w-ask { flex-basis: 100%; order: 1; margin-bottom: 8px; }
-  .sf-charts .pl-plan :is(.pl-chips button, .pl-item button) { min-width: 44px; min-height: 44px; }
+  .sf-charts .pl-plan :is(.pl-chips button, .pl-any button, .pl-item button) { min-width: 44px; min-height: 44px; }
 }
