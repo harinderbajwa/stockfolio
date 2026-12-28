@@ -47,12 +47,12 @@ export function Journal({ x, item, can, owns, name, moment, state, store, begin,
         {step?.id === "date" && <input type="date" aria-label={step.ask[0]} min={new Date().toLocaleDateString("en-CA")} value={value("date")} onChange={(e) => watch("date", e.target.value)} />}
         {step?.id === "date" && <div className="pl-chips">{[...(can.next && dayAfter(can.next) > new Date().toLocaleDateString("en-CA") ? [{ chip: "After its next report", v: dayAfter(can.next) }] : []), ...LATER.map((l) => ({ chip: l.chip, v: monthsOn(l.months) }))].map((l) => <button key={l.chip} type="button" aria-pressed={value("date") === l.v} onClick={() => watch("date", l.v)}>{l.chip}</button>)}</div>}
         {step?.id === "wrong" && <div className="pl-watch">
-          {wrong.flatMap((w) => { const r = rows.find((q) => q.kind === w.kind); return r ? [<WatchRow key={w.kind} w={w} r={r} x={x} can={can} fresh={false} set={(v) => store.watch(sym, w.kind, v)} drop={() => store.unwatch(sym, w.kind)} />] : []; })}
+          {wrong.flatMap((w) => { const r = rows.find((q) => q.kind === w.kind); return r ? [<WatchRow key={w.kind} w={w} r={r} x={x} can={can} fresh={false} together={item?.together && rows.length > 1} set={(v) => store.watch(sym, w.kind, v)} drop={() => store.unwatch(sym, w.kind)} />] : []; })}
           <div className="pl-chips">{wrong.filter((w) => !rows.some((r) => r.kind === w.kind) && offered(w.kind, can)).map((w) => <button key={w.kind} type="button" onClick={() => { begin(); store.watch(sym, w.kind, w.kind === "boss" ? "yes" : ""); }}>+ {w.chip}</button>)}</div>
         </div>}
         {end && <dl className="pl-told">
           {done.why && <div><dt>Your reason</dt><dd>“{item!.why.trim()}”</dd></div>}
-          {live.length > 0 && <div><dt>{state.email !== false && item?.emails !== false ? "We email you about" : "We tell you here about"}</dt><dd>{waitsFor(live)}</dd></div>}
+          {live.length > 0 && <div><dt>{state.email !== false && item?.emails !== false ? "We email you about" : "We tell you here about"}</dt><dd>{waitsFor(live, item?.together)}</dd></div>}
           {done.then && <div><dt>Then you will</dt><dd>{item!.then_do.trim()}</dd></div>}
           {!done.why && !live.length && !done.then && <div><dd>Nothing written yet. You can come back at any time.</dd></div>}
         </dl>}

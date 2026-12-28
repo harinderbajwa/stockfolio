@@ -7,8 +7,9 @@ import { asMarket } from "@/lib/chart-rules/decide";
 import { inRange, SPANS } from "@/lib/chart-rules/outlook";
 import { readPoints, shortName, watchable } from "@/lib/chart-rules/points";
 import { knownNow } from "@/lib/known";
-import { ANSWERS, clean, fresh, STAND, standing, SURE, usd, WATCHES, type Answer } from "@/lib/plans";
+import { ANSWERS, clean, fresh, joined, STAND, standing, SURE, usd, waitsFor, WATCHES, type Answer } from "@/lib/plans";
 import type { CompanyFigures } from "@/lib/company-rating";
+import { clash, waiting } from "@/lib/watching.mjs";
 import { AlsoMentioned } from "./also";
 import { AskResearch } from "./ask-research";
 import { Conflict } from "./conflict";
@@ -21,7 +22,7 @@ import { Proof } from "./proof";
 import { RecordLine } from "./research-record";
 import { SimilarPast } from "./similar";
 import { lastReason, type Item, type Moment, type PlanStore, type Row, type Snapshot } from "./plan-store";
-import { day, offered, part, WatchRow, type Can } from "./watch-row";
+import { day, isTrue, offered, part, WatchRow, type Can } from "./watch-row";
 import { Journal } from "./journal";
 import { CouldLose } from "./lose";
 import "./stock-plan.css";
@@ -98,6 +99,16 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
   );
 }
 
+/** Why a plan that waits for everything at once is still quiet. */
+function whyNot(live: Row[], x: Facts, can: Can, mail: boolean): string {
+  const all = live.length === 2 ? "Both" : `All ${live.length}`;
+  if (!waiting(live)) return `${all} were true at once and you answered. Change one of them and we watch again.`;
+  const never = clash(live), is = live.map((r) => isTrue(r, x, can)), not = live.filter((_, i) => is[i] === false), open = live.filter((_, i) => is[i] === null);
+  if (never) return never;
+  if (!not.length && !open.length) return `${all} are true now. ${mail ? "We email you" : "We show it here"} if they still are at the next close.`;
+  return `${is.filter(Boolean).length} of ${live.length} true now.${not.length ? ` Not yet: ${waitsFor(not, true)}.` : ""}${open.length ? ` We check each day for ${waitsFor(open, true)}.` : ""}`;
+}
+
 function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefined; state: Snapshot; store: PlanStore; look: () => void }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [guide, setGuide] = useState<boolean | null>(null);
   const { sym, pos } = x, owns = !!pos?.owns, rows = item?.rows ?? [], can = watchable(x), name = x.fundItself ? "this fund" : shortName(x.name, sym);
@@ -110,12 +121,14 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
   if (state.broken) return <section className="pl-plan one"><p role="alert">{state.broken}</p></section>;
   if (!state.ready) return <section className="pl-plan one" aria-busy="true"><p>Loading your plan…</p></section>;
 
+  const together = state.combine && joined(item, rows);
   const has = !!(item && (item.why.trim() || rows.length));
   // Somebody without a plan starts with the questions, one at a time.
   if (guide ?? (!has && !log?.length)) return <Journal x={x} item={item} can={can} owns={owns} name={name} moment={moment} state={state} store={store} begin={() => setGuide(true)} leave={() => setGuide(false)} />;
   const head = open ? { h: "Your record", t: log === null ? "Loading…" : log.length ? "" : "Nothing here yet. Each reason and decision is kept with the day and the price." }
     : hits.length ? { h: "Time to look again", t: `${hits.map((r) => r.hit_text).join(" ")} ${item!.why.trim() ? since(x, item!.why_at) : ""}` }
       : today ? { h: "Noted", t: `You answered “${today.text}”${today.price ? ` at ${usd(today.price)}` : ""}.${item?.then_do.trim() ? ` You wrote that you will: ${item.then_do.trim()}` : ""}` }
+        : together ? { h: "Nothing to do today", t: whyNot(live, x, can, mails(item, state)) }
         : live.length ? { h: "Nothing to do today", t: `${live.length === 1 ? "What" : `None of the ${live.length} things`} you asked us to watch has ${live.length === 1 ? "not " : ""}happened. ${mails(item, state) ? "We email you when it does." : "We show it here when it does."}` }
           : has ? { h: "Almost there", t: "Add one thing for us to watch. Drag the line on the picture, or pick from the list." }
             : { h: "Your plan starts here", t: `Say why you want ${name}, and what would make you look again. We never suggest a price.` };
@@ -162,9 +175,13 @@ function Plan({ x, item, state, store, look }: { x: Facts; item: Item | undefine
 
       <div className="pl-watch">
         <div className="pl-row"><b>{mails(item, state) ? "Email me to look again if" : "Tell me here to look again if"}</b><small role="status">{state.save === "failed" ? state.problem : state.save === "saving" ? "Saving…" : state.save === "saved" ? "Saved" : ""}</small></div>
-        {WATCHES.flatMap((w) => { const r = rows.find((q) => q.kind === w.kind); return r ? [<WatchRow key={w.kind} w={w} r={r} x={x} can={can} fresh={hits.includes(r)} set={(v) => store.watch(sym, w.kind, v)} drop={() => store.unwatch(sym, w.kind)} />] : []; })}
+        {WATCHES.flatMap((w) => { const r = rows.find((q) => q.kind === w.kind); return r ? [<WatchRow key={w.kind} w={w} r={r} x={x} can={can} together={together} fresh={hits.includes(r)} set={(v) => store.watch(sym, w.kind, v)} drop={() => store.unwatch(sym, w.kind)} />] : []; })}
+        {state.combine && rows.length > 1 && <div className="pl-any" role="group" aria-label="When it counts">
+          <button type="button" aria-pressed={!item?.together} onClick={() => store.combine(sym, false)}>When any is true</button>
+          <button type="button" aria-pressed={!!item?.together} onClick={() => store.combine(sym, true)}>Only when all are true</button>
+        </div>}
         <div className="pl-chips">
-          {WATCHES.filter((w) => !rows.some((r) => r.kind === w.kind) && offered(w.kind, can)).map((w) => (
+          {WATCHES.filter((w) => !rows.some((r) => r.kind === w.kind) && offered(w.kind, can) && (state.combine || (w.kind !== "grows" && w.kind !== "market"))).map((w) => (
             <button key={w.kind} type="button" onClick={() => store.watch(sym, w.kind, w.kind === "boss" ? "yes" : "")}>+ {w.chip}</button>
           ))}
         </div>

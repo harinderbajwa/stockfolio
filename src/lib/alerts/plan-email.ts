@@ -4,9 +4,9 @@ import { esc } from "./email";
 // The email when something happens that a member asked us to watch in their own plan. It repeats their own
 // words and asks whether their reason still holds. The price and the next step are theirs, never ours.
 
-export function renderPlanMail(a: { symbol: string; happened: string[]; why: string; thenDo: string; /** the day they wrote the reason */ wrote: string; /** what prices did since then */ since: string; site: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
+export function renderPlanMail(a: { symbol: string; happened: string[]; /** they asked for all of it at once */ together?: boolean; why: string; thenDo: string; /** the day they wrote the reason */ wrote: string; /** what prices did since then */ since: string; site: string; unsubscribeUrl: string }): { subject: string; html: string; text: string } {
   const page = (answer?: string) => `${a.site}/charts${answer ? `?answer=${answer}` : ""}#${encodeURIComponent(a.symbol)}`;
-  const subject = `${a.symbol}: something you asked us to watch happened`, lead = `You asked us to tell you about this`;
+  const subject = a.together ? `${a.symbol}: everything you asked us to watch is now true` : `${a.symbol}: something you asked us to watch happened`, lead = a.together ? `${a.happened.length === 2 ? "Both" : `All ${a.happened.length}`} are true at once` : "You asked us to tell you about this";
   const why = a.why.trim(), then = a.thenDo.trim(), manage = `${a.site}/portfolio`;
   const fine = "You get this because you set it in your plan. General information, not advice for you personally. Prices may be delayed.";
   const text = [
