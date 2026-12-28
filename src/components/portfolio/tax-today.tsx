@@ -11,6 +11,8 @@ import styles from "./tax.module.css";
 
 const FILES: [Status, string][] = [["single", "Single"], ["joint", "Married, filing together"], ["head", "Head of household"], ["separate", "Married, filing apart"]];
 const PAY = [25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000].map((k) => k * 1000);
+/** A smaller difference, in dollars, is not worth a line. */
+const SMALL = 25;
 /** An estimate, so in round figures. */
 const about = (v: number) => usd(Number(Math.abs(v).toPrecision(3)), 0);
 const signed = (v: number) => (Math.abs(v) < 1 ? "$0" : `${v < 0 ? "−" : ""}${about(v)}`);
@@ -59,9 +61,9 @@ export function SalesTax({ year, now, sales, status, income }: { year: string; n
 export function TaxToday({ tax, price, today, day, picked, pick }: { tax: TaxDates; price: (s: string) => number | null; today: string; day: (d: string) => string; picked: Answers; pick: Choose }) {
   const { status, income } = picked, all = [...new Set(tax.lots.map((l) => l.s))].sort(), stocks = all.filter((s) => price(s) != null), unknown = all.filter((s) => price(s) == null);
   if (!all.length) return null;
-  const without = new Set(picked.without), lots = tax.lots.filter((l) => !without.has(l.s)), y = tax.years[today.slice(0, 4)] ?? { short: 0, long: 0 }, ready = status !== "" && income > 0, sales = status ? onSales({ year: today.slice(0, 4), status, income, short: y.short, long: y.long }).sales : 0;
+  const without = new Set(picked.without), lots = tax.lots.filter((l) => !without.has(l.s)), y = tax.years[today.slice(0, 4)] ?? { short: 0, long: 0 }, ready = status !== "" && income > 0, { sales, pay } = onSales({ year: today.slice(0, 4), status: status || "single", income, short: y.short, long: y.long });
   const x = ifSold(lots, tax.recent, price, { today, status: status || "single", income, short: y.short, long: y.long });
-  const saves = x.tax - x.taxLong, most = Math.max(x.tax, x.taxLong), some = stocks.some((s) => !without.has(s));
+  const total = sales + x.tax, totalLong = sales + x.taxLong, saves = x.tax - x.taxLong, most = Math.max(total, totalLong, 1), some = stocks.some((s) => !without.has(s));
   const gain = (s: string) => tax.lots.reduce((t, l) => (l.s === s ? t + l.shares * (price(s)! - l.paid) : t), 0);
   const bar = (v: number) => ({ width: `${(Math.max(0, v) / most) * 100}%` });
 
@@ -77,17 +79,17 @@ export function TaxToday({ tax, price, today, day, picked, pick }: { tax: TaxDat
             {x.tax <= -1 && <span>From the sale. The lower tax is not cash: it shows on your tax return.</span>}
           </div>
           <div>
-            <span>Your {today.slice(0, 4)} federal tax</span>
-            <b className={styles.change}>{Math.abs(x.tax) < 1 ? "No change" : `About ${about(x.tax)} ${x.tax > 0 ? "higher" : "lower"}`}</b>
-            {Math.abs(sales) >= 1 && Math.abs(x.tax) >= 1 && <p>All your {today.slice(0, 4)} sales together: {signed(sales + x.tax)} instead of {signed(sales)}.</p>}
+            <span>Estimated {today.slice(0, 4)} federal tax on your stock sales</span>
+            <b className={styles.change}>{signed(total)}</b>
+            <p>{Math.abs(x.tax) < 1 ? "The same as if you sell nothing more." : <><b>About {about(x.tax)} {x.tax > 0 ? "higher" : "lower"}</b> than the {signed(sales)} if you sell nothing more.</>} {total <= -1 ? `It comes off the ${about(pay)} on your income: about ${about(pay + total)} in all.` : `With the ${about(pay)} on your income, about ${about(pay + total)} in all.`}</p>
             {x.tax <= -1 && <p>{y.short + y.long > 0 ? "The losses here cancel gains you already took this year." : "A loss takes a little off the tax on your other income."} This holds only if none of these is bought again within 30 days, in any account.</p>}
-            {x.all && saves >= 1 && x.tax >= 1 ? (
+            {x.all && saves >= SMALL && x.tax >= 1 ? (
               <dl className={styles.pair}>
-                <div><dt>Sold today</dt><dd><i aria-hidden="true" style={bar(x.tax)} /><b>{about(x.tax)}</b></dd></div>
-                <div><dt>All held over a year</dt><dd><i aria-hidden="true" style={bar(x.taxLong)} /><b>{x.taxLong < 0 ? "−" : ""}{about(x.taxLong)}</b></dd></div>
+                <div><dt>Sold today</dt><dd><i aria-hidden="true" style={bar(total)} /><b>{signed(total)}</b></dd></div>
+                <div><dt>All held over a year</dt><dd><i aria-hidden="true" style={bar(totalLong)} /><b>{signed(totalLong)}</b></dd></div>
               </dl>
-            ) : <p>{x.all ? saves >= 1 ? "" : "Holding them for over a year would not change this, at today’s prices." : "All of these have passed one year."}</p>}
-            {x.all && saves >= 1 && <p>{x.tax >= 1 ? `About ${about(saves)} apart` : `Held for over a year, it would be about ${about(saves)} lower still`}, at the same price. The last share passes one year on {day(x.all)}. The price can move by more than that before then.</p>}
+            ) : <p>{x.all ? saves >= SMALL ? "" : "Holding them for over a year would hardly change this, at today’s prices." : "All of these have passed one year."}</p>}
+            {x.all && saves >= SMALL && <p>{x.tax >= 1 ? `About ${about(saves)} apart` : `Held for over a year, it would be about ${about(saves)} lower still`}, at the same price. The last share passes one year on {day(x.all)}. The price can move by more than that before then.</p>}
             {x.over >= 1 && <p>About {about(x.over)} of losses would be left for later years.</p>}
             {x.blocked >= 1 && <p>Not counted: {about(x.blocked)} of losses, blocked by a purchase in your IRA.</p>}
           </div>
