@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { day, said, usd } from "@/components/dividends/find-dividends";
 import styles from "@/components/dividends/dividends.module.css";
 import { byMonth, DIVIDEND_TEST, groupOf, NEXT_TEST, nextPay, type Payer } from "@/lib/chart-rules/dividend";
+import { TopPayers } from "@/components/portfolio/top-payers";
 import type { Line } from "@/lib/portfolio";
 
 // "Dividends" on Portfolio: what their stocks pay over a year if they pay as they did in the past year. The server is asked
@@ -31,7 +32,7 @@ export function Dividends({ lines }: { lines: Line[] }) {
   if (broken) return <p className="notice" role="status">Could not load the dividends. <button type="button" onClick={() => setTries((n) => n + 1)}>Try again</button></p>;
   if (got?.asked !== asked) return <p className="muted">Looking up what your stocks pay…</p>;
 
-  const shares = new Map(lines.map((l) => [l.s, l.shares ?? 0])), rows = got.payers.map((x) => ({ x, yearly: x.pay.yearly * shares.get(x.s)!, next: nextPay(x.pay) }))
+  const shares = new Map(lines.map((l) => [l.s, l.shares ?? 0])), rows = got.payers.map((x) => ({ x, own: shares.get(x.s)!, yearly: x.pay.yearly * shares.get(x.s)!, next: nextPay(x.pay) }))
     .sort((a, b) => (a.next?.day ?? "9").localeCompare(b.next?.day ?? "9") || b.yearly - a.yearly); // the next one first
   const total = rows.reduce((t, r) => t + r.yearly, 0), bars = MONTHS.map((name, i) => ({ name, v: rows.reduce((t, { x }) => t + byMonth(x.pay)[i] * shares.get(x.s)!, 0) })), most = Math.max(...bars.map((b) => b.v), 1);
   const left = [without && `${without} without a share count`, got.failed.length && `${got.failed.join(", ")} could not be loaded`].filter(Boolean).join(", ");
@@ -50,6 +51,7 @@ export function Dividends({ lines }: { lines: Line[] }) {
               {bars.map(({ name, v }) => <li key={name}><b>{v >= 0.5 ? `$${Math.round(v).toLocaleString("en-US")}` : ""}</b><i aria-hidden="true" style={{ height: `${(v / most) * 130}px` }} />{name}</li>)}
             </ol>
           </div>
+          <TopPayers key={asked} rows={rows} total={total} />
           <h3 className={styles.next}>What comes next</h3>
           <ul className={styles.list}>
             {rows.map(({ x, yearly, next }) => {
