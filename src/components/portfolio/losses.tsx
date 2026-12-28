@@ -28,7 +28,7 @@ const SOON = 90;
 const money = (v: number) => usd(v, 0), minus = (v: number) => `−${money(v)}`;
 const pct = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: v < 0.0995 ? 1 : 0 })}%`;
 /** An estimate, so to the nearest ten once it is large enough. */
-const about = (v: number) => money(v < 100 ? v : Math.round(v / 10) * 10);
+const tens = (v: number) => (v < 100 ? Math.round(v) : Math.round(v / 10) * 10), about = (v: number) => money(tens(v));
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 const shares = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : 0 })} ${n === 1 ? "share" : "shares"}`;
 const names = (all: Loss[]) => all.map((x) => x.s).join(", ");
@@ -110,6 +110,19 @@ function Boxes({ list, ask, open, onOpen }: { list: Loss[]; ask: Question; open:
   );
 }
 
+/** What a sale at today's price locks in, and what is left of the loss after the tax it saves this year. The three figures shown add up. */
+function Sale({ name, lost, tax, cash }: { name: string; lost: number; tax: number | null; cash: number }) {
+  const back = <dd>{money(cash)} back in cash</dd>;
+  if (lost < 1) return <div><dt>{name}</dt><dd><b className="pos"><i aria-hidden="true">▲</i> {money(-lost)}</b></dd>{back}<dd>Gain on the oldest shares</dd></div>;
+  return (
+    <div>
+      <dt>{name}</dt><dd><b className="neg"><i aria-hidden="true">▼</i> {minus(lost)}</b></dd>
+      {back}
+      <dd>{tax == null ? "Tax savings not counted" : tax < 1 ? "No tax savings this year" : <><b className="neg">{money(Math.round(lost) - tens(tax))} loss</b> after {about(tax)} tax savings</>}</dd>
+    </div>
+  );
+}
+
 /** What each way out does to one stock, side by side. */
 function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string }) {
   const start = Math.max(1, Math.round(x.worth)), [text, setText] = useState(String(start));
@@ -134,8 +147,8 @@ function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string 
           <dd>{amount === null ? "?" : `+${pct(riseAfter(x, amount))}`}</dd>
           <dd>{amount === null ? "Enter an amount" : <>to break even, with {money(x.worth + amount)} at risk</>}</dd>
         </div>
-        <div><dt>Selling half</dt><dd>{minus(x.lost / 2)}</dd><dd>becomes final, {money(x.worth / 2)} is free to use</dd></div>
-        <div><dt>Selling all</dt><dd>{minus(x.lost)}</dd><dd>becomes final, {money(x.worth)} is free to use{x.tax != null && x.tax >= 1 && <>. <b>About {about(x.tax)} less tax</b></>}</dd></div>
+        <Sale name="Selling half" lost={x.half.lost} tax={x.half.tax} cash={x.worth / 2} />
+        <Sale name="Selling all" lost={x.lost} tax={x.tax} cash={x.worth} />
       </dl>
       {notes.length > 0 && <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       <p>What each one does, not what to do. Selling at a loss and adding within 30 days can block the loss for tax.</p>

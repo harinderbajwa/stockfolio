@@ -57,3 +57,18 @@ test("the sooner shares pass one year, the bigger the box", () => {
   assert.equal(by.LATE.year.all, true);
   assert.ok(sizeOf(by.SOON, "year") > sizeOf(by.LATE, "year") && sizeOf(by.LATE, "year") > 0);
 });
+
+test("selling half counts the oldest shares first, with the tax of those", () => {
+  const [x] = readLosses([line("ZZZ", 20, 90, 50)], report([buy("ZZZ", "2026-03-02", 10, 100), buy("ZZZ", "2026-05-04", 10, 80)]), me, today);
+  near(x.half.lost, 500); near(x.half.tax, 500 * 0.22); near(x.lost, 800); near(x.tax, 800 * 0.22);
+});
+
+test("without purchase days half is half of the loss, and its tax is unknown", () => {
+  const [x] = readLosses([line("ZZZ", 10, 100, 50)], null, me, today);
+  near(x.half.lost, 250); assert.equal(x.half.tax, null);
+});
+
+test("shares bought in the last 30 days and kept leave the tax of half open", () => {
+  const [x] = readLosses([line("ZZZ", 20, 90, 50)], report([buy("ZZZ", "2026-03-02", 10, 100), buy("ZZZ", "2026-12-20", 10, 80)]), me, today);
+  near(x.half.lost, 500); assert.equal(x.half.tax, null); assert.ok(x.tax > 0);
+});
