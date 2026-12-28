@@ -30,10 +30,9 @@
 
 @media (max-width: 760px) {
   .page { gap: 28px; }
-  .sums { gap: 8px; }
-  .sums div { padding: 10px; }
-  .sums dt { font-size: 13px; }
-  .sums dd { font-size: 24px; }
+  .sums { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .sums dd { margin: 0; font-size: 28px; }
   .rows a { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 4px; }
   .what { grid-row: 2; grid-column: 1 / -1; }
   .big { max-width: 170px; }
