@@ -6,6 +6,7 @@
 // at things that can be checked: the whole market, a linked price such as oil, one very large
 // company. News is quoted as news, and when nothing fits the text says that no reason was found.
 
+import type { Breadth } from "@/lib/chart-rules/breadth.js";
 import { COMPARED, size } from "@/lib/chart-rules/size.js";
 
 /** What one price did: closes by day, oldest first, up to and with the day shown. */
@@ -27,6 +28,7 @@ export type Markets = {
   day: string; open: boolean; /** when this was put together, in ms */ at: number;
   title: string; items: { us: Item[]; world: Item[]; sectors: Item[] };
   /** US economic reports of that day. Null when they could not be loaded. */ reports: string[] | null;
+  /** How many stocks rose. Null when too many prices are missing. */ breadth: Breadth | null;
 };
 
 type Def = { id: string; sym: string; name: string; aka?: string; /** what it is called inside a sentence */ say?: string };

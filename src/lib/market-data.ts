@@ -1,6 +1,8 @@
 import "server-only";
 import stocks from "../../data/scorecard/stocks.json";
+import { readBreadth, type Breadth } from "@/lib/chart-rules/breadth.js";
 import { ALL, headline, moves, pickNews, readMarket, readSector, SECTORS, US, WORLD, type Company, type Item, type Markets, type News, type Series } from "@/lib/market";
+import { inTurn } from "@/lib/in-turn";
 import { fetchEconomic, fetchHeadlines, fetchLargest, fetchNews, fetchTrends, TtlCache } from "@/lib/yahoo";
 
 // Puts "Markets today" together. It is the same for every member, so each server makes it at most
@@ -11,6 +13,8 @@ const ABROAD = ["europe", "japan", "hongkong"];
 const MIN = 60_000;
 const whole = new TtlCache<Markets>(55_000);
 const news = new TtlCache<News[]>(15 * MIN), about = new TtlCache<News[]>(15 * MIN), largest = new TtlCache<Company[]>(5 * MIN), reports = new TtlCache<string[]>(60 * MIN);
+// How many stocks rose takes 26 requests, so it is counted less often, and rarely once the market has closed.
+const counted = new TtlCache<Breadth | null>(5 * MIN), closed = new TtlCache<Breadth | null>(30 * MIN);
 let making: Promise<Markets> | null = null;
 
 /** From the cache, else fetched; an old answer if that fails, else null. A failure is not tried again at once. */
@@ -32,6 +36,11 @@ const bySize = async (list: string) => (await fetchLargest(list)).filter((c) => 
 
 /** Midnight in New York on a day, in seconds since 1970. Five hours behind, or four in summer: an hour does not matter here. */
 const nyMidnight = (day: string) => Date.parse(day) / 1000 + 5 * 3600;
+
+const count = async (sp: Series) => {
+  const all = [...NAMES.keys()], got = await inTurn(all, 20, (part) => fetchTrends(part, "6mo"));
+  return readBreadth(got.flatMap((m) => [...m.values()]), sp, all.length);
+};
 
 async function make(): Promise<Markets> {
   const symbols = ALL.map((d) => d.sym), half = Math.ceil(symbols.length / 2);
@@ -62,7 +71,7 @@ async function make(): Promise<Markets> {
   };
   const linkable = WORLD.flatMap((w) => (prices.has(w.sym) ? [{ id: w.id, s: prices.get(w.sym)! }] : []));
 
-  const [sectors, out] = await Promise.all([
+  const [sectors, out, breadth] = await Promise.all([
     Promise.all(SECTORS.map(async (d): Promise<Item> => {
       const s = prices.get(d.sym)!, companies = (await keep(largest, d.screen, () => bySize(d.screen))) ?? [];
       let found = find(d.id, s);
@@ -74,9 +83,10 @@ async function make(): Promise<Markets> {
       return { ...base(d, s), ...answer, companies: companies.slice(0, 4), news: found };
     })),
     keep(reports, sp.day, async () => (await fetchEconomic(sp.day, sp.day)).flatMap((d) => d.names)),
+    keep(sp.open ? counted : closed, sp.day, () => count(sp)),
   ]);
   const us = US.flatMap(market);
-  return { day: sp.day, open: sp.open, at: Date.now(), title: headline(us, sectors), items: { us, world: WORLD.flatMap(market), sectors }, reports: out };
+  return { day: sp.day, open: sp.open, at: Date.now(), title: headline(us, sectors), items: { us, world: WORLD.flatMap(market), sectors }, reports: out, breadth };
 }
 
 /** The latest "Markets today", or an older one when Yahoo cannot be reached. */

@@ -3,7 +3,8 @@ import { FUND_LIST } from "@/lib/chart-rules/group.js";
 import { readingOf, resultOf, SPANS } from "@/lib/chart-rules/record.js";
 import { getCompanyRating } from "@/lib/company-rating";
 import { beforeResearch, makeResearch, saveResearch, type NewRecord } from "@/lib/research";
-import { inTurn, reportsOf, STOCKS } from "@/lib/scorecard";
+import { inTurn } from "@/lib/in-turn";
+import { reportsOf, STOCKS } from "@/lib/scorecard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCloses, fetchDaily, fetchIntraday, TICKER_RE } from "@/lib/yahoo";
 

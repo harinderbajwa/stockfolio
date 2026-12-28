@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { sayBreadth, type Breadth, type Count } from "@/lib/chart-rules/breadth";
 import { amount, flat, type Item, type Markets, type News } from "@/lib/market";
 import s from "./markets-today.module.css";
 
 // Always on top of /charts, whichever stock is open: how the markets and the parts of the US market
 // moved today. Choosing one opens the reason, or says that it is an ordinary move without one.
 
+/** What is picked when "how many stocks rose" is open, next to the ids of the markets. */
+const MOST = "most";
 const OPEN = 60_000, CLOSED = 5 * 60_000;
 
 /** Loads the markets, and again every minute while they are open and the tab is in view. */
@@ -68,6 +71,36 @@ function Groups({ items, open }: { items: Item[]; open: () => void }) {
   );
 }
 
+/** Rose, unchanged and fell, as one bar. */
+const Share = ({ of: c }: { of: Count }) => <span className={s.share} aria-hidden="true"><i style={{ width: `${(c.up / c.of) * 100}%` }} /><i style={{ width: `${(c.down / c.of) * 100}%` }} /></span>;
+
+/** Whether most stocks rose, or just a few. It opens the reason under the strip. */
+const Most = ({ b, open, onOpen }: { b: Breadth; open: boolean; onOpen: () => void }) => (
+  <button type="button" className={s.groups} aria-expanded={open} aria-controls="markets-why" onClick={onOpen}>
+    <Share of={b.today} />
+    <span><b>{b.today.up} of {b.today.of}</b> large US stocks rose</span>
+    <u>{open ? "Hide" : "Show"}</u>
+  </button>
+);
+
+function MostWhy({ b, onClose }: { b: Breadth; onClose: () => void }) {
+  const said = sayBreadth(b), rows: [string, Count][] = [["On the day", b.today], ...(b.quarter ? [["Over three months", b.quarter] as [string, Count]] : [])];
+  return (
+    <div className={s.why} id="markets-why" role="region" aria-label="How many stocks rose">
+      <div>
+        <h2>{said.title}</h2>
+        <p>{said.day}</p>
+        {said.quarter && <p>{said.quarter}</p>}
+        <p className={s.none}>It says what happened, not what comes next.</p>
+      </div>
+      <div>
+        {rows.map(([name, c]) => <div key={name} className={s.most}><h3>{name}</h3><Share of={c} /><p><span className={s.up}>{c.up} rose</span><span className={s.down}>{c.down} fell</span></p></div>)}
+      </div>
+      <button type="button" className={s.close} onClick={onClose} aria-label="Close the reason">×</button>
+    </div>
+  );
+}
+
 function Headlines({ news }: { news: News[] }) {
   return (
     <ul className={s.news}>
@@ -124,7 +157,7 @@ export function MarketsToday() {
   const cells = (list: Item[]) => list.map((i) => <Cell key={i.id} item={i} day={data!.day} open={i.id === picked} onOpen={() => toggle(i.id)} />);
 
   return (
-    <section ref={box} className={`wrap sf-new ${s.box}`} aria-label="Markets today" data-part="Markets today" onKeyDown={(e) => { if (e.key === "Escape" && item) close(); }}>
+    <section ref={box} className={`wrap sf-new ${s.box}`} aria-label="Markets today" data-part="Markets today" onKeyDown={(e) => { if (e.key === "Escape" && picked) close(); }}>
       {!data ? (
         <p className={s.wait}>{failed ? "Markets today could not be loaded. It will try again in a few minutes." : "Loading the markets…"}</p>
       ) : (
@@ -137,10 +170,15 @@ export function MarketsToday() {
             </div>
             <div className={s.rows}>
               <ul aria-label="Markets">{cells([...data.items.us, ...data.items.world])}</ul>
-              {groups ? <ul aria-label="Groups of US companies" id="markets-groups">{cells(data.items.sectors)}</ul> : <Groups items={data.items.sectors} open={() => setGroups(true)} />}
+              {groups && <ul aria-label="Groups of US companies" id="markets-groups">{cells(data.items.sectors)}</ul>}
+              <div className={s.pair}>
+                {data.breadth && <Most b={data.breadth} open={picked === MOST} onOpen={() => toggle(MOST)} />}
+                {!groups && <Groups items={data.items.sectors} open={() => setGroups(true)} />}
+              </div>
             </div>
           </div>
           {item && <Why item={item} all={data} onClose={close} />}
+          {picked === MOST && data.breadth && <MostWhy b={data.breadth} onClose={close} />}
         </>
       )}
     </section>
