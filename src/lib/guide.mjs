@@ -76,6 +76,7 @@ export const STEPS = [
     { id: "map", open: "#tab-map", at: "#panel-map", title: "Where your money really is", text: "What you own through your funds, and which stocks move together.", without: OWN, instead: FIRST },
     { id: "all", open: "#tab-all", at: "#panel-all", title: "Every stock you own", text: "Worth, gain and direction for each one, in the order you like.", without: OWN, instead: FIRST },
     { id: "paid", open: "#tab-paid", at: "#panel-paid", title: "What your stocks pay you", text: "Who pays you most, what another number of shares would pay, and what comes next.", without: OWN, instead: FIRST },
+    { id: "taxes", open: "#tab-tax", at: "#panel-tax", title: "Two dates that change taxes", text: "When a stock has been yours for over a year, and when buying it back blocks a loss. In all your accounts.", without: OWN, instead: FIRST },
     { id: "rough", open: "#tab-rough", at: "#panel-rough", title: "How rough could it get?", text: "What a market fall could cost you in dollars. Better to know before it happens.", without: OWN, instead: FIRST },
     { id: "did", open: "#tab-did", at: "#panel-did", title: "How did I do?", text: "Your trades against simply holding the S&P 500, and the habits that cost you.", without: OWN, instead: FIRST },
   ]),

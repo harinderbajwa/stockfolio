@@ -1,0 +1,39 @@
+/* Tax dates on Portfolio. Colors come from the theme (src/app/themes.css). */
+.page { display: grid; gap: 34px; }
+.page h2 { margin: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.head select { height: 44px; }
+.sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 0; }
+.sums div { padding: 16px; border: 1px solid var(--rule); }
+.sums dt { font-size: 15px; font-weight: 600; }
+.sums dd { margin: 6px 0 0; font: 300 clamp(30px, 4vw, 46px)/1.1 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sums .bad { border-color: var(--down); }
+.sums .bad dd { color: var(--down); }
+.under { max-width: 70ch; margin: 6px 0 12px; color: var(--mute); }
+.clear { margin: 0; font-size: 18px; }
+
+.rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.rows li { border-bottom: 1px solid var(--rule); }
+.rows a { display: grid; grid-template-columns: 110px minmax(0, 1fr) 200px; align-items: center; gap: 4px 20px; min-height: 70px; padding: 10px 12px; color: var(--ink); font-size: 15px; text-decoration: none; }
+.rows a:hover { background: var(--panel); }
+.rows small { display: block; font-size: 13px; color: var(--mute); }
+.who b { font-size: 17px; font-weight: 600; }
+.who small[data-tag="Blocked"], .who small[data-tag="Now"] { color: var(--down); }
+.big { text-align: right; }
+.big b { font: 300 28px/1.15 var(--wide); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bar { display: flex; max-width: 420px; height: 8px; margin: 8px 0 4px; background: var(--panel); }
+.bar i { height: 100%; background: var(--up); }
+.bar i + i { background: color-mix(in srgb, var(--up) 40%, transparent); }
+.more { margin-top: 14px; }
+.fine { max-width: 80ch; font-size: 14px; color: var(--mute); }
+.fine summary { cursor: pointer; }
+
+@media (max-width: 760px) {
+  .page { gap: 28px; }
+  .sums { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .sums dd { margin: 0; font-size: 28px; }
+  .rows a { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 4px; }
+  .what { grid-row: 2; grid-column: 1 / -1; }
+  .big { max-width: 170px; }
+}

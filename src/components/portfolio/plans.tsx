@@ -21,6 +21,7 @@ import { Moments } from "./moments";
 import { OlderTrades } from "./older";
 import { RoughRide } from "./rough-ride";
 import { SinceTab, sinceWords, useBriefing } from "./since";
+import { TaxTab } from "./tax";
 import { SharedReasons } from "./shared";
 import { InsideFunds } from "./inside";
 import { MovedTogether } from "./together";
@@ -32,7 +33,7 @@ import styles from "./plans.module.css";
 // Portfolio: which of their plans need a look on top, and one
 // thing at a time below it. It never says what to do with a stock.
 
-const TABS = ["since", "plans", "decided", "map", "all", "paid", "rough", "did"] as const;
+const TABS = ["since", "plans", "decided", "map", "all", "paid", "tax", "rough", "did"] as const;
 
 export function PortfolioPlans(props: Props) {
   const { holdings, failed, problem, estimated } = props;
@@ -79,6 +80,7 @@ export function PortfolioPlans(props: Props) {
         { id: "map", name: "Map", says: "And what moves together" },
         { id: "all", name: "All stocks", says: count(lines.length) },
         { id: "paid", name: "Dividends", says: "What your stocks pay you" },
+        { id: "tax", name: "Tax dates", says: "One year, and 30 days" },
         { id: "rough", name: "How rough could it get?", says: "If the market falls" },
         { id: "did", name: "How did I do?", says: "Against the S&P 500" },
       ]} />
@@ -95,6 +97,7 @@ export function PortfolioPlans(props: Props) {
       {panel("map", <><InsideFunds lines={lines} quotes={quotes} /><MovedTogether lines={lines} />{quotes && totals.worth > 0 ? <StockMap lines={lines} signal={signal} onRest={() => open("all")} /> : <p className="muted">{quotes ? "Add how many shares you own to see the map." : "Loading prices…"}</p>}<Uncounted quotes={quotes} totals={totals} estimated={estimated} /></>)}
       {panel("all", <><OwnStock holdings={holdings} />{lines.length > 0 && <Stocks lines={lines} signals={signals} quotes={quotes} since={past.since} />}</>)}
       {panel("paid", <Dividends lines={lines} />)}
+      {panel("tax", <TaxTab quotes={quotes} />)}
       {panel("rough", <RoughRide lines={lines} worth={totals.worth} empty={<p className="muted">Working it out. This needs a share count for your stocks and a year of prices.</p>} />)}
       {panel("did", <><Results inside />{past.sold.length > 0 && <Sold sold={past.sold} />}</>)}
       <FinePrint outside={!!outside} />
