@@ -93,3 +93,11 @@ export function nextPay(pay) {
   if (pay.times === 1 && pay.varies) return null;
   return { day: pay.times === 12 ? back(pay.lastDay, -30) : back(pay.pays[0][0], -364), amount: pay.last };
 }
+
+/** @typedef {Payer & { about: string, ride: number | null }} Peer `about`: its industry, "" when it fits none; `ride`: 0 calm to 3 very bumpy, null when unknown */
+/**
+ * The payers like this one, itself included, in the order of `list`: the same industry, and as bumpy or one step from it. A fixed rule,
+ * the same for everyone. It takes those that pay less as well as those that pay more. Null when its industry or ride is not known.
+ * @template {Peer} T @param {T} x @param {T[]} list @returns {T[] | null}
+ */
+export const alike = (x, list) => x.about && x.ride !== null ? list.filter(y => y.about === x.about && y.ride !== null && Math.abs(y.ride - x.ride) <= 1) : null;

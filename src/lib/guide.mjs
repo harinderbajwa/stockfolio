@@ -87,7 +87,7 @@ export const STEPS = [
 
   ...on("Find dividends", "/find/dividends", [
     { id: "signs", at: "[data-guide=signs]", title: "Get paid by your stocks", text: "What an amount would pay you in a year, and how often dividends like that were cut.", act: "Tap a box to see its stocks." },
-    { id: "payers", at: "[data-guide=payers]", title: "Who pays, and how safely", text: "Every stock with its yearly payment and its warning signs. Tap one for its last payments." },
+    { id: "payers", at: "[data-guide=payers]", title: "Who pays, and how safely", text: "Every stock with its yearly payment and warning signs. Tap one to see what similar companies pay." },
   ]),
 
   ...on("Check a tip", "/tip", [

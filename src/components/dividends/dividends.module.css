@@ -52,6 +52,21 @@
 .how { max-width: 80ch; margin: 24px 0 20px; }
 .how summary { cursor: pointer; }
 
+.look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px; }
+.look input { width: min(280px, 100%); height: 44px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 0; background: var(--bg); color: var(--ink); font-size: 16px; }
+.look:focus-within { outline: none; }
+.alike { margin-top: 18px; }
+.alike h3 { margin: 0; font: 400 18px/1.3 var(--wide); }
+.alike p { margin: 2px 0 8px; color: var(--mute); }
+.alike ul { margin: 0; padding: 0; list-style: none; }
+.alike li { display: grid; grid-template-columns: minmax(0, 220px) 150px minmax(0, 1fr) 64px; align-items: center; gap: 14px; min-height: 40px; border: 0; }
+.alike li a { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.alike li > i { height: 16px; background: var(--panel); }
+.alike i i { display: block; height: 100%; background: var(--mute); }
+.alike li b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.alike li[aria-current] :is(a, b) { font-weight: 700; }
+.alike li[aria-current] i i { background: var(--up); }
+
 /* Portfolio */
 .year { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 20px 48px; align-items: end; margin-bottom: 26px; }
 .year h2 { margin: 0 0 6px; }
@@ -95,6 +110,8 @@
   .groups button { padding: 12px; }
   .groups b { font-size: 32px; }
   .list :is(summary, .row) { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 4px; }
+  .alike li { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) 52px; gap: 0 10px; min-height: 52px; }
+  .alike li small { grid-row: 2; }
   .sign { grid-row: 2; grid-column: 1 / -1; }
   .pays { grid-row: 1; grid-column: 2; }
   .year { grid-template-columns: minmax(0, 1fr); }

@@ -17,7 +17,7 @@ import { fetchCloses, TtlCache } from "@/lib/yahoo";
 const STOCKS = stocks as [string, string][];
 
 /** "Calm" to "Very bumpy" for every stock, from the closes. Worked out once in half a day for the whole site. */
-const getRides = unstable_cache(async () => {
+export const getRides = unstable_cache(async () => {
   const symbols = STOCKS.map(([s]) => s), out: Record<string, number> = {};
   const parts = Array.from({ length: Math.ceil(symbols.length / 20) }, (_, i) => symbols.slice(i * 20, i * 20 + 20));
   for (let i = 0; i < parts.length; i += 6) {
@@ -39,7 +39,7 @@ async function answers(rides: Record<string, number>): Promise<Stock[]> {
   }));
 }
 /** "Chips" -> "Chip and electronics" */
-function about(industry: string) {
+export function about(industry: string) {
   const w = groupWords(industry).replace(/ companies$/, "");
   return w.startsWith("companies that") ? "" : w[0].toUpperCase() + w.slice(1);
 }

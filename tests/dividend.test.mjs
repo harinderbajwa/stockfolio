@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { byMonth, nextPay, DIVIDEND_TEST, groupOf, readPay, signsOf } from "../src/lib/chart-rules/dividend.js";
+import { alike, byMonth, nextPay, DIVIDEND_TEST, groupOf, readPay, signsOf } from "../src/lib/chart-rules/dividend.js";
 
 // Made-up payments: every three months, from `from` on.
 const every = (amounts, from = "2023-03-10", months = 3) => amounts.map((v, i) => { const d = new Date(`${from}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + i * months); return [d.toISOString().slice(0, 10), v]; });
@@ -76,4 +76,12 @@ test("a dividend raised many times over is not taken for one-offs", () => {
   const p = readPay([["2025-09-11", 0.01], ["2025-12-04", 0.01], ["2026-03-11", 0.01], ["2026-06-04", 0.25], ["2026-09-10", 0.25], ["2026-12-02", 0.25]], today);
   assert.deepEqual([p.pays.length, p.last, p.lastDay, p.extra], [4, 0.25, "2026-12-02", false]);
   assert.equal(nextPay(p).day, "2027-03-10");
+});
+
+test("alike: same industry, about as bumpy, and those that pay less too", () => {
+  const stock = (s, about, ride, yearly) => ({ s, about, ride, usual: true, signs: [], pay: { yearly }, price: 100 });
+  const a = stock("A", "Chips", 1, 3), list = [a, stock("B", "Chips", 2, 1), stock("C", "Chips", 3, 9), stock("D", "Energy", 1, 3), stock("E", "Chips", null, 3), stock("F", "Chips", 0, 5)];
+  assert.deepEqual(alike(a, list).map((x) => x.s), ["A", "B", "F"]);
+  assert.equal(alike(stock("G", "", 1, 3), list), null);
+  assert.equal(alike(stock("H", "Chips", null, 3), list), null);
 });
