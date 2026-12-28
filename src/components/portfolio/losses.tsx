@@ -64,11 +64,11 @@ export function Losses({ lines, quotes }: { lines: Line[]; quotes: Record<string
       {wait ?? <Boxes list={list} ask={ask} open={now?.s ?? null} onOpen={setOpen} />}
       {none.length > 0 && list.length > 0 && <p className={styles.under}>{ask === "tax" ? "No tax to save this year" : "Held for over a year"}: {names(none)}.</p>}
       {undated.length > 0 && undated.length < all.length && <p className={styles.under}>Not in your report, or not with the shares you own now: {names(undated)}.</p>}
-      {now && !wait && <Ways key={now.s} x={now} tax={tax} today={today} />}
+      {now && !wait && <Ways key={now.s} x={now} tax={tax} today={today} state={got === null ? "loading" : got === "failed" ? "failed" : "ready"} picked={picked} pick={pick} />}
       {missing}
       <details className={styles.fine}>
         <summary>How we count, and what we can’t see</summary>
-        <p>Everything is at the latest regular price, and the price can move at any time. Half a sale counts half of the loss; which shares go first can change that.</p>
+        <p>Everything is at the latest regular price, and the price can move at any time. Selling half counts the oldest shares first when your report has their dates, and half of the loss otherwise. So it can lose more or less than half.</p>
         <p>Tax is an estimate of this year’s federal tax for each stock sold on its own, so the savings do not add up. <a href="#tax">Taxes</a> works out several at once, and says what the estimate leaves out. It holds only if the stock is not bought again within 30 days, in any account.</p>
         <p>Not tax or investment advice.</p>
       </details>
@@ -111,20 +111,21 @@ function Boxes({ list, ask, open, onOpen }: { list: Loss[]; ask: Question; open:
 }
 
 /** What a sale at today's price locks in, and what is left of the loss after the tax it saves this year. The three figures shown add up. */
-function Sale({ name, lost, tax, cash }: { name: string; lost: number; tax: number | null; cash: number }) {
+function Sale({ name, lost, tax, cash, why }: { name: string; lost: number; tax: number | null; cash: number; /** shown while the tax is not known */ why: ReactNode }) {
   const back = <dd>{money(cash)} back in cash</dd>;
   if (lost < 1) return <div><dt>{name}</dt><dd><b className="pos"><i aria-hidden="true">▲</i> {money(-lost)}</b></dd>{back}<dd>Gain on the oldest shares</dd></div>;
   return (
     <div>
       <dt>{name}</dt><dd><b className="neg"><i aria-hidden="true">▼</i> {minus(lost)}</b></dd>
       {back}
-      <dd>{tax == null ? "Tax savings not counted" : tax < 1 ? "No tax savings this year" : <><b className="neg">{money(Math.round(lost) - tens(tax))} loss</b> after {about(tax)} tax savings</>}</dd>
+      <dd>{tax == null ? why : tax < 1 ? "No tax savings this year" : <><b className="neg">{money(Math.round(lost) - tens(tax))} loss</b> after {about(tax)} tax savings</>}</dd>
     </div>
   );
 }
 
 /** What each way out does to one stock, side by side. */
-function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string }) {
+function Ways({ x, tax, today, state, picked, pick }: { x: Loss; tax: TaxDates | null; today: string; /** of their uploaded trades */ state: "loading" | "failed" | "ready"; picked: ReturnType<typeof useAnswers>[0]; pick: ReturnType<typeof useAnswers>[1] }) {
+  const [asking, setAsking] = useState(false), answered = picked.status !== "" && picked.income > 0;
   const start = Math.max(1, Math.round(x.worth)), [text, setText] = useState(String(start));
   const typed = Number(text.replace(/[,$\s]/g, "")), amount = text.trim() && typed >= 0 && typed <= MOST ? typed : null;
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(Math.abs(daysTo(today, d)) > 300 && { year: "numeric" }) });
@@ -137,6 +138,11 @@ function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string 
     sold && <>You sold some at a loss on {day(sold.day)}. A purchase before {day(sold.free)} would block that loss for tax.</>,
     x.year && x.year.days <= SOON && <>{x.year.all ? "All of them" : shares(x.year.shares)} {x.year.all || x.year.shares !== 1 ? "pass" : "passes"} one year from {day(x.year.day)}. From then on, a loss on them counts against long-term gains first.</>,
   ].filter(Boolean);
+  const why = state === "loading" ? "Going through your trades…" : state === "failed" ? "Tax savings not counted"
+    : !tax ? <Link href="/account#robinhood">Upload your report to see tax savings</Link>
+      : !x.dated ? "Not in your report, so no tax savings shown"
+        : !answered ? asking ? "Answer the two questions below" : <button type="button" className={styles.add} onClick={() => setAsking(true)}>Add your income to see tax savings</button>
+          : "Tax savings not counted";
   return (
     <section className={styles.ways} aria-live="polite" aria-label={x.s}>
       <h3><Link href={chart(x.s)} prefetch={false}>{x.s}</Link>: down {pct(x.down)}, worth {money(x.worth)} now</h3>
@@ -147,9 +153,10 @@ function Ways({ x, tax, today }: { x: Loss; tax: TaxDates | null; today: string 
           <dd>{amount === null ? "?" : `+${pct(riseAfter(x, amount))}`}</dd>
           <dd>{amount === null ? "Enter an amount" : <>to break even, with {money(x.worth + amount)} at risk</>}</dd>
         </div>
-        <Sale name="Selling half" lost={x.half.lost} tax={x.half.tax} cash={x.worth / 2} />
-        <Sale name="Selling all" lost={x.lost} tax={x.tax} cash={x.worth} />
+        <Sale name="Selling half" lost={x.half.lost} tax={x.half.tax} cash={x.worth / 2} why={x.tax != null && mine.length > 0 ? `Tax savings unclear until ${day(last(mine).free)}` : why} />
+        <Sale name="Selling all" lost={x.lost} tax={x.tax} cash={x.worth} why={why} />
       </dl>
+      {asking && <Asks {...picked} pick={pick} />}
       {notes.length > 0 && <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       <p>What each one does, not what to do. Selling at a loss and adding within 30 days can block the loss for tax.</p>
     </section>
