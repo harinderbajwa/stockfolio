@@ -6,7 +6,7 @@ import type { TaxAnswer } from "@/app/api/portfolio/tax/route";
 import type { Quote } from "@/lib/portfolio";
 import { countdown, daysTo, lastDay, trapped, type Blocked, type Buy, type TaxDates } from "@/lib/tax-dates.mjs";
 import { chart, usd } from "./portfolio";
-import { TaxToday } from "./tax-today";
+import { Asks, SalesTax, TaxToday, useAnswers } from "./tax-today";
 import styles from "./tax.module.css";
 
 // "Tax dates" on Portfolio: what this year's sales come to, where the 30-day rule blocks a loss, and which shares are
@@ -42,7 +42,8 @@ export function TaxTab({ quotes }: { quotes: Record<string, Quote> | null }) {
 function Dates({ got, tax, quotes }: { got: TaxAnswer; tax: TaxDates; quotes: Record<string, Quote> | null }) {
   const today = got.today, now = today.slice(0, 4), years = Object.keys(tax.years).sort(), before = String(Number(now) - 1);
   const [year, setYear] = useState(!tax.years[now] && tax.years[before] ? before : now); // in January, last year is still the one to file
-  const y = tax.years[year] ?? { gains: 0, losses: 0, blocked: 0, unknown: [] as string[] }, last = lastDay(Number(now));
+  const y = tax.years[year] ?? { gains: 0, losses: 0, blocked: 0, short: 0, long: 0, unknown: [] as string[] }, last = lastDay(Number(now));
+  const [picked, pick] = useAnswers();
   const price = (s: string) => quotes?.[s]?.price ?? null;
   const caught = trapped(tax, price, got.today).filter((t) => t.loss >= 1), open = tax.open.filter((o) => o.loss >= 1), blocked = tax.blocked.filter((b) => b.day.startsWith(year) && b.later + b.gone >= 1);
   const next = countdown(tax.lots, got.today);
@@ -51,19 +52,22 @@ function Dates({ got, tax, quotes }: { got: TaxAnswer; tax: TaxDates; quotes: Re
 
   return (
     <div className={styles.page} data-part="Taxes">
-      <TaxToday tax={tax} price={price} today={today} day={(d) => day(d, today)} />
       <section aria-labelledby="tax-year">
         <div className={styles.head}>
           <h2 id="tax-year">Your sales in {year}</h2>
           {years.length > 1 && <select aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>{[...new Set([...years, now])].sort().reverse().map((x) => <option key={x}>{x}</option>)}</select>}
         </div>
+        <Asks {...picked} pick={pick} />
         <dl className={styles.sums}>
-          <div><dt>Gains you took</dt><dd>{money(y.gains)}</dd></div>
-          <div><dt>Losses counted</dt><dd>{money(y.losses)}</dd></div>
-          <div className={y.blocked >= 1 ? styles.bad : ""}><dt>Losses blocked</dt><dd>{money(Math.max(0, y.blocked))}</dd></div>
+          <div className={styles.up}><dt>Gains you took</dt><dd>{y.gains >= 1 && "+"}{money(y.gains)}</dd></div>
+          <div className={styles.down}><dt>Losses you took</dt><dd>{y.losses >= 1 && "−"}{money(y.losses)}</dd></div>
+          {y.blocked >= 1 && <div><dt>More losses, blocked</dt><dd>{money(y.blocked)}</dd><dd>by the 30-day rule below</dd></div>}
+          <SalesTax year={year} now={year === now} sales={{ short: y.short, long: y.long }} status={picked.status} income={picked.income} />
         </dl>
         {year === now && got.today.slice(5) >= "11-01" && got.today <= last && <p className={styles.under}>A sale counts for {now} up to {day(last, today)}, the last trading day.</p>}
       </section>
+
+      <TaxToday tax={tax} price={price} today={today} day={(d) => day(d, today)} picked={picked} pick={pick} />
 
       <section aria-labelledby="tax-trap">
         <h2 id="tax-trap">The 30-day trap</h2>

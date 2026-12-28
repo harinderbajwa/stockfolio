@@ -50,6 +50,15 @@ export function yearTax({ year, status, income, short, long }) {
 }
 
 /**
+ * What the sales already made in a year add to its tax, below 0 when they take some off, beside the tax on pay alone.
+ * @param {{ year: string, status: Status, income: number, short: number, long: number }} x
+ */
+export function onSales(x) {
+  const pay = yearTax({ ...x, short: 0, long: 0 }).tax;
+  return { sales: yearTax(x).tax - pay, pay };
+}
+
+/**
  * @typedef {import("./tax-dates.mjs").Lot} Lot
  * @typedef {import("./tax-dates.mjs").Recent} Recent
  * @typedef {{ worth: number, short: number, long: number, tax: number, taxLong: number, over: number, all: string | null, blocked: number }} Sold
