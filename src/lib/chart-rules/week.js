@@ -3,6 +3,7 @@
 // and the days before that belong to the same story. The parts are arithmetic from how closely the prices moved
 // together in the year before. They say what a move went with, never what caused it. The same for every member.
 // Pure functions, no I/O.
+import { reasonsOf } from './reasons.js';
 import { size } from './size.js';
 import { SHOWN, topicWords } from './stories.js';
 import { feltOn, partOfDay } from './timing.js';
@@ -63,6 +64,32 @@ export function partsOf(stock, market, fund, from, to) {
   return { move, market: part, group, own: tenth(move - part - (group ?? 0)) };
 }
 
+/**
+ * Each part as a percentage of the move, adding up to 100. Null when the parts pull both ways: then none is a share of the whole.
+ * @param {number[]} parts
+ * @param {number} move
+ * @returns {number[] | null}
+ */
+export function sharesOf(parts, move) {
+  if (!move || parts.some(v => v * move < 0)) return null;
+  const raw = parts.map(v => v / move * 100), out = raw.map(Math.floor), left = Math.round(100 - out.reduce((t, x) => t + x, 0));
+  raw.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => { out[i]++; });
+  return out;
+}
+
+/**
+ * Something known before the day: its dividend, or the day most options end.
+ * @param {string} day
+ * @param {{ day: string, amount: number }[] | undefined} paid
+ * @param {{ t: string, c: number }} before the last close before it
+ */
+export function knownDate(day, paid, before) {
+  const d = paid?.find(x => x.day > before.t && x.day <= day), at = new Date(day + 'T12:00:00Z');
+  if (d) return `Dividend day: a buyer no longer gets the $${d.amount.toFixed(d.amount < 0.1 ? 3 : 2)} a share. Prices usually start lower by about that, here ${points(d.amount / before.c)}.`;
+  if (at.getUTCDay() !== 5 || at.getUTCDate() < 15 || at.getUTCDate() > 21) return null;
+  return at.getUTCMonth() % 3 === 2 ? 'Known date: the quarter’s options and index changes. Trading is often heavy.' : 'Known date: the month’s options end. Trading is often heavy.';
+}
+
 /** What a move mostly went with, in a few words. `usual`: no bigger than on most days. */
 export function wentWith(p, groupName, usual) {
   if (!p.move) return '';
@@ -74,7 +101,9 @@ export function wentWith(p, groupName, usual) {
 
 /**
  * @typedef {{ words: string | null, title: string, publisher: string, url: string, at: number, story: number, filing: boolean, weight: number }} News
- * @typedef {{ day: string, live: boolean, move: number, parts: ReturnType<typeof partsOf>, usual: boolean, says: string, news: News[], econ: string[], more: { text: string, news: News[] } | null }} Day
+ * @typedef {import('./reasons.js').Reason} Reason
+ * @typedef {{ id: 'market' | 'group' | 'own', name: string, v: number, share: number | null, reasons: Reason[] }} Part share: percent of the move
+ * @typedef {{ day: string, rows: Part[], known: string | null, unknown: boolean, live: boolean, move: number, parts: ReturnType<typeof partsOf>, usual: boolean, says: string, news: News[], econ: string[], more: { text: string, news: News[] } | null }} Day
  * @typedef {{ days: Day[], since: News[], sees: string | null, group: string | null }} Week
  */
 /**
@@ -94,8 +123,22 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
   const reported = r ? days.find(d => late ? d > r.day : d >= r.day) : null;
   const read = i => {
     const day = days[i], parts = partsOf(live, marketLive, fundLive, days[i - 1], day), s = size(moves.slice(1, i + 1)), own = news.filter(n => n.day === day), big = parts && Math.abs(parts.market) >= 0.005;
-    const usual = !!s && s.share < 0.5;
-    return { day, live: i === live.length - 1 && live.length > daily.length, move: tenth(moves[i]), parts, usual, says: parts ? wentWith(parts, group, usual) : '', news: own, econ: big ? (info.econ ?? []).find(e => e.day === day)?.names.slice(0, 2) ?? [] : [], more: earlier(i, own) };
+    const usual = !!s && s.share < 0.5, rows = parts ? rowsOf(parts, i) : [], more = earlier(i, own), mine = rows.at(-1);
+    // a good part was its own, and nothing was found that goes with it, though we have the headlines of that day
+    const unknown = !!mine && !!info.seen && partOfDay(info.seen).day <= day && !usual && !own.length && !more && mine.v * moves[i] > 0 && Math.abs(mine.v) >= 0.2 * Math.abs(moves[i]);
+    return { day, rows, known: knownDate(day, info.paid, live[i - 1]), unknown, live: i === live.length - 1 && live.length > daily.length, move: tenth(moves[i]), parts, usual, says: parts ? wentWith(parts, group, usual) : '', news: own, econ: big ? (info.econ ?? []).find(e => e.day === day)?.names.slice(0, 2) ?? [] : [], more };
+  };
+  /** The parts of one day, with what was in the news about each. News about the market or the industry stands there only when that part counts and went the way the news says. */
+  const rowsOf = (p, i) => {
+    const list = [{ id: 'market', name: 'Whole market', v: p.market }, ...(p.group === null || !group ? [] : [{ id: 'group', name: group.charAt(0).toUpperCase() + group.slice(1), v: p.group }]), { id: 'own', name: 'Its own', v: p.own }];
+    const shares = sharesOf(list.map(x => x.v), p.move), told = new Set();
+    return list.map((x, k) => {
+      const bars = x.id === 'market' ? marketLive : x.id === 'group' ? fundLive : null, on = bars ? bars.findIndex(b => b.t === days[i]) : -1, went = on > 0 ? bars[on].c / bars[on - 1].c - 1 : 0;
+      const counts = went * x.v > 0 && Math.abs(x.v) >= 0.003 && Math.abs(x.v) >= 0.1 * Math.abs(p.move);
+      const reasons = counts ? reasonsOf(info.around?.[x.id] ?? [], bars.map(b => b.t), on, went, x.id === 'market' ? 'SPY' : info.group.fund).filter(r => !told.has(r.words)) : [];
+      reasons.forEach(r => told.add(r.words));
+      return { ...x, share: shares?.[k] ?? null, reasons };
+    });
   };
   /** The days before this one that belong to its story, and the move since. */
   const earlier = (i, own) => {
@@ -112,11 +155,15 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
   return { days: live.slice(first).map((_, k) => read(first + k)), since: news.filter(n => n.day === null && partOfDay(n.at).day >= days.at(-1)), sees: info.seen ? partOfDay(info.seen).day : null, group };
 }
 
-/** The line on top of the page: what the last move went with, and what the news of that day was about. @param {Week | null} week */
+/** The line on top of the page: how much of the last move came with what, and what was in the news about each part. @param {Week | null} week */
 export function lineOf(week) {
   const d = week?.days.at(-1);
   if (!d?.says) return '';
   const about = d.news[0] && (d.news[0].words ?? d.news[0].title.replace('SEC filing: ', '').replace(/^its /, ''));
   if (d.usual) return 'A normal day for it';
-  return `${d.says}${about ? `. News: ${about}` : ''}`;
+  const why = r => r.id === 'own' ? about : r.reasons[0]?.words, name = { own: 'its own', market: 'the whole market', group: week.group };
+  if (d.rows.every(r => r.share !== null)) return d.rows.filter(r => r.share >= 15).sort((a, b) => b.share - a.share).map(r => `${r.share}% ${name[r.id]}${why(r) ? ` (${why(r)})` : ''}`).join(', ');
+  // the parts pull both ways: only the one that pulled most
+  const top = why([...d.rows].sort((a, b) => (b.v - a.v) * Math.sign(d.move))[0]);
+  return `${d.says}${top ? `. In the news: ${top}` : ''}`;
 }

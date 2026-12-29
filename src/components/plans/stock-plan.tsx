@@ -55,6 +55,7 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
   const onPicture = (id: string) => id === "fall" || id === "range", tiles = read.points.filter((p) => !onPicture(p.id)), pinned = onPicture(point.id), fall = x.drop && x.market && x.sym !== "SPY" ? read.points.find((p) => p.id === "fall") : null;
   const week = x.basic || x.fundItself ? null : readWeek(x), line = lineOf(week), last = week?.days.at(-1) as Day;
   const show = (id: string) => { setAt(id === point.id ? "trend" : id); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); };
+  // Only when the mouse itself moves: when the page scrolls to an opened point, a tile may slide under a still mouse.
   const over = (id: string) => { if (!pinned) setAt(id); };
   return (
     <>
@@ -70,7 +71,7 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
       <section className="pl-points" aria-label="The points behind it">
         <div className="pl-tiles">
           {tiles.map((p) => (
-            <button key={p.id} type="button" aria-pressed={p.id === point.id} onClick={() => setAt(p.id)} onMouseEnter={() => over(p.id)} onFocus={() => over(p.id)}>
+            <button key={p.id} type="button" aria-pressed={p.id === point.id} onClick={() => setAt(p.id)} onMouseMove={(e) => { if (e.movementX || e.movementY) over(p.id); }} onFocus={() => over(p.id)}>
               <span>{p.label}</span><b>{p.tile}</b><span className={`pl-state ${p.state}`}><i aria-hidden="true" />{WORD[p.state]}</span>{p.pic && <PointPicture row={p.pic} />}
             </button>
           ))}

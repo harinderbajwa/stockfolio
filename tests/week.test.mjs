@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { remember, topicOf } from "../src/lib/chart-rules/stories.js";
-import { lineOf, partsOf, readWeek, wentWith } from "../src/lib/chart-rules/week.js";
+import { readHeadline, reasonsOf, rememberReasons } from "../src/lib/chart-rules/reasons.js";
+import { knownDate, lineOf, partsOf, readWeek, sharesOf, wentWith } from "../src/lib/chart-rules/week.js";
 
 // Invented prices: weekdays up to Friday, March 12, 2027.
 const days = [];
@@ -79,7 +80,7 @@ test("the page shows the story and the move since the close before it", () => {
   assert.equal(week.days.length, 5);
   assert.ok(today.live && today.more.text.includes("Down 9.8% since"), today.more.text);
   assert.equal(today.more.news.length, 1);
-  assert.match(lineOf(week), /^Moved .*\. News: a takeover or sale$/);
+  assert.match(lineOf(week), /its own \(a takeover or sale\)|\. In the news: a takeover or sale$/);
 });
 
 test("days after an earnings report are counted from it", () => {
@@ -100,4 +101,49 @@ test("heavy news is still shown the days after, when nothing new came out", () =
 
 test("a headline's subject", () => {
   for (const [title, topic] of [["FDA begins review of Acme vaccine", "drug"], ["Acme cuts full-year forecast", "results"], ["Acme names Jo Doe as chief financial officer", "people"], ["Broker cuts Acme price target", "rating"], ["Acme upgrades its kettles", undefined]]) assert.equal(topicOf(title)?.id, topic, title);
+});
+
+test("shares of a move add up to 100, and there are none when the parts pull both ways", () => {
+  assert.deepEqual(sharesOf([-0.014, -0.011, -0.029], -0.054), [26, 20, 54]);
+  for (const parts of [[0.01, 0.01, 0.01], [0.001, 0.002, 0.004], [0.05]]) assert.equal(sharesOf(parts, parts.reduce((t, x) => t + x, 0)).reduce((t, x) => t + x, 0), 100);
+  assert.equal(sharesOf([0.01, -0.03], -0.02), null);
+  assert.equal(sharesOf([0, 0], 0), null);
+});
+
+test("a headline about markets is read for its way and its reason", () => {
+  assert.deepEqual(readHeadline("Wall Street falls as Cuba tensions rattle investors", "SPY"), { way: -1, reasons: ["Cuba"] });
+  assert.deepEqual(readHeadline("Chipmakers slide after new export controls", "SMH"), { way: -1, reasons: ["chip export rules"] });
+  assert.equal(readHeadline("Why are stocks down today?", "SPY"), null);
+  assert.equal(readHeadline("Chipmakers slide after new export controls", "JETS"), null);
+  assert.equal(readHeadline("FTSE 100 today: Stocks pare gains as oil rally fades", "SPY"), null);
+  assert.equal(readHeadline("Tech stocks could rebound amid strong earnings, broker says", "XLK"), null);
+  assert.equal(readHeadline("Acme shares fall on weak forecast", "SMH"), null);
+});
+
+test("market news stands beside the market's part, only when that part counts and went that way", () => {
+  const drop = (moves, last) => prices(moves.map((x, i) => (i === days.length - 1 ? last : x)));
+  const mk = drop(m, -0.02), fd = drop(m.map((x, i) => x + g[i]), -0.04), live = stockOf([-0.08]);
+  const list = [item("Stocks fall as Cuba tensions rise", d1, 11), item("Wall Street falls on Cuba tensions", d0, 11), item("Stocks rise as Fed signals rate cuts", d0, 12), item("Chipmakers slide after new export controls", d0, 12), item("Stocks fall as Iran attack looms", d0, 12, "Some Blog")];
+  const around = { market: rememberReasons([], list, days, "SPY"), group: rememberReasons([], list, days, "SMH") };
+  assert.ok(!around.market.some((n) => n.publisher === "Some Blog"));
+  assert.deepEqual(rememberReasons(around.market, list, days, "SPY"), around.market); // looking again adds nothing
+  const info = { group: { name: "chip stocks", fund: "SMH" }, around, events: [], filings: [], report: null, seen: at(days.at(-9)), econ: [] };
+  const week = readWeek({ live, daily: live, marketLive: mk, fundLive: fd, info }), today = week.days.at(-1), [whole, group, own] = today.rows;
+  assert.deepEqual(whole.reasons.map((r) => [r.words, r.since, r.today]), [["Cuba", d1, true]]);
+  assert.deepEqual(group.reasons.map((r) => r.words), ["chip export rules"]);
+  assert.equal(whole.share + group.share + own.share, 100);
+  assert.match(lineOf(week), /% the whole market \(Cuba\)/);
+  assert.equal(today.unknown, own.share >= 20);
+  // the market rose instead: nothing about a fall
+  assert.ok(!reasonsOf(around.market, days, days.length - 1, 0.01, "SPY").some((r) => r.words === "Cuba"));
+  // without that day's headlines we can't say that there was no reason
+  assert.equal(readWeek({ live, daily: live, marketLive: mk, fundLive: fd, info: { ...info, seen: null } }).days.at(-1).unknown, false);
+});
+
+test("known dates: the dividend, and the third Friday", () => {
+  const before = { t: "2027-03-18", c: 50 };
+  assert.match(knownDate("2027-03-19", [{ day: "2027-03-19", amount: 0.5 }], before), /^Dividend day: .*\$0\.50 a share\. .*1\.0%\.$/);
+  assert.match(knownDate("2027-03-19", [], before), /quarter/);
+  assert.match(knownDate("2027-02-19", undefined, before), /month/);
+  assert.equal(knownDate("2027-03-12", undefined, before), null);
 });
