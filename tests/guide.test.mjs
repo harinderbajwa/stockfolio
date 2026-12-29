@@ -19,7 +19,7 @@ test("every page in the menu and every tab has a step", () => {
 });
 
 test("every feature switch has a step", () => {
-  const keys = [...read("lib/features.ts").match(/FEATURE_KEYS = \[([^\]]+)\]/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((k) => k !== "signups");
+  const keys = [...read("lib/features.ts").match(/FEATURE_KEYS = \[([^\]]+)\]/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((k) => k !== "signups" && k !== "news_ai"); // news_ai adds nothing to the page: it only changes who judges the news in the step "moved"
   for (const k of keys) assert.ok(STEPS.some((s) => s.needs === k), `${k} has no step`);
 });
 

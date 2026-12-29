@@ -77,6 +77,7 @@ export default async function AdminPage() {
       <p><Link href="/admin/rules">Signal rules</Link>: see how the direction, the signs and the price ranges are worked out, and review the rules.</p>
       <p><Link href="/admin/agreements">Who agreed</Link>: the record of everyone who accepted the “not advice” wording, with the exact text.</p>
       <p><Link href="/admin/record">Daily record</Link>: everything we work out for every stock, each day, and how far off it was.</p>
+      <p><Link href="/admin/news">News</Link>: how well the AI tells good news from bad, next to the words of the same headlines.</p>
       <h2 className={styles.section} data-part="Members">Members</h2>
       <div className={styles.stats}>
         {stats.map(([n, label]) => (

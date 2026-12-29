@@ -26,6 +26,12 @@ export function partOfDay(at) {
   return { day, part: minutes < OPEN ? 'before' : minutes < closing(day) ? 'during' : 'after' };
 }
 
+/** Minutes since midnight in New York, and when the market opens and closes that day. @param {number} at */
+export function minutesIn(at) {
+  const { day, minutes } = newYork(at);
+  return { minutes, open: OPEN, close: closing(day) };
+}
+
 /** The first trading day whose close came after it, or null when none has. @param {string[]} days @param {number} at */
 export function feltOn(days, at) {
   const { day, part } = partOfDay(at);

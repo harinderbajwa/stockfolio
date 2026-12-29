@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { remember, topicOf } from "../src/lib/chart-rules/stories.js";
+import { firstHours } from "../src/lib/chart-rules/first-hour.js";
 import { readHeadline, reasonsOf, rememberReasons } from "../src/lib/chart-rules/reasons.js";
 import { knownDate, lineOf, partsOf, readWeek, sharesOf, wentWith } from "../src/lib/chart-rules/week.js";
 
@@ -56,10 +57,12 @@ test("repeats become one event, and opinions, tips and lists are left out", () =
   assert.deepEqual([got[0].topic, got[0].outlets.length], ["recall", 3]);
 });
 
-test("an ordinary day keeps only what weighs a lot", () => {
+test("an ordinary day keeps what weighs enough", () => {
   const news = [item("Acme unveils a new kettle", d0, 10), item("Acme agrees to buy Bolt for $2 billion", d0, 11)];
   assert.equal(remember([], news, stockOf([-0.06]), "Acme").length, 2);
-  assert.deepEqual(remember([], news, stockOf([0.0001]), "Acme").map((e) => e.topic), ["deal"]);
+  assert.deepEqual(remember([], news, stockOf([0.0001]), "Acme").map((e) => e.topic), ["product", "deal"]);
+  // but not what weighs little
+  assert.deepEqual(remember([], [item("Acme unveils a new kettle", d0, 10, "Zacks"), news[1]], stockOf([0.0001]), "Acme").map((e) => e.topic), ["deal"]);
 });
 
 test("the next day's news joins the story, also when the first headlines are gone from the source", () => {
@@ -80,7 +83,7 @@ test("the page shows the story and the move since the close before it", () => {
   assert.equal(week.days.length, 5);
   assert.ok(today.live && today.more.text.includes("Down 9.8% since"), today.more.text);
   assert.equal(today.more.news.length, 1);
-  assert.match(lineOf(week), /its own \(a takeover or sale\)|\. In the news: a takeover or sale$/);
+  assert.match(lineOf(week), /its own \(Takeover or sale\)|\. In the news: Takeover or sale$/);
 });
 
 test("days after an earnings report are counted from it", () => {
@@ -146,4 +149,35 @@ test("known dates: the dividend, and the third Friday", () => {
   assert.match(knownDate("2027-03-19", [], before), /quarter/);
   assert.match(knownDate("2027-02-19", undefined, before), /month/);
   assert.equal(knownDate("2027-03-12", undefined, before), null);
+});
+
+test("the hour after a filing, only when it stands alone and there are prices", () => {
+  // 100 until 16:00, then 90; the fund 50 and then 49.5. New York winter time
+  const day = at(d0, 0), bars = (before, after) => Array.from({ length: 192 }, (_, i) => ({ t: day + 4 * 3600 + i * 300, c: i < 144 ? before : after })), own = bars(100, 90), beside = bars(50, 49.5);
+  const results = { url: "a", at: at(d0, 16) + 600, results: true, routine: false }, boss = { url: "b", at: at(d0, 16) + 900, results: false, routine: false }, vote = { ...boss, url: "c", routine: true };
+  const h = firstHours([results, boss, vote], [{ at: at(d0, 16) + 1200 }], own, beside, null);
+  assert.deepEqual(Object.keys(h), ["a"]); // the change of managers came in the same hour, the vote says little
+  assert.ok(Math.abs(h.a.move + 0.1) < 1e-9 && Math.abs(h.a.beside + 0.01) < 1e-9);
+  const noon = { url: "d", at: at(d0, 12), results: false, routine: false };
+  assert.ok(firstHours([noon], [], own, beside, null).d);
+  assert.deepEqual(firstHours([noon], [{ at: noon.at + 600 }], own, beside, null), {}); // other news in that hour
+  assert.deepEqual(firstHours([{ ...noon, at: at(d0, 19) + 3000 }], [], own, beside, null), {}); // no prices an hour later
+  assert.deepEqual(firstHours([noon], [], own.filter((b) => b.t < noon.at), beside, null), {}); // the hour is not over
+  // the fund hardly traded: the market stands beside it
+  assert.deepEqual([firstHours([noon], [], own, beside.slice(0, 5), beside).d.industry, firstHours([noon], [], own, null, null)], [false, {}]);
+  const week = readWeek({ live: stockOf([-0.08]), daily: stockOf([-0.08]), marketLive: market, fundLive: fund, info: { group: { name: "chip stocks", fund: "SMH" }, events: [], filings: [{ ...noon, words: "a new major agreement" }], hours: { d: { move: -0.064, beside: -0.003, industry: true } }, report: null, seen: null, econ: [] } });
+  assert.equal(week.days.at(-1).news[0].hour, "An hour later: down 6.4%. Chip stocks: down 0.3%.");
+});
+
+test("news the AI judged stands on the day it was felt, and the days before it saw go by the words", () => {
+  const live = stockOf([0.001, -0.06, -0.02, -0.03]), n = (title, day, hour, publisher = "Reuters") => item(title, day, hour, publisher);
+  const judged = { since: at(d3), events: [{ label: "Rival off blacklist", kind: "rival", side: "bad", outlets: [], news: [n("Bolt off blacklist? Acme under pressure", d1, 17, "Stocktwits"), n("Bolt removed from blacklist", d1, 18), n("Bolt cheers", d2, 11)] }] };
+  const events = remember([], [n("Acme wins $1 billion contract", d3, 11)], live, "Acme");
+  const week = readWeek({ live, daily: live, marketLive: market, fundLive: null, info: { group: null, events, judged, filings: [{ words: "its earnings results", url: "s", at: at(d0, 16) + 60, results: true, routine: false }], report: { day: d0, when: "after", actual: 2, expected: 1 }, seen: at(d4), econ: [] } });
+  const own = (d) => week.days.find((x) => x.day === d).items.own;
+  assert.deepEqual(own(d0).map((x) => [x.label, x.side, x.size, x.outlets, x.news[0].publisher]), [["Rival off blacklist", "bad", 2, 2, "Reuters"]]); // the outlet that reports comes first
+  assert.equal(own(d2).length, 1);
+  assert.deepEqual(own(d3).map((x) => [x.kind, x.side]), [["order", "good"]]);
+  assert.deepEqual(week.since.map((x) => [x.kind, x.side, x.size]), [["results", "good", 3]]); // more than expected, after the last close
+  assert.match(lineOf(week), /Rival off blacklist/);
 });

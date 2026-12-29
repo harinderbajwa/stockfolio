@@ -1,7 +1,7 @@
 // Which news about a company is worth keeping, and which days belong to one story. Yahoo lists 50 headlines
 // at a time, most of them repeats, opinions and lists. Here repeats become one event, each event gets a weight
-// from what it is about and how many outlets had it, and a day keeps only its heaviest ones: up to three on a day
-// with an unusually big move, one or two on any other. The same rule for every stock and every member, without AI.
+// from what it is about and how many outlets had it, and a day keeps its heaviest ones: up to eight on a day
+// with an unusually big move, five on any other. The same rule for every stock and every member, without AI.
 // A weight says what is worth reading first, never that it moved the price. Pure functions, no I/O.
 import { feltOn, isFiller } from './timing.js';
 import { size } from './size.js';
@@ -23,6 +23,7 @@ const TOPICS = [
   ['product', 'a new product', 2, /\b(launch(es|ed)?|unveils?|introduces|begins shipping|starts .*shipments|rolls out)\b/i],
   ['insider', 'managers selling or giving away shares', 2, /\b(insider sold|sold .*of (his|her|their) (stock|stake|shares)|gift(s|ed)? .*shares)\b/i],
 ];
+export const TOPIC_IDS = TOPICS.map(t => t[0]);
 /** @param {string} title @returns {{ id: string, words: string, weight: number } | null} */
 export function topicOf(title) {
   const t = TOPICS.find(([, , , re]) => re.test(title));
@@ -31,7 +32,7 @@ export function topicOf(title) {
 export const topicWords = id => TOPICS.find(t => t[0] === id)?.[1] ?? null;
 
 /** Outlets that mostly comment on stocks. Theirs is rarely the news itself, so alone they count for less. */
-const COMMENT = /motley fool|tikr|24\/7|trefis|simply wall|insider monkey|barchart|zacks|schaeffer|tipranks|stocktwits|gurufocus|beincrypto|marketbeat|seeking alpha|investorplace|benzinga pred/i;
+export const COMMENT = /motley fool|tikr|24\/7|trefis|simply wall|insider monkey|barchart|zacks|schaeffer|tipranks|stocktwits|gurufocus|beincrypto|marketbeat|seeking alpha|investorplace|benzinga pred/i;
 /** Opinions, forecasts of a market's size, and looking back at the price. */
 const OPINION = /^[‘“"']|\b(opinion|warns? you|portfolio|retirees?|bulls?|bears?|upside|gains (from here|moving|emerge)|cramer|buffett|cathie wood|burry|(worst|best|worst-ever) (year|stock|december|quarter)|market (size|forecast|to reach)|forecast to grow|strategic research|predicts|52-week|shares? in focus|stock in focus|sector update|year-to-date|earnings release date|announces date|technical outlook|conference call|earnings investor call|what to expect|stock price|owners should|soars|skyrockets|moonshot|valuation|record (low|high)|holders?|investors may)\b|\byou\b|\b(stock|shares) (is|are|could|may|can|has|looks?|at)\b/i;
 
@@ -74,7 +75,7 @@ export const LOOK_BACK = 10;
 /** What came out since the last close is kept from a lower weight, as other outlets may still follow. The page shows it from this one. */
 export const SHOWN = 2;
 /** At most this many a day, and the least they must weigh: on a day still going on, on a day with a big move, and on any other. */
-const KEEP = { open: [5, 1], big: [3, 2], usual: [2, 4] };
+const KEEP = { open: [8, 1], big: [8, 2], usual: [5, 2] };
 
 /**
  * What to keep, from what was kept before and what is new. Run again with the same news it gives the same answer.

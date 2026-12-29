@@ -4,8 +4,9 @@
 // together in the year before. They say what a move went with, never what caused it. The same for every member.
 // Pure functions, no I/O.
 import { reasonsOf } from './reasons.js';
+import { KINDS, sideByWords, sizeOf, weightOf } from './sides.js';
 import { size } from './size.js';
-import { SHOWN, topicWords } from './stories.js';
+import { COMMENT, SHOWN, topicWords } from './stories.js';
 import { feltOn, partOfDay } from './timing.js';
 
 const YEAR = 252, ENOUGH = 120;
@@ -90,6 +91,11 @@ export function knownDate(day, paid, before) {
   return at.getUTCMonth() % 3 === 2 ? 'Known date: the quarter’s options and index changes. Trading is often heavy.' : 'Known date: the month’s options end. Trading is often heavy.';
 }
 
+/** Outlets that comment come after those that report. */
+const comments = n => COMMENT.test(n.publisher) ? 1 : 0;
+/** "An hour later: down 6.4%. Chip stocks: down 0.3%." @param {{ move: number, beside: number, industry: boolean }} h @param {string | null} group */
+const hourWords = (h, group) => `An hour later: ${way(h.move).toLowerCase()}. ${h.industry && group ? group.charAt(0).toUpperCase() + group.slice(1) : 'S&P 500'}: ${way(h.beside).toLowerCase()}.`;
+
 /** What a move mostly went with, in a few words. `usual`: no bigger than on most days. */
 export function wentWith(p, groupName, usual) {
   if (!p.move) return '';
@@ -100,11 +106,14 @@ export function wentWith(p, groupName, usual) {
 }
 
 /**
- * @typedef {{ words: string | null, title: string, publisher: string, url: string, at: number, story: number, filing: boolean, weight: number }} News
+ * @typedef {{ words: string | null, title: string, publisher: string, url: string, at: number, story: number, filing: boolean, weight: number, hour: string | null }} News hour: how the price stood an hour after it
  * @typedef {import('./reasons.js').Reason} Reason
  * @typedef {{ id: 'market' | 'group' | 'own', name: string, v: number, share: number | null, reasons: Reason[] }} Part share: percent of the move
- * @typedef {{ day: string, rows: Part[], known: string | null, unknown: boolean, live: boolean, move: number, parts: ReturnType<typeof partsOf>, usual: boolean, says: string, news: News[], econ: string[], more: { text: string, news: News[] } | null }} Day
- * @typedef {{ days: Day[], since: News[], sees: string | null, group: string | null }} Week
+ * @typedef {{ title: string, publisher: string, url: string, at: number, hour?: string | null }} Link
+ * @typedef {{ id: string, kind: string, label: string, side: 'good' | 'bad' | 'unclear', size: number, outlets: number, note: string, news: Link[] }} Item one piece of news as the page draws it. size: 1 to 3, how much it weighs. news: what the page links to, first the one to read
+ * @typedef {{ market: Item[], group: Item[], own: Item[] }} Items
+ * @typedef {{ day: string, items: Items, rows: Part[], known: string | null, unknown: boolean, live: boolean, move: number, parts: ReturnType<typeof partsOf>, usual: boolean, says: string, news: News[], econ: string[], more: { text: string, news: News[] } | null }} Day
+ * @typedef {{ days: Day[], since: Item[], sees: string | null, group: string | null }} Week
  */
 /**
  * @param {any} x see `known` in chart-engine.js: live, marketLive, fundLive, info
@@ -115,19 +124,43 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
   if (!info || !live || live.length < 3) return null;
   const days = live.map(b => b.t), group = info.group?.name ?? null, moves = live.map((b, i) => i ? b.c / live[i - 1].c - 1 : 0);
   const news = [
-    ...(info.filings ?? []).filter(f => !f.routine).map(f => ({ words: null, title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, story: f.at, filing: true, weight: 0 })),
-    ...(info.events ?? []).filter(e => e.weight >= SHOWN).sort((a, b) => b.weight - a.weight).map(e => ({ words: topicWords(e.topic), title: e.title, publisher: e.publisher, url: e.url, at: e.at, story: e.story, filing: false, weight: e.weight })),
+    ...(info.filings ?? []).filter(f => !f.routine).map(f => ({ words: null, title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, story: f.at, filing: true, weight: 0, hour: info.hours?.[f.url] ? hourWords(info.hours[f.url], group) : null })),
+    ...(info.events ?? []).filter(e => e.weight >= SHOWN).sort((a, b) => b.weight - a.weight).map(e => ({ words: topicWords(e.topic), title: e.title, publisher: e.publisher, url: e.url, at: e.at, story: e.story, filing: false, weight: e.weight, hour: null })),
   ].map(n => ({ ...n, day: feltOn(days, n.at) }));
   // the day whose close was the first after its last earnings report
   const r = info.report, told = r && info.filings?.find(f => f.results && partOfDay(f.at).day === r.day), late = r && (r.when ?? (told ? partOfDay(told.at).part : null)) === 'after';
   const reported = r ? days.find(d => late ? d > r.day : d >= r.day) : null;
   const read = i => {
     const day = days[i], parts = partsOf(live, marketLive, fundLive, days[i - 1], day), s = size(moves.slice(1, i + 1)), own = news.filter(n => n.day === day), big = parts && Math.abs(parts.market) >= 0.005;
-    const usual = !!s && s.share < 0.5, rows = parts ? rowsOf(parts, i) : [], more = earlier(i, own), mine = rows.at(-1);
+    const usual = !!s && s.share < 0.5, rows = parts ? rowsOf(parts, i) : [], items = { ...aroundOf(rows, i), own: ownOf(day) }, more = earlier(i, own), mine = rows.at(-1);
     // a good part was its own, and nothing was found that goes with it, though we have the headlines of that day
-    const unknown = !!mine && !!info.seen && partOfDay(info.seen).day <= day && !usual && !own.length && !more && mine.v * moves[i] > 0 && Math.abs(mine.v) >= 0.2 * Math.abs(moves[i]);
-    return { day, rows, known: knownDate(day, info.paid, live[i - 1]), unknown, live: i === live.length - 1 && live.length > daily.length, move: tenth(moves[i]), parts, usual, says: parts ? wentWith(parts, group, usual) : '', news: own, econ: big ? (info.econ ?? []).find(e => e.day === day)?.names.slice(0, 2) ?? [] : [], more };
+    const unknown = !!mine && !!info.seen && partOfDay(info.seen).day <= day && !usual && !items.own.some(x => x.side !== (moves[i] > 0 ? 'bad' : 'good')) && !more && mine.v * moves[i] > 0 && Math.abs(mine.v) >= 0.2 * Math.abs(moves[i]);
+    return { day, items, rows, known: knownDate(day, info.paid, live[i - 1]), unknown, live: i === live.length - 1 && live.length > daily.length, move: tenth(moves[i]), parts, usual, says: parts ? wentWith(parts, group, usual) : '', news: own, econ: big ? (info.econ ?? []).find(e => e.day === day)?.names.slice(0, 2) ?? [] : [], more };
   };
+  /** The company's own news of a day, or with null what came out since the last close. As the AI judged it, or by the words of the headlines for days it has not seen. */
+  const ownOf = day => {
+    const on = at => feltOn(days, at) === day && (day !== null || partOfDay(at).day >= days.at(-1)), seen = info.judged && (day === null || partOfDay(info.judged.since).day < day);
+    const items = seen ? info.judged.events.flatMap((e, k) => {
+      const news = e.news.filter(n => on(n.at)), outlets = new Set(news.map(n => n.publisher)).size;
+      return news.length ? [{ id: `own-${k}`, kind: e.kind, label: e.label, side: e.side, size: sizeOf(weightOf(e.kind, outlets)), outlets, note: '', news: [...news].sort((a, b) => comments(a) - comments(b) || a.at - b.at) }] : [];
+    }) : (info.events ?? []).filter(e => e.weight >= SHOWN && on(e.at)).map(e => ({ id: e.url, kind: e.topic ?? 'other', label: (KINDS[e.topic] ?? KINDS.other)[0], side: sideByWords(e.title, e.topic), size: sizeOf(e.weight), outlets: e.outlets?.length ?? 1, note: '', news: [e] }));
+    for (const f of (info.filings ?? []).filter(f => !f.routine && on(f.at))) {
+      const link = { title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, hour: info.hours?.[f.url] ? hourWords(info.hours[f.url], group) : null }, told = f.results && items.find(x => x.kind === 'results');
+      if (told) { told.news = [link, ...told.news]; continue; }
+      // earnings against what analysts expected; other filings say nothing of good or bad by themselves
+      const beat = f.results && r && Math.abs(Date.parse(r.day) / 1000 - f.at) < 3 * 86_400 && r.actual != null && r.expected != null ? r.actual - r.expected : 0;
+      items.push({ id: f.url, kind: f.results ? 'results' : f.boss ? 'people' : 'filing', label: KINDS[f.results ? 'results' : f.boss ? 'people' : 'filing'][0], side: beat > 0 ? 'good' : beat < 0 ? 'bad' : 'unclear', size: f.results ? 3 : 1, outlets: 1, note: '', news: [link] });
+    }
+    return items.sort((a, b) => b.size - a.size || b.outlets - a.outlets);
+  };
+  /** News about the market and the industry. Which way it went is in the headlines themselves: "stocks fall as ...". */
+  const aroundOf = (rows, i) => Object.fromEntries(['market', 'group'].map(id => {
+    const row = rows.find(x => x.id === id);
+    return [id, (row?.reasons ?? []).map(x => {
+      const outlets = new Set(x.news.map(n => n.publisher)).size, on = i === live.length - 1 && live.length > daily.length ? 'today' : 'that day';
+      return { id: `${id}-${x.words}`, kind: x.words, label: x.words.charAt(0).toUpperCase() + x.words.slice(1), side: row.v > 0 ? 'good' : 'bad', size: x.today ? Math.min(outlets, 3) : 1, outlets, note: x.since ? `In the news since ${date(x.since)}${x.today ? '' : `, nothing new ${on}`}` : '', news: x.news };
+    })];
+  }));
   /** The parts of one day, with what was in the news about each. News about the market or the industry stands there only when that part counts and went the way the news says. */
   const rowsOf = (p, i) => {
     const list = [{ id: 'market', name: 'Whole market', v: p.market }, ...(p.group === null || !group ? [] : [{ id: 'group', name: group.charAt(0).toUpperCase() + group.slice(1), v: p.group }]), { id: 'own', name: 'Its own', v: p.own }];
@@ -152,14 +185,15 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
     return { text: `${text}${p ? `. Its own part: ${way(p.own).toLowerCase()}` : ''}.`, news: past.length ? past : heavy ? [heavy] : news.filter(n => n.filing && n.day === reported) };
   };
   const first = Math.max(1, live.length - DAYS);
-  return { days: live.slice(first).map((_, k) => read(first + k)), since: news.filter(n => n.day === null && partOfDay(n.at).day >= days.at(-1)), sees: info.seen ? partOfDay(info.seen).day : null, group };
+  return { days: live.slice(first).map((_, k) => read(first + k)), since: ownOf(null), sees: info.seen ? partOfDay(info.seen).day : null, group };
 }
 
 /** The line on top of the page: how much of the last move came with what, and what was in the news about each part. @param {Week | null} week */
 export function lineOf(week) {
   const d = week?.days.at(-1);
   if (!d?.says) return '';
-  const about = d.news[0] && (d.news[0].words ?? d.news[0].title.replace('SEC filing: ', '').replace(/^its /, ''));
+  // the heaviest news of its own that does not speak against the way it went
+  const about = d.items.own.find(x => x.side !== (d.move > 0 ? 'bad' : 'good'))?.label;
   if (d.usual) return 'A normal day for it';
   const why = r => r.id === 'own' ? about : r.reasons[0]?.words, name = { own: 'its own', market: 'the whole market', group: week.group };
   if (d.rows.every(r => r.share !== null)) return d.rows.filter(r => r.share >= 15).sort((a, b) => b.share - a.share).map(r => `${r.share}% ${name[r.id]}${why(r) ? ` (${why(r)})` : ''}`).join(', ');
