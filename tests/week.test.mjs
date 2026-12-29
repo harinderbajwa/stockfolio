@@ -181,3 +181,11 @@ test("news the AI judged stands on the day it was felt, and the days before it s
   assert.deepEqual(week.since.map((x) => [x.kind, x.side, x.size]), [["results", "good", 3]]); // more than expected, after the last close
   assert.match(lineOf(week), /Rival off blacklist/);
 });
+
+test("two reasons never stand beside the same headline", () => {
+  const mk = prices(m.map((x, i) => (i === days.length - 1 ? -0.02 : x))), live = stockOf([-0.03]), both = item("Stocks fall on Cuba tensions, AI jitters", d0, 11);
+  const read = (list) => readWeek({ live, daily: live, marketLive: mk, fundLive: null, info: { group: null, around: { market: rememberReasons([], list, days, "SPY") }, events: [], filings: [], report: null, seen: at(days.at(-9)), econ: [] } }).days.at(-1);
+  const one = read([both]), two = read([{ ...both, at: both.at + 7200 }, item("Wall Street slips on AI jitters", d0, 12, "Associated Press")]);
+  assert.deepEqual([one.rows[0].reasons.length, one.items.market.length], [2, 1]);
+  assert.equal(new Set(two.items.market.map((x) => x.news[0].url)).size, 2);
+});
