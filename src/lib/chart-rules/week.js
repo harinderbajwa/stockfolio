@@ -90,8 +90,8 @@ export function knownDate(day, paid, before) {
   return at.getUTCMonth() % 3 === 2 ? 'Known date: the quarter’s options and index changes. Trading is often heavy.' : 'Known date: the month’s options end. Trading is often heavy.';
 }
 
-/** "An hour later: down 6.4%. Chip stocks: down 0.3%." @param {{ move: number, beside: number }} h @param {string | null} group */
-const hourWords = (h, group) => `An hour later: ${way(h.move).toLowerCase()}. ${group ? group.charAt(0).toUpperCase() + group.slice(1) : 'S&P 500'}: ${way(h.beside).toLowerCase()}.`;
+/** "An hour later: down 6.4%. Chip stocks: down 0.3%." @param {{ move: number, beside: number, industry: boolean }} h @param {string | null} group */
+const hourWords = (h, group) => `An hour later: ${way(h.move).toLowerCase()}. ${h.industry && group ? group.charAt(0).toUpperCase() + group.slice(1) : 'S&P 500'}: ${way(h.beside).toLowerCase()}.`;
 
 /** What a move mostly went with, in a few words. `usual`: no bigger than on most days. */
 export function wentWith(p, groupName, usual) {

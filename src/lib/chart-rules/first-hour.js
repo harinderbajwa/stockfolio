@@ -24,17 +24,19 @@ function priceAt(bars, at, old) {
  * @param {F[]} filings
  * @param {{ at: number }[]} events the company's other news that stood out
  * @param {{ t: number, c: number }[]} bars five minutes each, before and after hours too, oldest first. t: when it starts, seconds since 1970
- * @param {{ t: number, c: number }[]} beside its industry's fund, or the market
- * @returns {Record<string, { move: number, beside: number }>} by the filing's address
+ * @param {{ t: number, c: number }[] | null} fund its industry's. Many hardly trade before and after hours: then the market stands beside it
+ * @param {{ t: number, c: number }[] | null} market
+ * @returns {Record<string, { move: number, beside: number, industry: boolean }>} by the filing's address
  */
-export function firstHours(filings, events, bars, beside) {
+export function firstHours(filings, events, bars, fund, market) {
   const real = filings.filter(f => !f.routine), out = {};
   for (const f of real) {
     const from = startOf(f), to = f.at + HOUR, near = x => x.at > from - HOUR / 2 && x.at < to;
     // the headlines around an earnings report are about that report
     if (real.some(o => o !== f && near(o) && (!f.results || o.results)) || (!f.results && events.some(near))) continue;
-    const [a, b, c, d] = [priceAt(bars, from, OLD_START), priceAt(bars, to, OLD_END), priceAt(beside, from, OLD_START), priceAt(beside, to, OLD_END)];
-    if (a && b && c && d && bars.at(-1).t + BAR >= to - OLD_END) out[f.url] = { move: b / a - 1, beside: d / c - 1 };
+    const moved = (x, old) => { const a = x && priceAt(x, from, old), b = x && priceAt(x, to, OLD_END); return a && b ? b / a - 1 : null; };
+    const move = moved(bars, OLD_START), industry = moved(fund, OLD_END), beside = industry ?? moved(market, OLD_END);
+    if (move !== null && beside !== null) out[f.url] = { move, beside, industry: industry !== null };
   }
   return out;
 }

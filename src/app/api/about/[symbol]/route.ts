@@ -47,12 +47,12 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
   const group = industry && groupFor(industry.sector, industry.industry), near = daily && (await newsAround(group?.fund ?? null, daily.rows.map((r) => r[0]), news50?.all ?? []).catch(() => null));
   if (near?.save) after(() => near.save!().catch(() => {}));
   // five-minute prices, only when it told the SEC something in the last weeks
-  const told = filings?.filter((f) => !f.routine && f.at > Date.now() / 1000 - 20 * 86_400) ?? [], [bars, beside] = told.length ? await Promise.all([sym, group?.fund ?? "SPY"].map((s) => keep(fives, s, () => fetchFives(s)).catch(() => null))) : [];
+  const told = filings?.filter((f) => !f.routine && f.at > Date.now() / 1000 - 20 * 86_400) ?? [], [bars, spy, fund] = told.length ? await Promise.all([sym, "SPY", ...(group ? [group.fund] : [])].map((s) => keep(fives, s, () => fetchFives(s)).catch(() => null))) : [];
   return NextResponse.json({
     industry: industry?.industry || industry?.sector || null, group,
     cik: own?.cik ?? null, figures: own?.figures ?? null, /** a report that came out after our file was made */ newer: own?.newer ?? null, report,
     /** null when we do not follow the company's filings */ filings,
     /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ,
-    /** in the news about the whole market and its industry */ around: near?.around ?? null, /** how the price stood an hour after a filing, by its address */ hours: bars && beside ? firstHours(told, kept?.events.filter((e) => e.weight >= SHOWN) ?? [], bars, beside) : {}, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
+    /** in the news about the whole market and its industry */ around: near?.around ?? null, /** how the price stood an hour after a filing, by its address */ hours: bars ? firstHours(told, kept?.events.filter((e) => e.weight >= SHOWN) ?? [], bars, fund ?? null, spy) : {}, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
   }, { headers: { "cache-control": "private, no-store" } });
 }

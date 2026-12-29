@@ -153,14 +153,16 @@ test("the hour after a filing, only when it stands alone and there are prices", 
   // 100 until 16:00, then 90; the fund 50 and then 49.5. New York winter time
   const day = at(d0, 0), bars = (before, after) => Array.from({ length: 192 }, (_, i) => ({ t: day + 4 * 3600 + i * 300, c: i < 144 ? before : after })), own = bars(100, 90), beside = bars(50, 49.5);
   const results = { url: "a", at: at(d0, 16) + 600, results: true, routine: false }, boss = { url: "b", at: at(d0, 16) + 900, results: false, routine: false }, vote = { ...boss, url: "c", routine: true };
-  const h = firstHours([results, boss, vote], [{ at: at(d0, 16) + 1200 }], own, beside);
+  const h = firstHours([results, boss, vote], [{ at: at(d0, 16) + 1200 }], own, beside, null);
   assert.deepEqual(Object.keys(h), ["a"]); // the change of managers came in the same hour, the vote says little
   assert.ok(Math.abs(h.a.move + 0.1) < 1e-9 && Math.abs(h.a.beside + 0.01) < 1e-9);
   const noon = { url: "d", at: at(d0, 12), results: false, routine: false };
-  assert.ok(firstHours([noon], [], own, beside).d);
-  assert.deepEqual(firstHours([noon], [{ at: noon.at + 600 }], own, beside), {}); // other news in that hour
-  assert.deepEqual(firstHours([{ ...noon, at: at(d0, 19) + 3000 }], [], own, beside), {}); // no prices an hour later
-  assert.deepEqual(firstHours([noon], [], own.filter((b) => b.t < noon.at), beside), {}); // the hour is not over
-  const week = readWeek({ live: stockOf([-0.08]), daily: stockOf([-0.08]), marketLive: market, fundLive: fund, info: { group: { name: "chip stocks", fund: "SMH" }, events: [], filings: [{ ...noon, words: "a new major agreement" }], hours: { d: { move: -0.064, beside: -0.003 } }, report: null, seen: null, econ: [] } });
+  assert.ok(firstHours([noon], [], own, beside, null).d);
+  assert.deepEqual(firstHours([noon], [{ at: noon.at + 600 }], own, beside, null), {}); // other news in that hour
+  assert.deepEqual(firstHours([{ ...noon, at: at(d0, 19) + 3000 }], [], own, beside, null), {}); // no prices an hour later
+  assert.deepEqual(firstHours([noon], [], own.filter((b) => b.t < noon.at), beside, null), {}); // the hour is not over
+  // the fund hardly traded: the market stands beside it
+  assert.deepEqual([firstHours([noon], [], own, beside.slice(0, 5), beside).d.industry, firstHours([noon], [], own, null, null)], [false, {}]);
+  const week = readWeek({ live: stockOf([-0.08]), daily: stockOf([-0.08]), marketLive: market, fundLive: fund, info: { group: { name: "chip stocks", fund: "SMH" }, events: [], filings: [{ ...noon, words: "a new major agreement" }], hours: { d: { move: -0.064, beside: -0.003, industry: true } }, report: null, seen: null, econ: [] } });
   assert.equal(week.days.at(-1).news[0].hour, "An hour later: down 6.4%. Chip stocks: down 0.3%.");
 });
