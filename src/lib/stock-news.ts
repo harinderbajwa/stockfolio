@@ -2,6 +2,7 @@ import "server-only";
 import { FUND_LIST } from "@/lib/chart-rules/group.js";
 import { rememberReasons } from "@/lib/chart-rules/reasons";
 import { remember } from "@/lib/chart-rules/stories";
+import { hasNewsAi, judgeNews, type Company } from "@/lib/news-ai/judge";
 import { inTurn } from "@/lib/in-turn";
 import { FULL, membersStocks } from "@/lib/record";
 import { STOCKS } from "@/lib/scorecard";
@@ -80,6 +81,7 @@ export async function runNews(seconds = 200): Promise<{ stocks: number; kept: nu
   // members' own stocks first: the job may run out of time, and another order each hour gives all others their turn
   const turn = new Date().getUTCHours() * 25, order = [...symbols.slice(names.size), ...symbols.slice(turn % names.size, names.size), ...symbols.slice(0, turn % names.size)];
   let stocks = 0, kept = 0, missed = 0, note = "", days: string[] = [];
+  const read: Company[] = [];
   // every headline that came by, as news about an industry often stands with one of its companies
   const pool = new Map<string, Headline>();
   for (let at = 0; at < order.length && !note; at += 20) {
@@ -94,6 +96,7 @@ export async function runNews(seconds = 200): Promise<{ stocks: number; kept: nu
         const news = daily.length > 1 ? await fetchCompanyNews(s, names.get(s) ?? "").catch(() => { refused++; return null; }) : null;
         if (daily.length > days.length) days = daily.map((d) => d.t);
         for (const h of news?.all ?? []) pool.set(h.url, h);
+        if (news) read.push({ symbol: s, name: news.name || s, all: news.all, reach: news.reach });
         if (news?.items.length) out.push({ symbol: s, since: since(before?.[s], news), events: merge(before?.[s], news, daily, news.name) });
       }
     });
@@ -104,5 +107,7 @@ export async function runNews(seconds = 200): Promise<{ stocks: number; kept: nu
   for (const h of (await Promise.all(ABOUT_MARKET.map(headsOf))).flat()) pool.set(h.url, h);
   const funds = [MARKET, ...FUND_LIST], before = await keptOf(db, funds.map(keyOf));
   if (days.length && before) await saveAll(db, funds.map((f) => ({ symbol: keyOf(f), since: now(), events: reasons(before[keyOf(f)], [...pool.values()], days, f) })));
-  return { stocks, kept, missed, note: note || `Looked at ${stocks} stocks and keep ${kept} events.` };
+  // good or bad for the company, as the AI sees it. In the background until the switch in Admin is on
+  const ai = hasNewsAi() ? await judgeNews(read, until + 50_000).catch((e) => ({ judged: 0, calls: 0, note: e instanceof Error ? e.message : "The AI failed." })) : null;
+  return { stocks, kept, missed, note: `${note || `Looked at ${stocks} stocks and keep ${kept} events.`}${ai ? ` The AI judged the news of ${ai.judged} companies in ${ai.calls} calls. ${ai.note}` : ""}`.trim() };
 }

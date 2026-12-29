@@ -4,6 +4,8 @@ import { groupFor } from "@/lib/chart-rules/group";
 import { SHOWN } from "@/lib/chart-rules/stories";
 import { getFilings } from "@/lib/filings";
 import { keep, newestFigures } from "@/lib/newest-figures";
+import { getFeatures } from "@/lib/features";
+import { hasNewsAi, judgedOf, judgeNews } from "@/lib/news-ai/judge";
 import { getDaily, getPast } from "@/lib/prices";
 import { newsAround, newsOf } from "@/lib/stock-news";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +33,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
   const part = <T,>(name: string, get: Promise<T>) => get.catch(() => { failed.push(name); return null; });
   const company = part("figures", newestFigures(sym));
   const prices = getDaily(sym);
-  const [industry, own, news50, report, filings, econ, daily, past] = await Promise.all([
+  const [industry, own, news50, report, filings, econ, daily, past, features] = await Promise.all([
     part("industry", keep(industries, sym, () => fetchIndustry(sym))),
     company,
     part("headlines", keep(news, sym, async () => fetchCompanyNews(sym, (await prices).name))),
@@ -40,12 +42,16 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
     keep(economic, "past", () => fetchEconomic(day(12), day(0))).catch(() => []),
     prices.catch(() => null),
     getPast(sym).catch(() => null),
+    getFeatures(),
   ]);
   // what came out on the days before, as Yahoo's list may go back only hours
   const kept = daily && (await newsOf(sym, daily.name, daily.rows.map((r) => ({ t: r[0], c: r[4] })), news50).catch(() => null));
   if (kept?.save) after(() => kept.save!().catch(() => {}));
   const group = industry && groupFor(industry.sector, industry.industry), near = daily && (await newsAround(group?.fund ?? null, daily.rows.map((r) => r[0]), news50?.all ?? []).catch(() => null));
   if (near?.save) after(() => near.save!().catch(() => {}));
+  // what the AI said about its news, once the switch in Admin is on. What came out since is judged after answering
+  const judged = features.news_ai ? (await judgedOf([sym]).catch(() => null))?.get(sym) ?? null : null;
+  if (features.news_ai && hasNewsAi() && news50 && (!judged || Date.parse(judged.until) < Date.now() - 30 * 60_000)) after(() => judgeNews([{ symbol: sym, name: news50.name || sym, all: news50.all, reach: news50.reach }], Date.now() + 25_000).catch(() => {}));
   // five-minute prices, only when it told the SEC something in the last weeks
   const told = filings?.filter((f) => !f.routine && f.at > Date.now() / 1000 - 20 * 86_400) ?? [], [bars, spy, fund] = told.length ? await Promise.all([sym, "SPY", ...(group ? [group.fund] : [])].map((s) => keep(fives, s, () => fetchFives(s)).catch(() => null))) : [];
   return NextResponse.json({
@@ -53,6 +59,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
     cik: own?.cik ?? null, figures: own?.figures ?? null, /** a report that came out after our file was made */ newer: own?.newer ?? null, report,
     /** null when we do not follow the company's filings */ filings,
     /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ,
+    /** its news, as the AI judged it */ judged: judged && { since: Date.parse(judged.since) / 1000, events: judged.events },
     /** in the news about the whole market and its industry */ around: near?.around ?? null, /** how the price stood an hour after a filing, by its address */ hours: bars ? firstHours(told, kept?.events.filter((e) => e.weight >= SHOWN) ?? [], bars, fund ?? null, spy) : {}, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
   }, { headers: { "cache-control": "private, no-store" } });
 }
