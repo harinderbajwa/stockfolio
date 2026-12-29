@@ -90,6 +90,9 @@ export function knownDate(day, paid, before) {
   return at.getUTCMonth() % 3 === 2 ? 'Known date: the quarter’s options and index changes. Trading is often heavy.' : 'Known date: the month’s options end. Trading is often heavy.';
 }
 
+/** "An hour later: down 6.4%. Chip stocks: down 0.3%." @param {{ move: number, beside: number }} h @param {string | null} group */
+const hourWords = (h, group) => `An hour later: ${way(h.move).toLowerCase()}. ${group ? group.charAt(0).toUpperCase() + group.slice(1) : 'S&P 500'}: ${way(h.beside).toLowerCase()}.`;
+
 /** What a move mostly went with, in a few words. `usual`: no bigger than on most days. */
 export function wentWith(p, groupName, usual) {
   if (!p.move) return '';
@@ -100,7 +103,7 @@ export function wentWith(p, groupName, usual) {
 }
 
 /**
- * @typedef {{ words: string | null, title: string, publisher: string, url: string, at: number, story: number, filing: boolean, weight: number }} News
+ * @typedef {{ words: string | null, title: string, publisher: string, url: string, at: number, story: number, filing: boolean, weight: number, hour: string | null }} News hour: how the price stood an hour after it
  * @typedef {import('./reasons.js').Reason} Reason
  * @typedef {{ id: 'market' | 'group' | 'own', name: string, v: number, share: number | null, reasons: Reason[] }} Part share: percent of the move
  * @typedef {{ day: string, rows: Part[], known: string | null, unknown: boolean, live: boolean, move: number, parts: ReturnType<typeof partsOf>, usual: boolean, says: string, news: News[], econ: string[], more: { text: string, news: News[] } | null }} Day
@@ -115,8 +118,8 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
   if (!info || !live || live.length < 3) return null;
   const days = live.map(b => b.t), group = info.group?.name ?? null, moves = live.map((b, i) => i ? b.c / live[i - 1].c - 1 : 0);
   const news = [
-    ...(info.filings ?? []).filter(f => !f.routine).map(f => ({ words: null, title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, story: f.at, filing: true, weight: 0 })),
-    ...(info.events ?? []).filter(e => e.weight >= SHOWN).sort((a, b) => b.weight - a.weight).map(e => ({ words: topicWords(e.topic), title: e.title, publisher: e.publisher, url: e.url, at: e.at, story: e.story, filing: false, weight: e.weight })),
+    ...(info.filings ?? []).filter(f => !f.routine).map(f => ({ words: null, title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, story: f.at, filing: true, weight: 0, hour: info.hours?.[f.url] ? hourWords(info.hours[f.url], group) : null })),
+    ...(info.events ?? []).filter(e => e.weight >= SHOWN).sort((a, b) => b.weight - a.weight).map(e => ({ words: topicWords(e.topic), title: e.title, publisher: e.publisher, url: e.url, at: e.at, story: e.story, filing: false, weight: e.weight, hour: null })),
   ].map(n => ({ ...n, day: feltOn(days, n.at) }));
   // the day whose close was the first after its last earnings report
   const r = info.report, told = r && info.filings?.find(f => f.results && partOfDay(f.at).day === r.day), late = r && (r.when ?? (told ? partOfDay(told.at).part : null)) === 'after';

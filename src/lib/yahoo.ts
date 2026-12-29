@@ -300,6 +300,13 @@ export async function fetchIndustry(sym: string): Promise<{ sector: string; indu
 
 const DAY = 86_400_000;
 
+/** The last month in steps of five minutes, before and after hours too. t: when the five minutes start. */
+export async function fetchFives(sym: string): Promise<{ t: number; c: number }[]> {
+  const r = (await getJson(`${BASE}/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=5m&includePrePost=true`))?.chart?.result?.[0], c = r?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(r?.timestamp) || !Array.isArray(c)) throw new Error("no data");
+  return r.timestamp.flatMap((t: number, i: number) => (c[i] ? [{ t, c: c[i] }] : []));
+}
+
 /** Days ("2027-01-28") a company reports earnings between two moments, at most a year apart. Yahoo lists a coming
  * report only once its date is set, so an empty list does not mean that none is close. */
 async function reportDays(sym: string, from: number, to: number): Promise<string[]> {

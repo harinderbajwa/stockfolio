@@ -62,4 +62,4 @@ const sameNews = (list: Reason[]) => [...new Set(list.map((r) => r.news[0].url))
 const Why = ({ reasons: [{ since, today, news }, ...more], reasons, live }: { reasons: Reason[]; live: boolean }) => (
   <div className="pl-cause"><b>{cap(reasons.map((r) => r.words).join(" and "))}</b>{since && !more.length ? ` in the news since ${date(since)}${today ? "" : live ? ", nothing new today" : ", nothing new that day"}` : ""}<a href={news[0].url} target="_blank" rel="noopener noreferrer">{news[0].title}</a><small>{news[0].publisher}, {when(news[0].at)}</small></div>
 );
-const Items = ({ list }: { list: News[] }) => <ul>{list.map((n) => <li key={n.url}><a href={n.url} target="_blank" rel="noopener noreferrer">{n.title}</a><small>{n.publisher}, {when(n.at)}</small></li>)}</ul>;
+const Items = ({ list }: { list: News[] }) => <ul>{list.map((n) => <li key={n.url}><a href={n.url} target="_blank" rel="noopener noreferrer">{n.title}</a><small>{n.publisher}, {when(n.at)}</small>{n.hour && <span>{n.hour}</span>}</li>)}</ul>;

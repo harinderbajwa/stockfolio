@@ -157,7 +157,7 @@
 .pl-news ul { margin: 0 0 8px; padding: 0; list-style: none; }
 .pl-news li { padding: 3px 0; line-height: 1.35; }
 .pl-news li a { color: inherit; }
-.pl-news li small { display: block; }
+.pl-news li small, .pl-news li > span { display: block; }
 .pl-story { margin-top: 6px; padding-left: 12px; border-left: 3px solid var(--ink); }
 @media (max-width: 760px) { .pl-week { grid-template-columns: minmax(0, 1fr); } }
 /* what stands behind a line: balls for a record, a small drawing for the rest */

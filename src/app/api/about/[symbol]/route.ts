@@ -1,18 +1,20 @@
 import { after, NextResponse } from "next/server";
+import { firstHours } from "@/lib/chart-rules/first-hour";
 import { groupFor } from "@/lib/chart-rules/group";
+import { SHOWN } from "@/lib/chart-rules/stories";
 import { getFilings } from "@/lib/filings";
 import { keep, newestFigures } from "@/lib/newest-figures";
 import { getDaily, getPast } from "@/lib/prices";
 import { newsAround, newsOf } from "@/lib/stock-news";
 import { createClient } from "@/lib/supabase/server";
-import { fetchCompanyNews, fetchEconomic, fetchIndustry, type EconDay, fetchReportsOf, TICKER_RE, TtlCache, type Report } from "@/lib/yahoo";
+import { fetchCompanyNews, fetchEconomic, fetchFives, fetchIndustry, type EconDay, fetchReportsOf, TICKER_RE, TtlCache, type Report } from "@/lib/yahoo";
 
 // What stands behind "What this means for you" on /charts: the fund of its industry, its newest filings
 // and headlines with their time, its last earnings report and its plain figures. A part that could not be
 // loaded is named in `failed`, so the page can say so instead of saying that there is none.
 
 const industries = new TtlCache<Awaited<ReturnType<typeof fetchIndustry>>>(24 * 60 * 60_000), news = new TtlCache<Awaited<ReturnType<typeof fetchCompanyNews>>>(10 * 60_000);
-const reports = new TtlCache<Report | null>(60 * 60_000), economic = new TtlCache<EconDay[]>(60 * 60_000);
+const reports = new TtlCache<Report | null>(60 * 60_000), economic = new TtlCache<EconDay[]>(60 * 60_000), fives = new TtlCache<{ t: number; c: number }[]>(10 * 60_000);
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /** The newest report that has a result. Older than about four months it no longer says what is new. */
@@ -44,11 +46,13 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
   if (kept?.save) after(() => kept.save!().catch(() => {}));
   const group = industry && groupFor(industry.sector, industry.industry), near = daily && (await newsAround(group?.fund ?? null, daily.rows.map((r) => r[0]), news50?.all ?? []).catch(() => null));
   if (near?.save) after(() => near.save!().catch(() => {}));
+  // five-minute prices, only when it told the SEC something in the last weeks
+  const told = filings?.filter((f) => !f.routine && f.at > Date.now() / 1000 - 20 * 86_400) ?? [], [bars, beside] = told.length ? await Promise.all([sym, group?.fund ?? "SPY"].map((s) => keep(fives, s, () => fetchFives(s)).catch(() => null))) : [];
   return NextResponse.json({
     industry: industry?.industry || industry?.sector || null, group,
     cik: own?.cik ?? null, figures: own?.figures ?? null, /** a report that came out after our file was made */ newer: own?.newer ?? null, report,
     /** null when we do not follow the company's filings */ filings,
     /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ,
-    /** in the news about the whole market and its industry */ around: near?.around ?? null, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
+    /** in the news about the whole market and its industry */ around: near?.around ?? null, /** how the price stood an hour after a filing, by its address */ hours: bars && beside ? firstHours(told, kept?.events.filter((e) => e.weight >= SHOWN) ?? [], bars, beside) : {}, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
   }, { headers: { "cache-control": "private, no-store" } });
 }
