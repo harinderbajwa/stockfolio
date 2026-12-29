@@ -147,22 +147,19 @@
 .pl-lanes section { padding: 9px 0 10px; border-top: 1px solid var(--rule); }
 .sf-charts .pl-lanes h3 { display: flex; gap: 12px; margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; } .pl-lanes h3 > span:first-child { flex: 1; } .pl-lanes h3 > span + span { font-weight: 400; } .pl-lanes h3 b { min-width: 40px; text-align: right; }
 .pl-lanes ul { margin: 0; padding: 0; list-style: none; }
-.pl-tones { display: grid; margin-top: 8px; } .pl-tones ul { display: flex; flex-wrap: wrap; align-content: start; gap: 8px 4px; } .pl-tones .bad { padding-right: 4px; border-right: 2px solid var(--ink); } .pl-tones .good { justify-content: flex-end; padding-left: 4px; }
-.pl-tones li { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; font-size: 13px; line-height: 1.2; text-align: center; }
-.pl-tones a { color: inherit; text-underline-offset: 2px; overflow-wrap: anywhere; }
-.sf-charts .pl-tones button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none; color: var(--bg); }
-.pl-tones svg { box-sizing: border-box; width: 34px; padding: 7px; border-radius: 50%; } .pl-tones .s3 svg { width: 42px; padding: 9px; } .pl-tones .s1 svg { width: 27px; padding: 5px; }
-.pl-tones .bad svg { background: var(--down); } .pl-tones .good svg { background: var(--up); }
-.pl-tones button[aria-expanded="true"] svg { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pl-tones { display: grid; gap: 10px; margin-top: 8px; } .pl-tones ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 10px 18px; }
+.pl-tones li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15px; line-height: 1.35; }
+.pl-tones a { color: inherit; text-underline-offset: 2px; overflow-wrap: anywhere; } .pl-tones small { display: block; margin-top: 1px; }
+.pl-icon { display: grid; place-items: center; min-height: 34px; color: var(--bg); } .pl-icon svg { box-sizing: border-box; width: 34px; padding: 7px; border-radius: 50%; } .s3 > .pl-icon svg { width: 42px; padding: 9px; } .s1 > .pl-icon svg { width: 27px; padding: 5px; }
+.pl-tones .bad svg { background: var(--down); } .pl-tones .good svg { background: var(--up); } .pl-tones .unclear svg { background: var(--mute); }
+.sf-charts .pl-tones h4 { margin: 0 0 6px; color: var(--mute); font-size: 14px; font-weight: 400; }
+.pl-tones summary { width: fit-content; padding: 5px 0; font-size: 13px; cursor: pointer; } .pl-tones details > div { padding-bottom: 6px; }
 .pl-lanes section > p { margin: 7px 0 0; color: var(--mute); font-size: 14px; }
-.pl-lanes .pl-heads { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--ink); } .pl-heads li { padding: 3px 0; line-height: 1.35; } .pl-heads a { color: inherit; } .pl-heads small, .pl-heads li > span { display: block; }
 .pl-notes p { margin: 0 0 6px; }
-@media (min-width: 761px) { .pl-tones li { width: 96px; } }
-/* on a wide screen the balance stands on the left and the news on the right, so no side is empty */
-@media (min-width: 1021px) {
-  .pl-week { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto 1fr; }
-  .pl-week .pl-lanes { grid-area: 2 / 2 / 4 / 3; } .pl-lanes section:first-child { border-top: 0; }
-  .pl-seesaw, .pl-notes { grid-column: 1; } .pl-seesaw svg, .pl-seesaw p { width: min(340px, 100%); } .pl-seesaw p { font-size: 22px; }
+/* on a wide screen the notes stand beside the balance, and the news of each part fills the width below */
+@media (min-width: 761px) {
+  .pl-week { grid-template-columns: 260px minmax(0, 1fr); align-items: center; } .pl-week .pl-lanes { grid-column: 1 / -1; grid-row: 3; }
+  .pl-tones.both { grid-template-columns: var(--sides); } .pl-tones.both .bad { padding-right: 12px; border-right: 2px solid var(--ink); } .pl-tones .unclear { grid-column: 1 / -1; }
 }
 /* what stands behind a line: balls for a record, a small drawing for the rest */
 .pl-proof { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; line-height: 1.3; }

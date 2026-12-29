@@ -146,7 +146,7 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
     }) : (info.events ?? []).filter(e => e.weight >= SHOWN && on(e.at)).map(e => ({ id: e.url, kind: e.topic ?? 'other', label: (KINDS[e.topic] ?? KINDS.other)[0], side: sideByWords(e.title, e.topic), size: sizeOf(e.weight), outlets: e.outlets?.length ?? 1, note: '', news: [e] }));
     for (const f of (info.filings ?? []).filter(f => !f.routine && on(f.at))) {
       const link = { title: `SEC filing: ${f.words}`, publisher: 'SEC', url: f.url, at: f.at, hour: info.hours?.[f.url] ? hourWords(info.hours[f.url], group) : null }, told = f.results && items.find(x => x.kind === 'results');
-      if (told) { told.news = [link, ...told.news]; continue; }
+      if (told) { told.news = [told.news[0], link, ...told.news.slice(1)]; continue; } // the headline says more than the name of the filing
       // earnings against what analysts expected; other filings say nothing of good or bad by themselves
       const beat = f.results && r && Math.abs(Date.parse(r.day) / 1000 - f.at) < 3 * 86_400 && r.actual != null && r.expected != null ? r.actual - r.expected : 0;
       items.push({ id: f.url, kind: f.results ? 'results' : f.boss ? 'people' : 'filing', label: KINDS[f.results ? 'results' : f.boss ? 'people' : 'filing'][0], side: beat > 0 ? 'good' : beat < 0 ? 'bad' : 'unclear', size: f.results ? 3 : 1, outlets: 1, note: '', news: [link] });
@@ -155,10 +155,14 @@ export function readWeek({ live, daily, marketLive, fundLive, info }) {
   };
   /** News about the market and the industry. Which way it went is in the headlines themselves: "stocks fall as ...". */
   const aroundOf = (rows, i) => Object.fromEntries(['market', 'group'].map(id => {
-    const row = rows.find(x => x.id === id);
-    return [id, (row?.reasons ?? []).map(x => {
+    const row = rows.find(x => x.id === id), reasons = row?.reasons ?? [], shown = new Map();
+    // each picture stands beside a headline of its own: the reason with the fewest picks first, and one left without any is left out
+    for (const x of [...reasons].sort((a, b) => a.news.length - b.news.length)) { const n = x.news.find(y => ![...shown.values()].some(z => z.url === y.url)); if (n) shown.set(x, n); }
+    return [id, reasons.flatMap(x => {
+      const first = shown.get(x);
+      if (!first) return [];
       const outlets = new Set(x.news.map(n => n.publisher)).size, on = i === live.length - 1 && live.length > daily.length ? 'today' : 'that day';
-      return { id: `${id}-${x.words}`, kind: x.words, label: x.words.charAt(0).toUpperCase() + x.words.slice(1), side: row.v > 0 ? 'good' : 'bad', size: x.today ? Math.min(outlets, 3) : 1, outlets, note: x.since ? `In the news since ${date(x.since)}${x.today ? '' : `, nothing new ${on}`}` : '', news: x.news };
+      return [{ id: `${id}-${x.words}`, kind: x.words, label: x.words.charAt(0).toUpperCase() + x.words.slice(1), side: row.v > 0 ? 'good' : 'bad', size: x.today ? Math.min(outlets, 3) : 1, outlets, note: x.since ? `In the news since ${date(x.since)}${x.today ? '' : `, nothing new ${on}`}` : '', news: [first, ...x.news.filter(n => n !== first)] }];
     })];
   }));
   /** The parts of one day, with what was in the news about each. News about the market or the industry stands there only when that part counts and went the way the news says. */

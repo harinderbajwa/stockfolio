@@ -34,7 +34,7 @@ export const STEPS = [
     { id: "direction", at: ".pl-gist", title: "The short answer", text: "Where the price has been heading, in a word. It describes the stock. The decision stays yours." },
     { id: "picture", at: ".pl-pic", title: "How far it may move", text: "The past on the left. On the right, the likely high and low for your time frame.", act: "Tap the chance to see how we tested it." },
     { id: "points", at: ".pl-tiles", title: "The reasons", text: "One tile for each reason behind the answer. No jargon needed.", act: "Tap a tile to see its numbers and how we tested it." },
-    { id: "moved", at: ".pl-moved", title: "Why did it move?", text: "Good news on one side, bad news on the other, and how much came with the market or its industry.", act: "Tap the line, then a picture.", without: STOCK },
+    { id: "moved", at: ".pl-moved", title: "Why did it move?", text: "Good news on one side, bad news on the other, and how much came with the market or its industry.", act: "Tap the line, then a headline.", without: STOCK },
     { id: "lose", at: ".pl-lose", title: "What could I lose?", text: "What a bad stretch, and its worst fall so far, would do to an amount you type.", act: "Type an amount you have in mind.", without: STOCK },
     { id: "record", at: ".pl-saved", title: "What we said before", text: "We save our research with a date and never change it, so you can check us later.", act: "Tap the date to open an older record.", without: "Our first saved record for this stock is still to come." },
     { id: "askai", needs: "research_ai", at: ".pl-ask", title: "Ask about the research", text: "Get an answer in plain words, with its sources. It knows the research and nothing about you.", without: STOCK },
