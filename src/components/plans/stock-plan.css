@@ -136,13 +136,12 @@
 .pl-moved { margin: 0; }
 .sf-charts .pl-moved .link { min-height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 15px; text-align: left; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
 .pl-moved .up, .pl-week .up { color: var(--up); } .pl-moved .down, .pl-week .down { color: var(--down); }
-.pl-week { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px 48px; }
-.pl-days { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; max-width: 640px; }
+.pl-week { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 48px; }
+.pl-days { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .sf-charts .pl-days button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 52px; padding: 5px 2px; border: 1px solid var(--rule); background: none; color: var(--ink); font-size: 14px; }
 .sf-charts .pl-days button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 -3px var(--ink); background: var(--bg); color: var(--ink); }
 .pl-days b { display: flex; gap: 4px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .pl-week small { color: var(--mute); font-size: 13px; }
-.pl-week > * { grid-column: 1 / -1; max-width: 640px; }
 .pl-seesaw svg { display: block; width: 230px; margin: 0 auto -10px; }
 .pl-seesaw p { display: flex; justify-content: space-between; width: 230px; margin: 0 auto; font-size: 18px; }
 .pl-lanes section { padding: 9px 0 10px; border-top: 1px solid var(--rule); }
@@ -159,6 +158,12 @@
 .pl-lanes .pl-heads { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--ink); } .pl-heads li { padding: 3px 0; line-height: 1.35; } .pl-heads a { color: inherit; } .pl-heads small, .pl-heads li > span { display: block; }
 .pl-notes p { margin: 0 0 6px; }
 @media (min-width: 761px) { .pl-tones li { width: 96px; } }
+/* on a wide screen the balance stands on the left and the news on the right, so no side is empty */
+@media (min-width: 1021px) {
+  .pl-week { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto 1fr; }
+  .pl-week .pl-lanes { grid-area: 2 / 2 / 4 / 3; } .pl-lanes section:first-child { border-top: 0; }
+  .pl-seesaw, .pl-notes { grid-column: 1; } .pl-seesaw svg, .pl-seesaw p { width: min(340px, 100%); } .pl-seesaw p { font-size: 22px; }
+}
 /* what stands behind a line: balls for a record, a small drawing for the rest */
 .pl-proof { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; line-height: 1.3; }
 .pl-proof svg { grid-row: 1 / span 2; width: 38px; height: 38px; }
