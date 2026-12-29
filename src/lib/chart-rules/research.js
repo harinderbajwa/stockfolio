@@ -51,7 +51,7 @@ export function researchKey({ src, letter, report }) {
  */
 export function researchOf({ symbol, name, src, market, fundItself, group, fund, cik, figures, newer, report, filings, rating, reports }) {
   const daily = src['1d'], last = daily.at(-1), now = last.c;
-  const V = rating && readCompany(rating, last.t), info = { group, figures, report, cik, newer, filings, headlines: null, reach: null, failed: [] };
+  const V = rating && readCompany(rating, last.t), info = { group, figures, report, cik, newer, filings, events: null, seen: null, failed: [] };
   const all = directions(src).map(({ role, bias, L }) => ({
     sym: symbol, name, now, daily, live: daily, L, bias, fundItself, market, fund, info, basic: false, loading: false, groupState: '',
     rating: V?.letter ? V : null, compared: rating?.kind === 'standard' && !V?.letter ? null : rating, next: reports?.next ?? null,
