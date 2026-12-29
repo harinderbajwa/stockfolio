@@ -68,7 +68,7 @@ export async function rebuild(sym: string, day: string, price: number | null, ho
     shares: then.shares && (then.shares * prices.grown(then.counted)) / prices.grown(before) } : null;
   const x = {
     sym, name: sym, now, daily, live: daily, L, bias: frames.bias, fundItself: isFund, market, fund, pos: null, answered: true, basic: false, own: false, loading: false, next,
-    info: { group, figures: f, report: told, filings: null, headlines: null, reach: null, newer: null, cik: company?.cik, failed },
+    info: { group, figures: f, report: told, filings: null, events: null, seen: null, newer: null, cik: company?.cik, failed },
     drop: compareDrop(daily, market, role.id, fund && group ? { ...group, daily: fund } : null), groupState: failed.includes("industry") ? "failed" : "", rating: null,
     ride: readRisk(daily, now), week: null, earnings: null, exact: (v: number) => `$${v.toFixed(2)}`,
     about: (v: number) => `$${v.toLocaleString("en-US", v < 20 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`,

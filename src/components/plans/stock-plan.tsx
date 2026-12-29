@@ -1,5 +1,7 @@
 "use client";
 
+import { lineOf, readWeek, way, type Day } from "@/lib/chart-rules/week";
+import { ThisWeek } from "@/components/plans/week";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { NotAdvice } from "@/components/not-advice";
@@ -51,6 +53,7 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
   const read = readPoints(x), [at, setAt] = useState("trend"), [more, setMore] = useState(false), point = read.points.find((p) => p.id === at) ?? read.points[0], item = state.items[x.sym], panel = useRef<HTMLDivElement>(null);
   // Two of the points stand on the picture itself; the rest are tiles. A point opened from the picture stays until something is tapped.
   const onPicture = (id: string) => id === "fall" || id === "range", tiles = read.points.filter((p) => !onPicture(p.id)), pinned = onPicture(point.id), fall = x.drop && x.market && x.sym !== "SPY" ? read.points.find((p) => p.id === "fall") : null;
+  const week = x.basic || x.fundItself ? null : readWeek(x), line = lineOf(week), last = week?.days.at(-1) as Day;
   const show = (id: string) => { setAt(id === point.id ? "trend" : id); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); };
   const over = (id: string) => { if (!pinned) setAt(id); };
   return (
@@ -58,6 +61,7 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
       <section className="pl-top" aria-label="Our research">
         <div className="pl-gist">
           <h1><Direction side={read.gist.side} /><span className="sr-only">{x.name}: </span>{read.gist.word}{read.gist.when && <small>{read.gist.when}</small>}</h1>
+          {line && <p className="pl-moved"><button type="button" className="link" onClick={() => { setAt("news"); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}><b className={last.move < 0 ? "down" : last.move > 0 ? "up" : ""}>{way(last.move)} {last.live ? "today" : "at the last close"}</b> {line}</button></p>}
           {!x.basic && <RecordLine sym={x.sym} role={x.L.role} />}
         </div>
         <Picture sym={x.sym} name={x.name} past={x.past} span={SPANS[x.L.role]} now={x.now} outlook={x.outlook} about={inRange(x.outlook, x.about)} item={item} store={store} canWatch={state.ready && !state.broken && !x.own}
@@ -72,10 +76,10 @@ function Loaded({ x, state, store, fresh, askAi }: { x: Facts; askAi: boolean; s
           ))}
         </div>
         <div className="pl-detail" id="pl-detail" ref={panel}>
-          <div><h2>{point.head}</h2>{point.brief && <p title={point.brief}>{point.brief}</p>}</div>
-          <dl>{point.few.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl>
+          {point.id === "news" && week ? <ThisWeek week={week} /> : <><div><h2>{point.head}</h2>{point.brief && <p title={point.brief}>{point.brief}</p>}</div>
+          <dl>{point.few.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl></>}
           <div className="pl-behind">
-            {point.proof && <Proof of={point.proof} />}
+            {point.proof && !(point.id === "news" && week) && <Proof of={point.proof} />}
             {(point.rule || point.test) && <button type="button" className="link" aria-expanded={more} aria-controls="pl-more" onClick={() => setMore(!more)}>{more ? "Hide details" : "Details"}</button>}
           </div>
           {more && (point.rule || point.test) && (

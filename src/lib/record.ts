@@ -43,7 +43,7 @@ async function candles(sym: string): Promise<{ src: Record<string, Bar[]> | null
 const refused = (e: unknown) => !(e instanceof Error && /^upstream 40[04]|^no data|^not a US/.test(e.message));
 
 /** Every stock any member follows, owns or gets emails about. Only the tickers: who it was is not kept. */
-async function membersStocks(db: Db): Promise<string[]> {
+export async function membersStocks(db: Db): Promise<string[]> {
   const out = new Set<string>();
   const read = async (table: string, col: string) => {
     for (let from = 0; ; from += 1000) {

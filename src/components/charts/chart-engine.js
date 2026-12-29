@@ -226,6 +226,7 @@ export function mountChart(root, features = {}, hold = {}) {
     const [info] = await Promise.all([fetch('/api/about/' + encodeURIComponent(sym)).then(r => r.ok ? r.json() : null).catch(() => null), market ? null : load('SPY').then(d => { market = d; }, () => {})]);
     if (info?.group) a.fund = await load(info.group.fund).catch(() => null);
     a.info = info;
+    if (a.fund && !disposed && sym === S.sym) live.refresh();
     if (!disposed && sym === S.sym) { ladderPaint(); companyRead(); }
   }
   /** Its industry's fund with prices, as compareDrop wants it, or null. */
@@ -526,7 +527,8 @@ export function mountChart(root, features = {}, hold = {}) {
   }
   /* ---------- live price ---------- */
   const quotes = {};
-  const live = watchQuotes(() => index.length && !imported[S.sym] ? [S.sym] : [], got => {
+  const live = watchQuotes(() => index.length && !imported[S.sym] ? [...new Set([S.sym, 'SPY', about[S.sym]?.info?.group?.fund])].filter(Boolean) : [], got => {
+    Object.assign(quotes, got); // the market and its industry too, for the parts of today's move
     const q = got[S.sym]; if (!q) return;
     quotes[S.sym] = q; paintLive(); ladderPaint(); keepCandles(q); riskRead(S.sym); companyRead();
   });
@@ -711,9 +713,10 @@ export function mountChart(root, features = {}, hold = {}) {
   function known(L, role, fr, f, daily, now) {
     const sym = S.sym, q = quotes[sym], a = about[sym] ?? {}, info = a.info, reports = risk.reports(sym);
     // today's price as a candle of its own, so that a move of today counts too
-    const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : '', live = day > daily[daily.length - 1].t ? [...daily, { t: day, c: q.price }] : daily;
+    const withToday = (rows, q) => { const day = q?.at ? new Date(q.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : ''; return day > rows[rows.length - 1].t ? [...rows, { t: day, c: q.price }] : rows; };
+    const live = withToday(daily, q);
     return {
-      sym, L, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund,
+      sym, L, now, daily, live, bias: fr[role.bias], fundItself: q?.fund === true, market, info, fund: a.fund, marketLive: market && withToday(market, quotes.SPY), fundLive: a.fund && withToday(a.fund, quotes[info?.group?.fund]),
       drop: market ? compareDrop(daily, market, L.role, groupOf(sym)) : null, groupState: info === undefined || info === null || info.failed.includes('industry') ? 'failed' : '', rating: rating?.letter ? rating : null, compared: compared?.kind === 'standard' && !rating?.letter ? null : compared, // no comparisons once the rating is too old to show
       ride: readRisk(daily, now), week: risk.week(sym), earnings: reports ? earningsMove(daily, reports.past) : null, next: reports?.next ?? null,
       exact: f, about: risk.about,

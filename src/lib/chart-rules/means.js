@@ -9,7 +9,8 @@ import { COMPANY_TEST } from './company.js';
 import { EVENT_TEST } from './events.js';
 import { PERIOD } from './plain.js';
 import { around } from './effects.js';
-import { isFiller, matchMoves, partOfDay, RESULTS } from './timing.js';
+import { SHOWN } from './stories.js';
+import { matchMoves, partOfDay, RESULTS } from './timing.js';
 
 const percent = v => `${(Math.abs(v) * 100).toFixed(Math.abs(v) < 0.0995 ? 1 : 0)}%`;
 const moved = v => Math.abs(v) < 0.0005 ? 'did not move' : `${v < 0 ? 'fell' : 'rose'} ${percent(v)}`;
@@ -173,28 +174,28 @@ const what = x => x.words ? `an SEC filing about ${x.words}` : `“${cut(x.title
 /** "Dec 23, 4:06 PM ET, after the market closed" */
 const stamp = (x, days) => { const p = partOfDay(x.at); return `${date(p.day)}, ${clock(x.at)}${days.has(p.day) ? `, ${WHEN[p.part]}` : ''}`; };
 function newsLine({ sym, live, info }) {
-  const filings = info.filings ?? [], heads = (info.headlines ?? []).filter(h => !isFiller(h.title)), days = new Set(live.map(b => b.t));
-  if (!info.filings && !info.headlines) return null;
+  const filings = info.filings ?? [], heads = (info.events ?? []).filter(e => e.weight >= SHOWN), days = new Set(live.map(b => b.t));
+  if (!info.filings && !info.events) return null;
   const all = [...filings, ...heads].sort((a, b) => b.at - a.at), { moves, waiting } = matchMoves(live, all);
   // What came out while the market was open may be about a move that had already begun. A filing comes from the company itself, so it goes first.
-  const best = m => m.before.find(x => x.words && partOfDay(x.at).part !== 'during') ?? m.before.find(x => partOfDay(x.at).part !== 'during') ?? m.before[0], early = x => partOfDay(x.at).part !== 'during';
+  const best = m => { const by = [...m.before].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0)); return by.find(x => x.words && partOfDay(x.at).part !== 'during') ?? by.find(x => partOfDay(x.at).part !== 'during') ?? by[0]; }, early = x => partOfDay(x.at).part !== 'during';
   const m = live.slice(-5).some(b => b.t === moves[0]?.day) ? moves[0] : null, first = m && best(m), next = waiting.find(x => x.words) ?? waiting[0], prev = m && live[live.findIndex(b => b.t === m.day) - 1];
-  // the newest 50 headlines may not go back that far
-  const seen = m && info.headlines && info.reach != null && partOfDay(info.reach).day <= prev.t;
+  // we may not have looked at its headlines that far back
+  const seen = m && info.seen != null && partOfDay(info.seen).day <= prev.t;
   const missing = ['filings', 'headlines'].filter(k => info.failed.includes(k)).map(k => k === 'filings' ? 'its SEC filings' : 'headlines').join(' and ');
   const name = m && `its ${percent(m.move)} ${m.move < 0 ? 'fall' : 'rise'} on ${date(m.day)}`;
   const text = [!m ? '' : first ? `${cap(what(first))} came out ${stamp(first, days)}. ${early(first) ? 'It came first, but may not be the reason.' : 'Part of the move may have come before it.'}`
-    : seen ? 'We looked from the close before it up to that day’s close.' : `${info.headlines ? 'Our headlines don’t go back that far' : 'We could not load headlines right now'}${info.filings ? ', and its SEC filings show nothing new for that day' : ''}.`,
+    : seen ? 'We looked from the close before it up to that day’s close.' : `${!info.failed.includes('headlines') ? 'Our headlines don’t go back that far' : 'We could not load headlines right now'}${info.filings ? ', and its SEC filings show nothing new for that day' : ''}.`,
   next ? `New since the last close: ${what(next)}, ${stamp(next, days)}. No normal trading day since.` : !m && all[0] ? `The newest is ${what(all[0])}, ${stamp(all[0], days)}.` : ''].filter(Boolean).join(' ');
   const listed = [...new Set([...waiting.slice(0, 3), ...moves.slice(0, 4).map(best).filter(Boolean), ...filings.slice(0, 3)])].sort((a, b) => b.at - a.at).slice(0, 8);
   return {
-    id: 'news', head: !m ? 'No unusually big day in the last week' : !first ? seen ? `We found no news before ${name}` : `We can’t see all the news before ${name}` : early(first) ? `There was news before ${name}` : `News came out during ${name}`, text, tag: FACT,
+    id: 'news', head: !m ? 'No unusually big day in the last week' : !first ? seen ? `No news stood out before ${name}` : `We can’t see all the news before ${name}` : early(first) ? `There was news before ${name}` : `News came out during ${name}`, text, tag: FACT,
     used: moves.slice(0, 4).map(d => { const x = best(d); return [`${date(d.day)}: ${upDown(d.move)}`, x ? `${early(x) ? 'after' : 'during it,'} ${what(x)}` : 'nothing found']; }),
-    rule: 'A big day beats 80% of its last 60 days. We look for news from the close before it to its own close, as later news can’t be the reason.',
+    rule: 'A big day beats 80% of its last 60 days. We look for news from the close before it to its own close, as later news can’t be the reason. Repeats count as one, and we keep the few that say most: by subject, and by how many outlets had them. The parts of a day’s move come from how closely the stock, the market and its industry moved together in the year before. What is left is its own.',
     brief: first ? cap(what(first)) : next ? `New: ${what(next)}` : !m && all[0] ? `Newest: ${what(all[0])}, ${date(partOfDay(all[0].at).day)}` : '', few: moves.slice(0, 3).map(d => { const x = best(d); return [`${date(d.day)}, ${upDown(d.move)}`, !x ? 'no news found' : x.words ? `SEC filing: ${x.words}` : x.title]; }),
     proof: fact('Real headlines and filings', first ? 'They may not be the reason' : ''),
     test: 'Most big days have no single clear reason.',
-    gap: `Whether the news caused the move.${info.headlines ? ` We only see the newest headlines${info.reach ? `, back to ${date(partOfDay(info.reach).day)}` : ''}, and leave out stock tips and lists.` : ''}${info.filings || missing ? '' : ` We don’t follow ${sym}’s filings.`}${missing ? ` We could not load ${missing} right now.` : ''}`,
+    gap: `Whether the news caused the move.${info.seen ? ` We have seen its headlines since ${date(partOfDay(info.seen).day)}, and leave out opinions, stock tips and lists.` : ''}${info.filings || missing ? '' : ` We don’t follow ${sym}’s filings.`}${missing ? ` We could not load ${missing} right now.` : ''}`,
     links: listed.map(x => ({ name: `${cap(what(x))}, ${stamp(x, days)}`, url: x.url })),
   };
 }

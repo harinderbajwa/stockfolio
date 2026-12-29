@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { remember, topicOf } from "../src/lib/chart-rules/stories.js";
+import { lineOf, partsOf, readWeek, wentWith } from "../src/lib/chart-rules/week.js";
+
+// Invented prices: weekdays up to Friday, March 12, 2027.
+const days = [];
+for (let d = Date.UTC(2027, 2, 12); days.length < 300; d -= 86_400_000) if (new Date(d).getUTCDay() % 6) days.unshift(new Date(d).toISOString().slice(0, 10));
+const wave = (k, a) => days.map((_, i) => a * Math.sin(i * k) );
+const m = wave(1.7, 0.01), g = wave(2.9, 0.012), own = wave(0.7, 0.004);
+const prices = (moves) => { let c = 100; return days.map((t, i) => ({ t, c: (c *= 1 + moves[i]) })); };
+const market = prices(m), fund = prices(m.map((x, i) => x + g[i]));
+const stockOf = (last) => prices(m.map((x, i) => (i >= days.length - last.length ? last[i - days.length + last.length] : 1.5 * x + g[i] + own[i])));
+const at = (day, hour = 15) => Date.parse(`${day}T${String(hour + 5).padStart(2, "0")}:00:00Z`) / 1000; // New York winter time
+const item = (title, day, hour, publisher = "Reuters") => ({ title, publisher, url: `https://x.test/${encodeURIComponent(title + publisher)}`, at: at(day, hour) });
+const [d4, d3, d2, d1, d0] = days.slice(-5);
+
+test("the parts of a move add up to the move as shown", () => {
+  for (const last of [-0.042, 0.0315, 0.0004, -0.187]) {
+    const p = partsOf(stockOf([last]), market, fund, d1, d0);
+    assert.equal(Math.round((p.market + p.group + p.own) * 1000), Math.round(p.move * 1000));
+    assert.equal(p.move, Math.round(last * 1000) / 1000);
+  }
+});
+
+test("a move like the market's and the industry's is given to them", () => {
+  const n = days.length - 1, p = partsOf(stockOf([1.5 * m[n] + g[n] - 0.06]), market, fund, d1, d0);
+  assert.ok(Math.abs(p.market - 1.5 * m[n]) < 0.004 && Math.abs(p.group - g[n]) < 0.004 && Math.abs(p.own + 0.06) < 0.004);
+});
+
+test("no parts without the market's price for that day or with a short past", () => {
+  const s = stockOf([-0.04]);
+  assert.equal(partsOf(s, market.slice(0, -1), fund, d1, d0), null);
+  assert.equal(partsOf(s, null, fund, d1, d0), null);
+  assert.equal(partsOf(s.slice(-60), market, fund, d1, d0), null);
+  assert.equal(partsOf(s, market, null, d1, d0).group, null);
+});
+
+test("the words name the largest part and never a cause", () => {
+  assert.equal(wentWith({ move: -0.042, market: -0.005, group: -0.026, own: -0.011 }, "chip stocks", false), "Moved mostly with chip stocks");
+  assert.equal(wentWith({ move: -0.042, market: 0.01, group: 0, own: -0.052 }, "chip stocks", false), "Moved mostly on its own");
+  assert.equal(wentWith({ move: 0.01, market: 0.005, group: 0.005, own: 0 }, "chip stocks", true), "A normal day. Moved partly with the whole market, partly with chip stocks");
+  assert.equal(wentWith({ move: 0, market: 0.005, group: -0.005, own: 0 }, "chip stocks", false), "");
+});
+
+test("repeats become one event, and opinions, tips and lists are left out", () => {
+  const s = stockOf([-0.06]);
+  const got = remember([], [
+    item("Regulator opens safety probe into Acme door handle failures", d0, 10),
+    item("Acme faces safety probe over door handle failures", d0, 11, "MT Newswires"),
+    item("Acme door handle safety probe widens to all models", d0, 12, "Motley Fool"),
+    item("3 best stocks to buy instead of Acme", d0, 12), item("Opinion: Acme is finished", d0, 12), item("Acme supports a food drive", d0, 12),
+  ], s, "Acme Inc.");
+  assert.equal(got.length, 1);
+  assert.deepEqual([got[0].topic, got[0].outlets.length], ["recall", 3]);
+});
+
+test("an ordinary day keeps only what weighs a lot", () => {
+  const news = [item("Acme unveils a new kettle", d0, 10), item("Acme agrees to buy Bolt for $2 billion", d0, 11)];
+  assert.equal(remember([], news, stockOf([-0.06]), "Acme").length, 2);
+  assert.deepEqual(remember([], news, stockOf([0.0001]), "Acme").map((e) => e.topic), ["deal"]);
+});
+
+test("the next day's news joins the story, also when the first headlines are gone from the source", () => {
+  const s = stockOf([0.001, -0.06, -0.04]);
+  const first = remember([], [item("Bolt makes unsolicited takeover offer for Acme", d1, 10)], s.slice(0, -1), "Acme");
+  const next = remember(first, [item("Acme rejects unsolicited Bolt takeover offer", d0, 11), item("Judge fines Acme over water pollution", d0, 12)], s, "Acme");
+  assert.equal(next.length, 3);
+  assert.equal(next[1].story, next[0].story);
+  assert.notEqual(next[2].story, next[0].story);
+  assert.deepEqual(remember(next, [], s, "Acme"), next); // looking again changes nothing
+});
+
+test("the page shows the story and the move since the close before it", () => {
+  const live = stockOf([0.001, -0.06, -0.04]);
+  const events = remember([], [item("Bolt makes unsolicited takeover offer for Acme", d1, 10), item("Acme rejects unsolicited Bolt takeover offer", d0, 11)], live, "Acme");
+  const week = readWeek({ live, daily: live.slice(0, -1), marketLive: market, fundLive: fund, info: { group: { name: "chip stocks" }, events, filings: [], report: null, seen: at(d4), econ: [] } });
+  const today = week.days.at(-1);
+  assert.equal(week.days.length, 5);
+  assert.ok(today.live && today.more.text.includes("Down 9.8% since"), today.more.text);
+  assert.equal(today.more.news.length, 1);
+  assert.match(lineOf(week), /^Moved .*\. News: a takeover or sale$/);
+});
+
+test("days after an earnings report are counted from it", () => {
+  const live = stockOf([0.001, -0.1, -0.01, -0.01]), info = { group: null, events: [], filings: [], report: { day: d3, when: "after" }, seen: null, econ: [{ day: d0, names: ["Jobs report"] }] };
+  const week = readWeek({ live, daily: live, marketLive: market, fundLive: null, info });
+  assert.equal(week.days[2].more, null); // the day it reacted
+  assert.match(week.days[4].more.text, /^Day 3 after its earnings report of .*Down 11\.8% since/);
+  assert.ok(d2 < d1);
+});
+
+test("heavy news is still shown the days after, when nothing new came out", () => {
+  const live = stockOf([0.001, -0.06, -0.02, -0.01]), events = remember([], [item("Bolt agrees to buy Acme for $2 billion", d2, 10)], live, "Acme");
+  const week = readWeek({ live, daily: live, marketLive: market, fundLive: null, info: { group: null, events, filings: [], report: null, seen: at(d4), econ: [] } });
+  assert.match(week.days[3].more.text, /^The day after this news\. Down 7\.9% since/);
+  assert.match(week.days[4].more.text, /^2 trading days after this news\. Down 8\.8% since/);
+  assert.equal(week.days[1].more, null);
+});
+
+test("a headline's subject", () => {
+  for (const [title, topic] of [["FDA begins review of Acme vaccine", "drug"], ["Acme cuts full-year forecast", "results"], ["Acme names Jo Doe as chief financial officer", "people"], ["Broker cuts Acme price target", "rating"], ["Acme upgrades its kettles", undefined]]) assert.equal(topicOf(title)?.id, topic, title);
+});

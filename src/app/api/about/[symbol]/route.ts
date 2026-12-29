@@ -1,17 +1,18 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { groupFor } from "@/lib/chart-rules/group";
 import { getFilings } from "@/lib/filings";
 import { keep, newestFigures } from "@/lib/newest-figures";
 import { getDaily } from "@/lib/prices";
+import { newsOf } from "@/lib/stock-news";
 import { createClient } from "@/lib/supabase/server";
-import { fetchCompanyNews, fetchIndustry, fetchReportsOf, TICKER_RE, TtlCache, type Report } from "@/lib/yahoo";
+import { fetchCompanyNews, fetchEconomic, fetchIndustry, type EconDay, fetchReportsOf, TICKER_RE, TtlCache, type Report } from "@/lib/yahoo";
 
 // What stands behind "What this means for you" on /charts: the fund of its industry, its newest filings
 // and headlines with their time, its last earnings report and its plain figures. A part that could not be
 // loaded is named in `failed`, so the page can say so instead of saying that there is none.
 
 const industries = new TtlCache<Awaited<ReturnType<typeof fetchIndustry>>>(24 * 60 * 60_000), news = new TtlCache<Awaited<ReturnType<typeof fetchCompanyNews>>>(10 * 60_000);
-const reports = new TtlCache<Report | null>(60 * 60_000);
+const reports = new TtlCache<Report | null>(60 * 60_000), economic = new TtlCache<EconDay[]>(60 * 60_000);
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /** The newest report that has a result. Older than about four months it no longer says what is new. */
@@ -27,17 +28,23 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
   const failed: string[] = [];
   const part = <T,>(name: string, get: Promise<T>) => get.catch(() => { failed.push(name); return null; });
   const company = part("figures", newestFigures(sym));
-  const [industry, own, headlines, report, filings] = await Promise.all([
+  const prices = getDaily(sym);
+  const [industry, own, news50, report, filings, econ, daily] = await Promise.all([
     part("industry", keep(industries, sym, () => fetchIndustry(sym))),
     company,
-    part("headlines", keep(news, sym, async () => fetchCompanyNews(sym, (await getDaily(sym)).name))),
+    part("headlines", keep(news, sym, async () => fetchCompanyNews(sym, (await prices).name))),
     part("report", keep(reports, sym, () => lastReport(sym))),
     part("filings", company.then(async (c) => (c ? (await getFilings(c.cik)).filings : null))),
+    keep(economic, "past", () => fetchEconomic(day(12), day(0))).catch(() => []),
+    prices.catch(() => null),
   ]);
+  // what came out on the days before, as Yahoo's list may go back only hours
+  const kept = daily && (await newsOf(sym, daily.name, daily.rows.map((r) => ({ t: r[0], c: r[4] })), news50).catch(() => null));
+  if (kept?.save) after(() => kept.save!().catch(() => {}));
   return NextResponse.json({
     industry: industry?.industry || industry?.sector || null, group: industry && groupFor(industry.sector, industry.industry),
     cik: own?.cik ?? null, figures: own?.figures ?? null, /** a report that came out after our file was made */ newer: own?.newer ?? null, report,
     /** null when we do not follow the company's filings */ filings,
-    headlines: headlines?.items.slice(0, 40) ?? null, reach: headlines?.reach ?? null, failed,
+    /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ, failed,
   }, { headers: { "cache-control": "private, no-store" } });
 }

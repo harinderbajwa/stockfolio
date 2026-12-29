@@ -26,6 +26,12 @@ export function partOfDay(at) {
   return { day, part: minutes < OPEN ? 'before' : minutes < closing(day) ? 'during' : 'after' };
 }
 
+/** The first trading day whose close came after it, or null when none has. @param {string[]} days @param {number} at */
+export function feltOn(days, at) {
+  const { day, part } = partOfDay(at);
+  return days.find(d => part === 'after' ? d > day : d >= day) ?? null;
+}
+
 /** How many days to look back, and how many of those with a big move to look into. */
 export const LOOK = 10;
 
@@ -40,9 +46,7 @@ export const LOOK = 10;
  */
 export function matchMoves(daily, items) {
   const days = daily.map(b => b.t), last = days[days.length - 1];
-  /** the first trading day whose close came after it */
-  const felt = at => { const { day, part } = partOfDay(at); return days.find(d => part === 'after' ? d > day : d >= day) ?? null; };
-  const on = items.map(x => [felt(x.at), x]), all = daily.map((b, i) => i ? b.c / daily[i - 1].c - 1 : 0), moves = [];
+  const on = items.map(x => [feltOn(days, x.at), x]), all = daily.map((b, i) => i ? b.c / daily[i - 1].c - 1 : 0), moves = [];
   for (let i = daily.length - 1; i > Math.max(0, daily.length - 1 - LOOK); i--) {
     const s = size(all.slice(1, i + 1));
     if (s && s.share >= 0.8) moves.push({ day: days[i], move: all[i], before: on.filter(([d]) => d === days[i]).map(([, x]) => x) });
