@@ -144,11 +144,16 @@
 .sf-charts .pl-parts h2 { font-size: 22px; }
 .pl-parts dl { margin: 8px 0 6px; font-size: 15px; }
 .pl-parts dl div { align-items: center; padding: 3px 0; }
-.pl-parts dt { flex: 0 0 116px; }
+.pl-parts dt { flex: 0 0 150px; }
+.pl-parts dt small { display: block; line-height: 1.25; }
+.pl-parts dd > span { min-width: 48px; } .pl-parts dd > b { min-width: 42px; }
 .pl-parts dd { display: flex; flex: 1; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; justify-content: flex-end; }
 .pl-parts dd > i { position: relative; flex: 1; height: 14px; background: linear-gradient(var(--rule), var(--rule)) 50% / 1px 100% no-repeat; }
 .pl-parts dd > i > i { position: absolute; top: 0; bottom: 0; background: currentColor; }
 .pl-week small { color: var(--mute); font-size: 13px; }
+.pl-news > div:not(.pl-story) { padding-top: 10px; }
+.pl-cause { margin: 0 0 8px; line-height: 1.35; }
+.pl-cause a { display: block; color: inherit; } .pl-cause small { display: block; }
 .pl-news ul { margin: 0 0 8px; padding: 0; list-style: none; }
 .pl-news li { padding: 3px 0; line-height: 1.35; }
 .pl-news li a { color: inherit; }

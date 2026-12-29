@@ -2,8 +2,8 @@ import { after, NextResponse } from "next/server";
 import { groupFor } from "@/lib/chart-rules/group";
 import { getFilings } from "@/lib/filings";
 import { keep, newestFigures } from "@/lib/newest-figures";
-import { getDaily } from "@/lib/prices";
-import { newsOf } from "@/lib/stock-news";
+import { getDaily, getPast } from "@/lib/prices";
+import { newsAround, newsOf } from "@/lib/stock-news";
 import { createClient } from "@/lib/supabase/server";
 import { fetchCompanyNews, fetchEconomic, fetchIndustry, type EconDay, fetchReportsOf, TICKER_RE, TtlCache, type Report } from "@/lib/yahoo";
 
@@ -29,7 +29,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
   const part = <T,>(name: string, get: Promise<T>) => get.catch(() => { failed.push(name); return null; });
   const company = part("figures", newestFigures(sym));
   const prices = getDaily(sym);
-  const [industry, own, news50, report, filings, econ, daily] = await Promise.all([
+  const [industry, own, news50, report, filings, econ, daily, past] = await Promise.all([
     part("industry", keep(industries, sym, () => fetchIndustry(sym))),
     company,
     part("headlines", keep(news, sym, async () => fetchCompanyNews(sym, (await prices).name))),
@@ -37,14 +37,18 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/about/[symbol]"
     part("filings", company.then(async (c) => (c ? (await getFilings(c.cik)).filings : null))),
     keep(economic, "past", () => fetchEconomic(day(12), day(0))).catch(() => []),
     prices.catch(() => null),
+    getPast(sym).catch(() => null),
   ]);
   // what came out on the days before, as Yahoo's list may go back only hours
   const kept = daily && (await newsOf(sym, daily.name, daily.rows.map((r) => ({ t: r[0], c: r[4] })), news50).catch(() => null));
   if (kept?.save) after(() => kept.save!().catch(() => {}));
+  const group = industry && groupFor(industry.sector, industry.industry), near = daily && (await newsAround(group?.fund ?? null, daily.rows.map((r) => r[0]), news50?.all ?? []).catch(() => null));
+  if (near?.save) after(() => near.save!().catch(() => {}));
   return NextResponse.json({
-    industry: industry?.industry || industry?.sector || null, group: industry && groupFor(industry.sector, industry.industry),
+    industry: industry?.industry || industry?.sector || null, group,
     cik: own?.cik ?? null, figures: own?.figures ?? null, /** a report that came out after our file was made */ newer: own?.newer ?? null, report,
     /** null when we do not follow the company's filings */ filings,
-    /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ, failed,
+    /** what is worth knowing of its news, today's and the days' before */ events: kept?.events ?? [], /** from when on we have seen its headlines without a gap */ seen: kept?.seen ?? null, econ,
+    /** in the news about the whole market and its industry */ around: near?.around ?? null, /** dividend days of the last two weeks */ paid: past?.dividends.filter(([d]) => d >= day(14)).map(([d, amount]) => ({ day: d, amount })) ?? [], failed,
   }, { headers: { "cache-control": "private, no-store" } });
 }

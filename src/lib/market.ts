@@ -6,6 +6,7 @@
 // at things that can be checked: the whole market, a linked price such as oil, one very large
 // company. News is quoted as news, and when nothing fits the text says that no reason was found.
 
+import { AFTER, DESKS, EARLY, LIFTS, PRESSES, WALL_STREET, way } from "@/lib/chart-rules/reasons";
 import type { Breadth } from "@/lib/chart-rules/breadth.js";
 import { COMPARED, size } from "@/lib/chart-rules/size.js";
 
@@ -184,18 +185,8 @@ export function headline(us: Item[], sectors: Item[]): string {
   return against >= 6 ? `Stocks are ${sp.move > 0 ? "up, but most groups fell" : "down, but most groups rose"}` : says;
 }
 
-const UP = /^(rises?|rising|rose|gains?|gained|climb\w*|higher|rall(y|ies|ied)|jump\w*|surg\w+|soar\w*|advanc\w+|rebound\w*|up|tops?|recover\w*)$/i;
-const DOWN = /^(falls?|falling|fell|slips?|slipped|dips?|dipped|drops?|dropped|lower|slid\w*|sinks?|sank|tumbl\w*|down|loss\w*|lose\w*|lost|declin\w*|retreat\w*|slump\w*|plung\w*|eases?|eased|sell-?off)$/i;
-/** "Stocks fall after ...": what happened comes first, then the reason. */
-const AFTER = /\b(as|after|amid|on|following|due to|because of|because|with)\b/i;
-/** "Trade truce lifts stocks": the reason comes first. */
-const LIFTS = /^(.{4,}?)\b(lifts?|boosts?|fuels?|spurs?|helps?|supports?|buoys?)\b(.+)$/i, PRESSES = /^(.{4,}?)\b(weighs? on|drags?|pressures?|hits?|damps?|hurts?|batters?|rattles?)\b(.+)$/i;
-/** News desks that report on markets. Yahoo also lists stock tips and press releases, which are left out. */
-const DESKS = /^(reuters|associated press|bloomberg|the wall street journal|wall street journal|yahoo finance|mt newswires|afp|investing\.com|barchart|cnbc|marketwatch|barron|financial times|investopedia|investorshub|investor's business daily|business insider|cnn|fortune|usa today|coindesk)/i;
-
 const shares = (of: string) => new RegExp(`\\b(${of}) (stocks?|shares?|equities|sector)\\b`, "i");
 const abroad = (of: string) => new RegExp(`\\b(${of}) (stocks?|shares?|equities|bourses|(stock )?markets?)\\b`, "i");
-const WALL_STREET = /^(stocks?|shares|equities|(stock |equity )?futures)\b|\b(us|u\.s\.|american) (stocks?|shares|equit(y|ies)|(stock |equity )?futures)\b|\bwall st(reet)?\b|\bs&p 500\b|\bdow\b|\bnasdaq\b/i;
 /** Words a headline must have to be about the thing itself. */
 const TOPIC: Record<string, RegExp> = {
   sp500: WALL_STREET, nasdaq: WALL_STREET, dow: WALL_STREET, small: WALL_STREET,
@@ -208,12 +199,6 @@ const TOPIC: Record<string, RegExp> = {
   everyday: shares("staples|consumer staples|food|beverage"), energy: new RegExp(`${shares("energy|oil").source}|\\boil (producers|majors)\\b`, "i"),
   materials: new RegExp(`${shares("materials|mining|metal|gold|chemical").source}|\\bminers\\b`, "i"), property: new RegExp(`${shares("real estate|property").source}|\\breits\\b`, "i"), utilities: new RegExp(`${shares("utility|utilities|power").source}|\\butilities\\b`, "i"),
 };
-
-/** The first word that says up (1) or down (-1), or 0. */
-function way(text: string): number {
-  for (const w of text.split(/[^\w-]+/)) if (UP.test(w)) return 1; else if (DOWN.test(w)) return -1;
-  return 0;
-}
 
 /**
  * Whether a headline gives a reason for this move: it is about this thing, names a reason, and says
@@ -231,8 +216,6 @@ export function explains(title: string, id: string, move: number): boolean {
   return !!verb && topic.test(verb[3].trim());
 }
 
-/** Before the market opens, headlines are about what may come. Once it has traded, they count for less. */
-const EARLY = /\b(futures|pre-?(bell|market)|before the bell)\b/i;
 /** The best two headlines for a move, newest first. `from` and `to` are in seconds since 1970. */
 export function pickNews(all: News[], id: string, move: number, from: number, to: number): News[] {
   const fit = all.filter((n) => n.at >= from && n.at < to && DESKS.test(n.publisher) && explains(n.title, id, move));

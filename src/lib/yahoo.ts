@@ -266,21 +266,22 @@ export function aboutCompany(title: string, tickers: string[], sym: string, name
  * All headlines about one company among the 50 newest that Yahoo files under it. `reach` is how far back
  * those 50 go: only about a day for the largest companies, so before that a missing headline means nothing.
  */
-export async function fetchCompanyNews(sym: string, name: string): Promise<{ items: Headline[]; reach: number | null; name: string }> {
+export async function fetchCompanyNews(sym: string, name: string): Promise<{ items: Headline[]; reach: number | null; name: string; /** all 50, also those not about it */ all: Headline[] }> {
   const body = await getJson(`${BASE}/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=1&newsCount=50&enableFuzzyQuery=false`);
   if (!Array.isArray(body?.news)) throw new Error("no news");
   if (!name && body.quotes?.[0]?.symbol === sym) name = String(body.quotes[0].longname ?? ""); // a stock whose name we don't have
-  const seen = new Set<string>(), items: Headline[] = [];
+  const seen = new Set<string>(), items: Headline[] = [], all: Headline[] = [];
   let reach: number | null = null;
   for (const n of body.news) {
     const title = String(n.title ?? "").trim(), url = String(n.link ?? ""), tickers = Array.isArray(n.relatedTickers) ? n.relatedTickers : [], at = Number(n.providerPublishTime);
     if (!(at > 0)) continue;
     reach = Math.min(reach ?? at, at);
+    if (title && url.startsWith("https://")) all.push({ title, url, publisher: String(n.publisher ?? ""), at });
     if (!title || !url.startsWith("https://") || seen.has(title) || !tickers.includes(sym) || !aboutCompany(title, tickers, sym, name)) continue;
     seen.add(title);
     items.push({ title, url, publisher: String(n.publisher ?? ""), at });
   }
-  return { items: items.sort((a, b) => b.at - a.at), reach, name };
+  return { items: items.sort((a, b) => b.at - a.at), reach, name, all };
 }
 
 /** The newest headlines about one company from the last two weeks, at most three. */
